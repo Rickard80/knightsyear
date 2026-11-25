@@ -1,0 +1,46 @@
+.sheet-top {
+  display: grid;
+  gap: 2rem;
+}
+
+.sheet-top > section, .sheet-panel {
+  padding: 1rem;
+  border-radius: .72rem;
+  background: #fafcfece;
+}
+
+.sheet-top h2, .sheet-panel h2 {
+  margin-bottom: 1rem;
+  text-align: center;
+}
+
+.sheet-panel {
+  margin-top: 1.8rem;
+}
+
+.sheet-score {
+  max-width: 7rem;
+}
+
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0,1fr));
+  gap: .5rem;
+  text-align: center;
+
+  & strong {
+    display: block;
+    font-size: 1.42rem;
+    overflow-wrap: anywhere;
+  }
+}
+
+.inline-check {
+  display: flex;
+  gap: .4rem;
+  align-items: center;
+}
+
+.history-result, .break-text {
+  overflow-wrap: anywhere;
+}

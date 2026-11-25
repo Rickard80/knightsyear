@@ -1,0 +1,75 @@
+import { tables } from '../domain/tables.mjs';
+
+export function escape(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (character) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  })[character]);
+}
+
+export const button = (labelStr, actionStr, styleStr = '') => '<button type="button" class="button ' + styleStr + '" data-action="' + actionStr + '">' + escape(labelStr) + '</button>';
+export const option = (valueStr, current, labelStr = valueStr) => '<option value="' + escape(valueStr) + '"' + (valueStr === current ? ' selected' : '') + '>' + escape(labelStr) + '</option>';
+export const numberField = (labelStr, nameStr, value, attributesStr = '') => '<label class="field"><span>' + escape(labelStr) + '</span><input class="input" type="number" name="' + escape(nameStr) + '" value="' + escape(value) + '" ' + attributesStr + '></label>';
+export const tableLink = (idStr, textStr) => '<a href="#tables/' + encodeURIComponent(idStr) + '">' + escape(textStr || tables[idStr].title) + '</a>';
+export const folioSource = (tableObj) => tableObj.external ? (tableObj.page ? 'Reference · PDF p. ' + tableObj.page : 'GM reference') :
+  'PDF p. ' + tableObj.page + (/^\d+$/.test(tableObj.id) ? ' · Table ' + tableObj.id : '');
+export const targetId = (spec) => typeof spec === 'object' ? spec.id : String(spec);
+
+const motifs = Object.freeze({
+  wheel: ['yearly','34','luck'],
+  birds: ['35','36','27','kin','kin-survival'],
+  stag: ['phase-cover'],
+  rider: ['summer','3','4'],
+  rosette: ['10','40','41','42','44','deed-judge'],
+  hounds: ['11','20','26'],
+  cross: ['31'],
+  arch: ['1','2','22','manor'],
+  serpent: ['13','38','46','50','affair-year'],
+  comet: ['37'],
+  goblet: ['16','17'],
+  tower: ['18','23','24'],
+  lances: ['15','19','21','25','28','32','victory-skirmish','victory-hideout','victory-reward'],
+  rings: ['43','45','48','49'],
+  broken: ['6','7','8','39','47','51','52','age'],
+  coins: ['9','14'],
+  scroll: ['5','12'],
+  spurs: ['29']
+});
+const motifByTable = new Map(Object.entries(motifs).flatMap(([motif, ids]) => ids.map((id) => [id, motif])));
+
+export function folioOrnament(idStr, variantStr = '') {
+  const motif = motifByTable.get(String(idStr));
+  if (!motif) throw new Error('Missing chapter ornament for ' + idStr);
+  return ornamentMarkup(motif, variantStr);
+}
+
+export function ornamentMarkup(motifStr, variantStr = '', accentStr = '') {
+  return '<span class="folio-ornament' + (variantStr === 'mini' ? ' folio-ornament-mini' : '') +
+    '" data-motif="' + escape(motifStr) + '" aria-hidden="true">' +
+    (accentStr ? '<span class="folio-seal" data-motif="' + escape(accentStr) + '"></span>' : '') + '</span>';
+}
+
+const pageMotifs = Object.freeze({
+  play: 'stag',
+  summary: 'scroll',
+  knight: 'rider',
+  tables: 'arch',
+  branches: 'birds',
+  events: 'wheel'
+});
+
+export function coverMarkup({ title: titleStr, page: pageStr, motif: motifStr, table: tableStr,
+  label: labelStr = '', lead: leadStr = '', headingId: idStr = '', detail: detailStr = '', variant: variantStr = '' }) {
+  const artwork = tableStr ? tableArtwork(tableStr) : motifStr || pageMotifs[pageStr];
+  return '<page-cover class="cover' + (variantStr ? ' ' + escape(variantStr) : '') +
+    '" data-ornaments="' + escape(artwork) + '">' +
+    (labelStr ? '<p class="kicker">' + escape(labelStr) + '</p>' : '') +
+    '<h1' + (idStr ? ' id="' + escape(idStr) + '"' : '') + ' tabindex="-1">' + escape(titleStr) + '</h1>' +
+    (leadStr ? '<p class="section-lead">' + escape(leadStr) + '</p>' : '') + detailStr + '</page-cover>';
+}
+
+function tableArtwork(idStr) {
+  const motif = motifByTable.get(idStr);
+  const accents = Object.keys(motifs).filter((nameStr) => nameStr !== motif);
+  const accent = accents[motifs[motif].indexOf(idStr)];
+  return motif + ' ' + accent;
+}

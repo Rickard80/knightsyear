@@ -1,0 +1,55 @@
+import { tables } from '../domain/tables.mjs';
+import { records, resolveChapter, setHeirScore, setScore } from '../domain/playbook.mjs';
+import { EVENT_STEP, phaseEntry, savePhaseEntry } from '../domain/winter-phase.mjs';
+import { trace } from '../platform/trace.mjs';
+
+export function applyChapterAction({ record:recordObj, year:yearObj, detail:detailObj, scope:scopeObj }) {
+  const [groupIndex, index] = yearObj.cursor;
+  const group = yearObj.groups[groupIndex];
+  const chapter = group.chapters[index];
+  switch (detailObj.action) {
+    case 'score':
+      saveChapterScore(recordObj, chapter, detailObj);
+      trace('ability saved', { ...scopeObj, ability:detailObj.name, value:detailObj.value });
+      break;
+    case 'stage':
+      chapter.pending = detailObj.submission;
+      trace('result awaiting details', { ...scopeObj, submission:detailObj.submission, ...detailObj.outcome });
+      break;
+    case 'clear-pending':
+      delete chapter.pending;
+      trace('result entry reopened', scopeObj);
+      break;
+    case 'resolve':
+      recordResult({ record:recordObj, year:yearObj, group, index, detail:detailObj, scope:scopeObj });
+      break;
+  }
+}
+
+function saveChapterScore(recordObj, chapterObj, { name: nameStr, value }) {
+  const saveScore = chapterObj.context.beneficiary === 'Heir' ? setHeirScore : setScore;
+  saveScore(recordObj, nameStr, value);
+}
+
+function recordResult({ record:recordObj, year:yearObj, group:groupObj, index, detail:detailObj, scope:scopeObj }) {
+  const previous = groupObj.chapters[index].resolved;
+  const { submission, resolution } = detailObj;
+  const result = resolveChapter({ group:groupObj, index, knight:recordObj.knight, submission, resolution });
+  if (previous !== result) reopenEventEntry(yearObj);
+  clearObsoleteChecks(recordObj);
+  const follow = groupObj.chapters[index + 1];
+  trace('result recorded', { ...scopeObj, replacing:!!previous, submission, roll:result.rollDescription, row:result.label, result:result.text,
+    effects:result.effects, checks:result.checks, resolution, next:follow ? tables[follow.id].title : undefined });
+}
+
+function reopenEventEntry(yearObj) {
+  const { complete, note } = phaseEntry(yearObj, EVENT_STEP);
+  if (complete) savePhaseEntry(yearObj, { id:EVENT_STEP, note, complete:false });
+}
+
+function clearObsoleteChecks(recordObj) {
+  const activeChecks = new Set(records(recordObj).filter(({ kind }) => kind === 'Check').map(({ id }) => id));
+  for (const id of Object.keys(recordObj.knight.cleared)) {
+    if (!activeChecks.has(id)) delete recordObj.knight.cleared[id];
+  }
+}

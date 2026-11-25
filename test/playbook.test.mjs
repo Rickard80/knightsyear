@@ -1,0 +1,273 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { webcrypto } from 'node:crypto';
+import { abilityRoll, beginYear, blankRecord, createKnight, nextCursor, openYearlyBranch, preview, records,
+  resolveChapter, setScore, totals, yearIsFinished } from '../js/domain/playbook.mjs';
+import { discordMessages } from '../js/views/discord-messages.mjs';
+import { loadRecord, storageKey } from '../js/platform/record-storage.mjs';
+import { tables } from '../js/domain/tables.mjs';
+import { folioOrnament } from '../js/views/markup.mjs';
+import { branchOverview, referenceView } from '../js/views/reference-views.mjs';
+import { phaseLayout, phaseSummary, guideStepMarkup } from '../js/views/phase-views.mjs';
+import { eventRecap } from '../js/views/event-views.mjs';
+import { setupView } from '../js/views/setup-view.mjs';
+import { activePhaseSteps, currentPhaseStep, followingPhaseStep, phaseProgress, savePhaseEntry, selectPhaseStep, stepById } from '../js/domain/winter-phase.mjs';
+
+globalThis.crypto ??= webcrypto;
+
+function campaign(modeStr = 'yearly') {
+  const record = blankRecord();
+  record.knight = createKnight({ surname:'de Wintermere', title:'Sir', status:'Knight' });
+  const year = beginYear(record, 485, modeStr);
+  function resolve(groupIndex, index, submissionObj, resolutionObj = {}) {
+    return resolveChapter({
+      group:year.groups[groupIndex], index, knight:record.knight, submission:submissionObj, resolution:resolutionObj
+    });
+  }
+  return { record, year, resolve };
+}
+
+test('table references and continuations point to existing sources', () => {
+  const sourceTables = Object.values(tables).filter(({ helper, external }) => !helper && !external);
+  assert.equal(sourceTables.length, 52);
+  const motifs = new Set([...Object.keys(tables), 'phase-cover'].map((id) => folioOrnament(id).match(/data-motif="(.*?)"/)[1]));
+  assert.equal(motifs.size,18);
+  for (const { page, ...source } of sourceTables) {
+    assert([1,2].includes(page), source.title);
+    for (const step of [source, ...Object.values(source.steps)]) {
+      for (const variant of [step, ...Object.values(step.variants || {})]) {
+        const rows = [...(variant.rows || []), ...(variant.special || [])];
+        const links = rows.flatMap(([, result]) => [
+          ...result.next, ...(result.repeat ? [result.repeat] : [])
+        ]);
+        for (const link of [variant.fumble, variant.criticalNext, variant.alternative, variant.target, ...links].filter(Boolean)) {
+          const { id, step } = typeof link === 'object' ? link : { id:link };
+          assert(tables[id], source.title + ' points to ' + id);
+          if (step) assert(tables[id].steps[step], tables[id].title + ' is missing ' + step);
+          for (const follow of [...(link.context?.followOnResult?.onWin || []), ...(link.context?.followOnResult?.onLoss || [])]) {
+            assert(tables[follow], source.title + ' condition points to ' + follow);
+          }
+        }
+      }
+    }
+  }
+});
+
+test('Yearly Events opens its branch once with an unmodified d20', () => {
+  const { record, year } = campaign();
+  record.knight.status = 'Landed';
+  const opening = openYearlyBranch(year, record.knight, (die) => {
+    assert.equal(die,20);
+    return 13;
+  });
+  assert.equal(opening.next,'37');
+  assert.equal(opening.result.rollDescription,'d20 13');
+  assert.deepEqual(year.cursor,[0,1]);
+  assert.equal(openYearlyBranch(year,record.knight,() => assert.fail('Unexpected reroll')),null);
+  assert.deepEqual(year.groups.map(({id}) => id),['yearly']);
+  const friend = preview({ id:'35',context:{} },record.knight,{faces:[2]});
+  assert.equal(friend.rollDescription,'d6 2 +4 = 6');
+});
+
+test('a terminal reward resolves once, resumes, and reverses when its earlier result changes', () => {
+  const { record, year, resolve } = campaign();
+  openYearlyBranch(year,record.knight,() => 1);
+  const [{ chapters }] = year.groups;
+  assert.equal(chapters[1].id,'34');
+  resolve(0,1,{faces:[17]});
+  resolve(0,1,{faces:[17]});
+  assert.equal(totals(record).glory,500);
+  assert.deepEqual(nextCursor(year,0,1),[-1,-1]);
+  assert.deepEqual(year.groups.map(({id}) => id),['yearly']);
+  setScore(record,'Awareness',14);
+  const copy = loadRecord({ getItem:(key) => key === storageKey ? JSON.stringify(record) : null });
+  assert.deepEqual(copy.years['485'].cursor,[0,1]);
+  assert.equal(copy.years['485'].groups[0].chapters[1].resolved.rollDescription,'d20 17 +5 = 22');
+  resolve(0,1,{faces:[10]});
+  assert.equal(chapters[2].id,'luck');
+  assert.equal(totals(record).glory,0);
+  assert.equal(totals(record).abilities.Awareness,14);
+  assert.equal(yearIsFinished(year),false);
+});
+
+test('a missed year starts with Summer Solo and reaches Yearly Events when it ends', () => {
+  const { record, year, resolve } = campaign('missed');
+  assert.deepEqual(year.groups.map(({id}) => id),['summer','yearly']);
+  assert.equal(openYearlyBranch(year,record.knight,() => assert.fail('Yearly Events rolled early')),null);
+  const action = { alternative:true, key:'Generic at home' };
+  const before = JSON.stringify(record);
+  assert.equal(preview(year.groups[0].chapters[0],record.knight,action).entry.next[0],'5');
+  assert.equal(JSON.stringify(record),before);
+  resolve(0,0,action);
+  resolve(0,1,{faces:[1]},{checks:['Awareness','Awareness']});
+  year.cursor = nextCursor(year,0,1);
+  assert.deepEqual(year.cursor,[1,0]);
+  assert.equal(openYearlyBranch(year,record.knight,() => 13).next,'37');
+  resolve(1,1,{faces:[7]});
+  assert.equal(yearIsFinished(year),true);
+  const history = records(record).filter(({ kind }) => kind === 'Check');
+  assert.equal(history.length,2);
+  assert.notEqual(history[0].id,history[1].id);
+});
+
+test('d20 outcomes keep the score, modifier, face, and critical or fumble separate', () => {
+  assert.deepEqual(abilityRoll(19,5,16),{value:19,modifier:5,target:24,die:16,adjusted:20,outcome:'Critical'});
+  assert.equal(abilityRoll(5,-9,16).outcome,'Fumble');
+  assert.equal(abilityRoll(5,-9,15).outcome,'Failure');
+  assert.equal(abilityRoll(20,0,20).outcome,'Critical');
+  assert.equal(abilityRoll(12,0,20).outcome,'Fumble');
+});
+
+test('the Fight pool counts successes and keeps printed critical and fumble consequences', () => {
+  const { record } = campaign();
+  const rolls = [
+    { name:'Valorous', value:14, modifier:0, die:14 },
+    { name:'Sword', value:10, modifier:0, die:20 },
+    { name:'Riding', value:12, modifier:0, die:8 }
+  ];
+  const { entry, label, rollDescription } = preview({ id:'19',context:{} },record.knight,{rolls});
+  assert.equal(label,'2');
+  assert.match(rollDescription,/Critical.*Fumble.*Success/s);
+  assert.equal(entry.effects.filter(({ kind }) => kind === 'Glory').map(({ amount }) => amount).reduce((sum, amount) => sum+amount),35);
+  assert.equal(entry.next[0],'6');
+  assert.deepEqual(entry.checks.map(({ name }) => name),['Valorous','Riding']);
+});
+
+test('a pending consequence keeps its original modifier across a reload', () => {
+  const { record, year, resolve } = campaign();
+  openYearlyBranch(year,record.knight,() => 1);
+  record.knight.status = 'Landed';
+  const goodFortune = year.groups[0].chapters[1];
+  goodFortune.pending = { faces:[13], tableBonus:10 };
+  record.knight.status = 'Knight';
+  const loaded = loadRecord({ getItem:() => JSON.stringify(record) });
+  const pending = loaded.years['485'].groups[0].chapters[1].pending;
+  resolve(0,1,pending,{effectFaces:[6]});
+  assert.equal(totals(record).pounds,6);
+  assert.equal(goodFortune.pending,undefined);
+});
+
+test('the omitted Luck procedure requires a GM ruling and Discord splits long entries', () => {
+  const { record, year, resolve } = campaign();
+  openYearlyBranch(year,record.knight,() => 1);
+  resolve(0,1,{faces:[10]});
+  assert.throws(() => resolve(0,2,{key:'Record ruling'}),/Gamemaster/);
+  resolve(0,2,{key:'Record ruling'},{note:'A long ruling. '.repeat(225)});
+  const messages = discordMessages(record.knight,year,year.groups[0].chapters.slice(1),true);
+  assert(messages.length > 1);
+  assert(messages.every((message) => message.length <= 2000 && message.startsWith('**Sir de Wintermere · 485 · Year recap**')));
+  assert(messages.some((message) => message.includes('**Luck**')));
+  assert(messages.every((message) => !message.includes('**Yearly Events**')));
+});
+
+test('Bliss sends Good Fortune to the heir and keeps the award out of the knight’s totals', () => {
+  const { record, year, resolve } = campaign();
+  openYearlyBranch(year,record.knight,() => 8);
+  resolve(0,1,{variant:'Married',rolls:[{name:'Love (Wife)',value:12,modifier:0,die:12}]});
+  resolve(0,2,{faces:[4],bliss:4});
+  assert.equal(year.groups[0].chapters[3].context.beneficiary,'Heir');
+  resolve(0,3,{faces:[17],beneficiaryStatus:'Knight'});
+  assert.equal(totals(record).glory,0);
+  assert.deepEqual(records(record).map(({ kind, beneficiary, amount }) => ({ kind, beneficiary, amount })),
+    [{kind:'Glory',beneficiary:'Heir',amount:500}]);
+});
+
+test('Saga Event offers the modified roll and records the result directly', async () => {
+  const originalElement = globalThis.HTMLElement;
+  const originalRegistry = globalThis.customElements;
+  const originalFormData = globalThis.FormData;
+  globalThis.HTMLElement = class {};
+  globalThis.customElements = { define() {} };
+  globalThis.FormData = class extends Map {
+    constructor(form) { super(form.values); }
+    getAll(name) { return this.has(name) ? [this.get(name)] : []; }
+  };
+  try {
+    const { BookChapter } = await import('../js/components/book-chapter.mjs');
+    const { record, year } = campaign();
+    record.knight.status = 'Landed';
+    openYearlyBranch(year,record.knight,() => 13);
+    const component = new BookChapter().configure({
+      chapter:year.groups[0].chapters[1], knight:record.knight, groupTitle:'Yearly Events · 485'
+    });
+    assert.match(component.innerHTML,/Roll 1d20\+10/);
+    assert.doesNotMatch(component.innerHTML,/Table modifier|Preview|Copy for Discord/);
+    const actions = [];
+    component.emit = (action, data) => actions.push({action,...data});
+    component.submitAction({dataset:{variant:''},values:[['face0','2']]});
+    assert.equal(actions.length,1);
+    assert.equal(actions[0].action,'resolve');
+    assert.equal(actions[0].submission.tableBonus,10);
+  } finally {
+    globalThis.HTMLElement = originalElement;
+    globalThis.customElements = originalRegistry;
+    globalThis.FormData = originalFormData;
+  }
+});
+
+
+test('the phase rail skips the blank step and the summary retains all nine entries', () => {
+  const { record, year } = campaign();
+  assert.equal(currentPhaseStep(year).id,'events');
+  assert.equal(followingPhaseStep('economy'),'family');
+  savePhaseEntry(year,{id:'economy',note:'  Updated the treasury. ',complete:true});
+  selectPhaseStep(year,'family');
+  const loaded = loadRecord({getItem:() => JSON.stringify(record)});
+  const loadedYear = loaded.years['485'];
+  assert.equal(currentPhaseStep(loadedYear).id,'family');
+  assert.equal(phaseProgress(loadedYear),1);
+  assert.match(phaseLayout(loadedYear,guideStepMarkup(loadedYear,stepById('family'))),/data-phase-step="family" aria-current="step"/);
+  const summary = phaseSummary(loadedYear);
+  assert.match(summary,/05[\s\S]*Blank in the handout/);
+  assert.match(summary,/Household survival/);
+  assert.match(summary,/Updated the treasury\./);
+  assert.match(discordMessages(record.knight,year,[],true).join(''),/Updated the treasury/);
+});
+
+
+test('the reference grid shows illustrated buttons in numeric then alphabetical order', () => {
+  const page = referenceView();
+  const buttons = [...page.matchAll(/data-reference="([^"]+)"[^>]*>([\s\S]*?)<\/button>/g)];
+  const references = Object.values(tables).filter(({helper}) => !helper);
+  assert.equal(buttons.length,references.length);
+  const labels = new Map(buttons.map(([,id,label]) => [id,label]));
+  assert.equal(labels.size,references.length);
+  assert.match(labels.get('34'),/data-motif="wheel"[^>]*><\/span><span class="reference-label"><span>Good Fortune<\/span><span class="reference-number">Table 34/);
+  assert.match(labels.get('yearly'),/data-motif="wheel"[^>]*><\/span><span class="reference-label"><span>Yearly Events<\/span><\/span>$/);
+
+  const ordered = [...labels.keys()];
+  const numbered = references.filter(({id}) => /^\d+$/.test(id)).map(({id}) => id).sort((a,b) => Number(a) - Number(b));
+  const unnumbered = references.filter(({id}) => !/^\d+$/.test(id)).sort((a,b) => a.title.localeCompare(b.title)).map(({id}) => id);
+  assert.deepEqual(ordered,[...numbered,...unnumbered]);
+  assert.doesNotMatch(page,/id="reference-detail"/);
+  assert.equal(referenceView('missing'),page);
+});
+
+test('opening a reference shows its details and navigates in the same order as the grid', () => {
+  const detail = referenceView('34');
+  assert.doesNotMatch(detail,/id="reference-grid"/);
+  assert.match(detail,/id="reference-title" tabindex="-1">Good Fortune/);
+  assert.match(detail,/href="#tables\/32" aria-label="Previous table, Victory"/);
+  assert.match(detail,/href="#tables\/35" aria-label="Next table, Friend"/);
+  assert.match(detail,/href="#tables">Close/);
+  assert.match(detail,/href="#tables\/luck"/);
+  assert.match(referenceView('1'),/disabled>Previous/);
+  assert.match(referenceView('yearly'),/disabled>Next/);
+  assert.match(referenceView('manor'),/data-index-reference="22"/);
+});
+
+test('page covers use distinct folio artwork for navigation, phase steps, and table topics', () => {
+  const { record, year } = campaign();
+  const empty = blankRecord();
+  const pages = [setupView(empty), setupView(empty, 'knight'), phaseSummary(year), referenceView(), branchOverview(),
+    eventRecap(year), ...activePhaseSteps.filter((step) => step.id !== 'events').map((step) => guideStepMarkup(year, step)),
+    ...Object.keys(tables).map((id) => referenceView(id))];
+
+  const artworks = pages.map((markup) => {
+    const cover = markup.match(/<page-cover class="cover[\w -]*" data-ornaments="([a-z ]+)">/);
+    assert.ok(cover, markup.match(/<h1[^>]*>([^<]+)/)?.[1]);
+    return cover[1];
+  });
+  assert.equal(new Set(artworks).size, pages.length);
+  assert.match(setupView(record), /data-ornaments="stag"/);
+});

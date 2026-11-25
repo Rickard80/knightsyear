@@ -1,0 +1,302 @@
+:root {
+  color-scheme: light;
+  --canvas: #f4f7f9;
+  --ink: #151d29;
+  --muted: #4b5868;
+  --accent: #2d46cd;
+  --accent-hover: #202fa0;
+  --accent-soft: #e6ebff;
+  --surface: #fafcfe;
+  --line: #cbd4e0;
+  --danger: #8c2d32;
+  --sans: "Geist", "Avenir Next", system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", Consolas, monospace;
+  --reading: 43rem;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  display: grid;
+  place-items: center;
+  background-color: #121212;
+  margin: 0;
+  color: var(--ink);
+  font: 1rem/1.6 var(--sans);
+  background: linear-gradient(to right, #fae4c6, var(--canvas) 30%, var(--canvas) 60%, #fae4c6);
+
+  & > section {
+    min-height: min(100vh);
+    width: 100%;
+    max-width: 1500px;
+    background: linear-gradient(to right, transparent, var(--canvas) 30%, var(--canvas) 60%, transparent), url("../assets/winter-valley.jpg") center bottom;
+    background-repeat: no-repeat;
+    background-size: cover;
+  }
+}
+
+h1, h2, h3, h4 {
+  margin: 0;
+  line-height: 1.08;
+  font-weight: 690;
+}
+
+h1 {
+  font-size: clamp(2.45rem, 6vw, 5.2rem);
+  letter-spacing: -.065em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+h2 {
+  font-size: clamp(1.55rem, 3.6vw, 2.25rem);
+  letter-spacing: -.045em;
+}
+
+h3 {
+  font-size: 1.14rem;
+  letter-spacing: -.025em;
+}
+
+p {
+  margin: .6rem 0 1rem;
+
+  &:last-child {
+    margin-bottom: 0;
+  }
+}
+
+button, input, select, textarea {
+  font: inherit;
+}
+
+button, summary, select {
+  cursor: pointer;
+}
+
+a {
+  color: var(--accent-hover);
+  text-underline-offset: .2em;
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 4px;
+}
+
+.skip {
+  position: fixed;
+  z-index: 5;
+  top: .7rem;
+  left: .7rem;
+  transform: translateY(-200%);
+  padding: .65rem;
+  background: var(--surface);
+
+  &:focus {
+    transform: none;
+  }
+}
+
+.site-header {
+  padding: 1.7rem 1rem 0;
+  text-align: center;
+
+  @media (max-width: 29rem) {
+    & {
+      padding-top: 1.05rem;
+    }
+  }
+}
+
+.masthead {
+  display: grid;
+  justify-items: center;
+  gap: .18rem;
+}
+
+.wordmark {
+  color: var(--ink);
+  font-size: 1.07rem;
+  font-weight: 730;
+  letter-spacing: -.045em;
+  text-decoration: none;
+}
+
+.folio-identity {
+  color: var(--muted);
+  font-size: .79rem;
+}
+
+.site-nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  margin: .85rem auto 0;
+
+  & a {
+    position: relative;
+    display: block;
+    flex: 1 1 0;
+    max-width: 120px;
+    padding: .42rem .67rem;
+    color: var(--muted);
+    font-size: .82rem;
+    font-weight: 650;
+    text-decoration: none;
+ 
+    &::after {
+      content: "";
+      position: absolute;
+      display: block;
+      inset: 0;
+      opacity: 0;
+      background: var(--accent-soft);
+      mix-blend-mode: darken;
+      border-radius: 999px;
+    }
+  }
+
+  & a:is(:hover, [aria-current]) {
+    color: var(--accent-hover);
+
+    &::after {
+      opacity: 1;
+    }
+  }
+
+  & [data-view="play"] {
+    font-size: 1.2rem;
+  }
+
+  @media (max-width: 29rem) {
+    gap: .05rem;
+
+    & a {
+      padding: .38rem .48rem;
+      font-size: .75rem;
+    }
+  }
+}
+
+main {
+  width: min(100%, 87rem);
+  min-height: 70vh;
+  margin: 0 auto;
+  padding: clamp(2rem, 2vw, 3rem) clamp(1rem, 3vw, 3rem) 4rem;
+}
+
+main > :is(.cover, .form-stack, .overview-list, .sheet-top, .sheet-panel) {
+  width: min(100%, var(--reading));
+  margin-inline: auto;
+}
+
+.kicker {
+  margin: 0;
+  color: var(--accent-hover);
+  font: 650 .73rem/1.4 var(--mono);
+  letter-spacing: .045em;
+  text-transform: uppercase;
+}
+
+.section-lead, .quiet, .hint, .caption, .metadata {
+  color: var(--muted);
+}
+
+.section-lead {
+  margin-inline: auto;
+  max-width: 45ch;
+}
+
+.hint {
+  display: block;
+  margin: .35rem 0 0;
+  font-size: .86rem;
+}
+
+.caption, .metadata {
+  font-size: .84rem;
+}
+
+.metadata a {
+  color: inherit;
+}
+
+details summary {
+  padding: .42rem .35rem;
+  color: var(--accent-hover);
+  font-weight: 665;
+}
+
+details > .details-body {
+  padding: .55rem .65rem .95rem;
+  background: #f9fbfde0;
+  border-radius: .65rem;
+}
+
+.table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th, td {
+  padding: .57rem .6rem;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+  text-align: left;
+
+  @media (max-width: 29rem) {
+    & {
+      padding: .45rem .36rem;
+    }
+  }
+}
+
+th {
+  font-size: .8rem;
+  color: var(--muted);
+}
+
+td:first-child {
+  font-weight: 640;
+}
+
+td ul {
+  margin: .4rem 0 0;
+  padding-left: 1.12rem;
+}
+
+dialog {
+  width: min(91vw, 41rem);
+  max-height: 90vh;
+  padding: 1.35rem;
+  border: 1px solid var(--line);
+  border-radius: .8rem;
+  background: var(--surface);
+  color: var(--ink);
+
+  &::backdrop {
+    background: #141d39a0;
+  }
+}
+
+.copy-text {
+  min-height: 9rem;
+  font-size: .86rem;
+}
+
+discord-copy {
+  display: contents;
+}

@@ -1,0 +1,399 @@
+import { ability, abilityKind, tables } from './tables.mjs';
+
+export function blankRecord() {
+  return { version: 1, knight: null, years: {}, activeYear: null };
+}
+
+export function createKnight({ surname, title, status }) {
+  return { surname: surname.trim(), title, status, marriage: 'Unwed', courtship: 'Not courting', roundTable: false,
+    abilities: {}, glory: 0, pounds: 0, denarii: 0, notes: '', cleared: {} };
+}
+
+function chapter(spec, remainingArr) {
+  const { id, step, context } = typeof spec === 'object' ? spec : { id: String(spec) };
+  return { id, step, context: context || {}, remaining: remainingArr, idempotencyKey: crypto.randomUUID() };
+}
+
+export function rollDie(sides) {
+  return 1 + Math.floor(Math.random() * sides);
+}
+
+export function beginYear(recordObj, year, modeStr) {
+  const key = String(year);
+  if (!Object.hasOwn(recordObj.years, key)) {
+    const modes = { yearly:['yearly'], missed:['summer', 'yearly'] };
+    const selected = modes[modeStr];
+    if (!Array.isArray(selected)) throw new Error('Choose how to open the campaign year.');
+    const groups = selected.map((id) => ({ id, chapters: [chapter(id, [])] }));
+    recordObj.years[key] = { year, groups, cursor: [0, 0] };
+  }
+  recordObj.activeYear = key;
+  return recordObj.years[key];
+}
+
+export function openYearlyBranch(yearObj, knightObj, roll = rollDie) {
+  const [groupIndex, index] = yearObj.cursor;
+  const group = yearObj.groups[groupIndex];
+  const opening = group?.chapters[index];
+  if (opening?.id !== 'yearly') return null;
+  const needsRoll = !opening.resolved;
+  if (needsRoll) {
+    resolveChapter({ group, index, knight:knightObj, submission:{ faces:[roll(20)] }, resolution:{} });
+  }
+  yearObj.cursor = nextCursor(yearObj, groupIndex, index);
+  const [nextGroup, nextChapter] = yearObj.cursor;
+  return { rolled: needsRoll, result: opening.resolved, next: yearObj.groups[nextGroup]?.chapters[nextChapter]?.id };
+}
+
+export function abilityRoll(value, modifier, die) {
+  const target = value + modifier;
+  const adjusted = target > 20 ? Math.min(20, die + target - 20) : die;
+  const outcome = target <= 0 ? (die >= 20 + target ? 'Fumble' : 'Failure')
+    : adjusted === Math.min(target, 20) ? 'Critical'
+    : adjusted < target ? 'Success'
+    : die === 20 ? 'Fumble' : 'Failure';
+  return { value, modifier, target, die, adjusted, outcome };
+}
+
+export function stepFor(chapterObj, variantStr, isAlternative = false) {
+  const table = tables[chapterObj.id];
+  let step = chapterObj.step ? table.steps[chapterObj.step] : table;
+  if (isAlternative && step.alternative) step = table.steps[step.alternative.step];
+  if (step.type === 'context' && variantStr) step = step.variants[variantStr] || step;
+  if (chapterObj.id === '24' && !chapterObj.step && chapterObj.context.instruction?.includes('Only one patrol')) {
+    step = { ...step, rows: [['Start Patrol', { ...step.rows[0][1], text: 'Roll 1d6 once.', next: step.rows[0][1].next.slice(0, 1) }]] };
+  }
+  return step;
+}
+
+export function statusModifier(knightObj, chapterObj, stepObj, optionsObj = {}) {
+  const status = chapterObj.context.beneficiary ? optionsObj.beneficiaryStatus : knightObj.status;
+  const isLanded = status === 'Landed';
+  const modifiers = {
+    knightStatus: isLanded ? 4 : 2,
+    fortune: isLanded ? 10 : 5,
+    questing: (chapterObj.context.beneficiary ? status === 'Round Table' : knightObj.roundTable) ? 4 : 2,
+    bliss: Number(optionsObj.bliss || 0),
+    plunder: optionsObj.plunder?.length || 0,
+    carry: chapterObj.context.lootBonus || 0
+  };
+  return modifiers[stepObj.modifier] || 0;
+}
+
+export function matchRows(rowsArr, total) {
+  return rowsArr.filter(([label]) => {
+    const [low, high = low] = label.split('–').map(Number);
+    return total >= low && total <= high;
+  });
+}
+
+function rollLabel(rollObj) {
+  const { name, die, value, modifier, adjusted, target, outcome } = rollObj;
+  const sign = modifier >= 0 ? '+' : '−';
+  const effective = adjusted === die ? '' : ', adjusted roll ' + adjusted;
+  return name + ' ' + value + ' ' + sign + ' ' + Math.abs(modifier) + ' (target ' + target + '), d20 ' + die + effective + ' · ' + outcome;
+}
+
+function ordinal(value) { return value > 0 ? '+' + value : String(value).replace('-', '−'); }
+
+function getEntry(stepObj, labelStr) {
+  const row = [...(stepObj.rows || []), ...(stepObj.special || [])].find(([key]) => key === labelStr);
+  if (!row) throw new Error('Choose a valid result.');
+  return row[1];
+}
+
+function dieEntry({ step:stepObj, chapter:chapterObj, knight:knightObj, submission:submissionObj }) {
+  validateTableRoll(stepObj, chapterObj, submissionObj);
+  const { faces, plunder } = submissionObj;
+  const modifier = submissionObj.tableBonus ?? statusModifier(knightObj, chapterObj, stepObj, submissionObj);
+  const effective = faces.map((face) => face + modifier);
+  const rollDescription = faces.map((face, index) => 'd' + stepObj.die + ' ' + face +
+    (modifier ? ' ' + ordinal(modifier) + ' = ' + effective[index] : '')).join(', ');
+  const rows = (stepObj.type === 'sample' ? tables[stepObj.target] : stepObj).rows;
+  const choices = rollChoices(rows, effective);
+  const candidate = choices[submissionObj.candidate ?? 0];
+  if (!candidate) throw new Error('Choose one of the rolled results.');
+
+  const isPlunder = stepObj.modifier === 'plunder';
+  const entry = isPlunder && plunder?.length ?
+    { ...candidate.entry, checks:[...candidate.entry.checks, ...plunder.map((name) => ({ name, count:1 }))] } : candidate.entry;
+  return { entry, label:candidate.key, choices, rollDescription,
+    context:{ lootBonus:isPlunder ? modifier : chapterObj.context.lootBonus } };
+}
+
+function validateTableRoll(stepObj, chapterObj, submissionObj) {
+  const { faces, beneficiaryStatus } = submissionObj;
+  if (faces?.length !== stepObj.count || faces.some((face) => !isDieFace(face, stepObj.die))) {
+    throw new Error('Enter each die result as a whole number in range.');
+  }
+  if (chapterObj.context.beneficiary && ['knightStatus','fortune','questing'].includes(stepObj.modifier) &&
+      !['Knight','Landed','Round Table'].includes(beneficiaryStatus)) {
+    throw new Error('Choose the heir’s status for the table modifier.');
+  }
+}
+
+function rollChoices(rowsArr, totalsArr) {
+  const matches = [];
+  const rulings = [];
+  for (const [index, total] of totalsArr.entries()) {
+    const rows = matchRows(rowsArr, total);
+    if (rows.length) matches.push(...rows.map(([key, entry]) => ({ key, entry, index })));
+    else rulings.push({ key:'GM ruling for ' + total, index, entry:{
+      text:'The folio has no row for ' + total + '. Ask the GM.',
+      next:[], effects:[], checks:[], ruling:true, outsideRows:true
+    } });
+  }
+  return [...matches, ...rulings];
+}
+
+function isDieFace(value, sides) {
+  return Number.isInteger(value) && value >= 1 && value <= sides;
+}
+
+function poolEntry({ step:stepObj, rolls:rollsArr, submission:submissionObj, table:tableObj }) {
+  const successes = rollsArr.filter(({ outcome }) => outcome === 'Success' || outcome === 'Critical');
+  const criticals = rollsArr.filter(({ outcome }) => outcome === 'Critical');
+  const fumbles = rollsArr.filter(({ outcome }) => outcome === 'Fumble');
+  const needsRuling = stepObj.failPenalty && rollsArr.some(({ outcome }) => outcome === 'Failure');
+  const label = submissionObj.key || poolLabel(stepObj, { successes, criticals, fumbles });
+  const picked = getEntry(stepObj, label);
+  const extra = poolFollowups({ step:stepObj, table:tableObj, rolls:rollsArr, label, fumbles, criticals });
+  const effects = poolEffects({ step:stepObj, picked, successes, criticals });
+  const earned = stepObj.awardSuccess === false ? [] : successes.map(({ name }) => ({ name, count:1 }));
+  return { label, entry:{ ...picked, ruling:picked.ruling || needsRuling, effects, next:[...extra, ...picked.next],
+    checks:[...picked.checks, ...earned] } };
+}
+
+function poolLabel(stepObj, { successes:successesArr, criticals:criticalsArr, fumbles:fumblesArr }) {
+  if (fumblesArr.length && stepObj.special?.some(([key]) => key === 'Fumble')) return 'Fumble';
+  if (criticalsArr.length && stepObj.special?.some(([key]) => key === 'Critical')) return 'Critical';
+  return String(successesArr.length);
+}
+
+function poolFollowups({ step:stepObj, table:tableObj, rolls:rollsArr, label:labelStr, fumbles:fumblesArr, criticals:criticalsArr }) {
+  const extra = [];
+  if (stepObj.fumble) extra.push(...fumblesArr.map(() => stepObj.fumble));
+  if (stepObj.criticalNext) extra.push(...criticalsArr.map(() => stepObj.criticalNext));
+  if (tableObj.afterFailures && labelStr === '1') {
+    for (const { name, outcome } of rollsArr) {
+      if ((outcome === 'Failure' || outcome === 'Fumble') && tableObj.afterFailures[name]) {
+        extra.push(tableObj.afterFailures[name]);
+      }
+    }
+  }
+  return extra;
+}
+
+function poolEffects({ step:stepObj, picked:pickedObj, successes:successesArr, criticals:criticalsArr }) {
+  const effects = [...pickedObj.effects];
+  if (stepObj.critical) effects.push(...criticalsArr.map(() => ({ kind:'Glory', label:'Glory', amount:stepObj.critical })));
+  if (stepObj.perSuccess) effects.push(...successesArr.map(() => stepObj.perSuccess));
+  return effects;
+}
+
+export function preview(chapterObj, knightObj, submissionObj) {
+  const step = stepFor(chapterObj, submissionObj.variant, submissionObj.alternative);
+  if (step.type === 'context') throw new Error('Choose which situation applies.');
+  if (step.type === 'die' || step.type === 'sample') return dieEntry({ step, chapter:chapterObj, knight:knightObj, submission:submissionObj });
+  if (step.type === 'ability' || step.type === 'pool') return abilityEntry(step, tables[chapterObj.id], submissionObj);
+  return { label:submissionObj.key, entry:getEntry(step, submissionObj.key), rollDescription:submissionObj.key };
+}
+
+function abilityEntry(stepObj, tableObj, submissionObj) {
+  const inputs = submissionObj.rolls || [];
+  if (inputs.length !== (stepObj.rollsAllowed || 1)) throw new Error('Record all of the required ability rolls.');
+  const rolls = inputs.map(readAbilityRoll);
+  const picked = stepObj.type === 'ability' ? { label:rolls[0].outcome, entry:getEntry(stepObj, rolls[0].outcome) } :
+    poolEntry({ step:stepObj, rolls, submission:submissionObj, table:tableObj });
+  return { ...picked, rollDescription:rolls.map(rollLabel).join('\n'), rolls };
+}
+
+function readAbilityRoll({ name:nameStr, value, modifier, die }) {
+  if (!nameStr || !Number.isInteger(value) || value < 0 || !Number.isInteger(modifier) || !isDieFace(die, 20)) {
+    throw new Error('Enter a saved ability score, any modifier, and a d20 result from 1 to 20.');
+  }
+  return { name:ability(nameStr), ...abilityRoll(value, modifier, die) };
+}
+
+export function finalEffects(chapterObj, entryObj, resolutionObj) {
+  const effects = [...entryObj.effects];
+  if (entryObj.dice) effects.push(rolledEffect(entryObj, resolutionObj));
+  if (resolutionObj.note) effects.push({ kind:'Event', label:resolutionObj.note });
+  if (resolutionObj.extra?.label) effects.push(resolutionObj.extra);
+  const recorded = chapterObj.context.noGlory ? effects.filter((effect) => effect.kind !== 'Glory') : effects;
+  const { beneficiary } = chapterObj.context;
+  return beneficiary ? recorded.map((effect) => ({ ...effect, beneficiary })) : recorded;
+}
+
+function rolledEffect(entryObj, resolutionObj) {
+  const { effect, die, count, multiplier = 1, add = 0 } = entryObj.dice;
+  const faces = resolutionObj.effectFaces || [];
+  if (faces.length !== count || faces.some((face) => !isDieFace(face, die))) {
+    throw new Error('Enter every consequence die in range.');
+  }
+  const label = entryObj.nameEffect ? ability(resolutionObj.effectName?.trim() || '') : effect.label;
+  if (!label) throw new Error('Name the affected ability.');
+  return { ...effect, label, amount:faces.reduce((sum, face) => sum + face, 0) * multiplier + add };
+}
+
+function withContext(spec, contextObj) {
+  const target = typeof spec === 'object' ? spec : { id: String(spec) };
+  return { ...target, context: { ...contextObj, ...target.context } };
+}
+
+function nextSteps({ chapter:chapterObj, entry:entryObj, preview:previewObj, resolution:resolutionObj }) {
+  const targets = entryTargets({ chapter:chapterObj, entry:entryObj, preview:previewObj, resolution:resolutionObj });
+  const forward = forwardResult(chapterObj, previewObj.label, targets);
+  return forward.map((spec) => inheritChapterContext(chapterObj, previewObj.context, spec));
+}
+
+function entryTargets({ chapter:chapterObj, entry:entryObj, preview:previewObj, resolution:resolutionObj }) {
+  const targets = [...entryObj.next];
+  if (entryObj.outsideRows && resolutionObj.followup) {
+    const table = tables[resolutionObj.followup];
+    if (!table || table.helper) throw new Error('Choose a table from the index.');
+    targets.push(resolutionObj.followup);
+  }
+  const repeatsHospitality = chapterObj.id === '34' && chapterObj.step === 'hospitality' && previewObj.label === 'Critical';
+  if (entryObj.repeat || repeatsHospitality) {
+    return Array.from({ length:resolutionObj.effectFaces[0] }, () => entryObj.repeat || '27');
+  }
+  return targets;
+}
+
+function forwardResult(chapterObj, labelStr, targetsArr) {
+  const { id, step, context } = chapterObj;
+  const forward = context.followOnResult;
+  if (!forward || !['19','20','21','28','25'].includes(id)) return targetsArr;
+  if (id === '28' && step !== 'outcome') {
+    return targetsArr.map((spec) => withContext(spec, { followOnResult:forward }));
+  }
+  if (forward.ask && id === '25' && !step) return [...targetsArr, 'deed-judge'];
+  return [...targetsArr, ...(forward.wins.includes(labelStr) ? forward.onWin : forward.onLoss)];
+}
+
+function inheritChapterContext(chapterObj, previewContextObj, spec) {
+  const target = typeof spec === 'object' ? spec : { id:String(spec) };
+  const current = chapterObj.context;
+  const isSameTable = target.id === chapterObj.id;
+  const context = {};
+  if (current.beneficiary) context.beneficiary = current.beneficiary;
+  if (current.noGlory && (target.id === '5' || isSameTable)) context.noGlory = true;
+  if (!isSameTable) return withContext(target, context);
+
+  if (target.id === '9') context.lootBonus = previewContextObj?.lootBonus ?? current.lootBonus;
+  if (target.id === '41') {
+    if (target.context?.carryModifier) context.modifier = current.modifier || 0;
+    if (target.step === 'flirting' && current.instruction?.includes('+5 Status')) context.modifier = 5;
+  }
+  if (target.id === '25' && target.step === 'tilt') return tiltTarget(target, current, context);
+  return withContext(target, context);
+}
+
+function tiltTarget(targetObj, currentObj, inheritedObj) {
+  const difficulty = targetObj.context?.difficulty ?? currentObj.difficulty ?? 0;
+  const modifier = (targetObj.context?.modifier ?? currentObj.modifier ?? 0) - difficulty;
+  return withContext({ ...targetObj, context:{ ...targetObj.context, difficulty, modifier } }, inheritedObj);
+}
+
+export function resolveChapter({ group: groupObj, index, knight: knightObj, submission: submissionObj, resolution: resolutionObj }) {
+  const current = groupObj.chapters[index];
+  const picked = preview(current, knightObj, submissionObj);
+  const { entry } = picked;
+  if ((entry.ruling || stepFor(current, submissionObj.variant, submissionObj.alternative).type === 'manual') && !resolutionObj.note) throw new Error('Record the Gamemaster’s ruling.');
+  const effects = finalEffects(current, entry, resolutionObj);
+  const checks = resolutionObj.checks || [];
+  const awarded = checks.map((name) => ({ name: ability(name), kind: abilityKind(name), beneficiary: current.context.beneficiary }));
+  const nextArr = nextSteps({ chapter:current, entry, preview:picked, resolution:resolutionObj });
+  const queue = [...nextArr, ...(entry.end ? [] : current.remaining)];
+  if (queue.length > 250 || groupObj.chapters.length > 250) throw new Error('Use a Gamemaster ruling to close this unusually long event.');
+  const signature = JSON.stringify({ submission: submissionObj, resolution: resolutionObj });
+  delete current.pending;
+  if (current.resolved?.signature === signature) return current.resolved;
+  current.resolved = {
+    label: picked.label, text: entry.text, rolls: picked.rolls, rollDescription: picked.rollDescription,
+    effects, checks: awarded, submission: submissionObj, resolution: resolutionObj, signature
+  };
+  groupObj.chapters.splice(index + 1);
+  if (queue.length) groupObj.chapters.push(chapter(queue[0], queue.slice(1)));
+  return current.resolved;
+}
+
+export function records(recordObj) {
+  return Object.values(recordObj.years).flatMap((year) =>
+    year.groups.flatMap((group) => group.chapters.flatMap((chapterObj) => chapterRecords(year.year, chapterObj))));
+}
+
+function chapterRecords(year, chapterObj) {
+  const resolved = chapterObj.resolved;
+  if (!resolved) return [];
+  const source = { year, table:tables[chapterObj.id].title, result:resolved.text };
+  const effects = resolved.effects.map((effect, index) => ({ ...source, ...effect, id:chapterObj.idempotencyKey + ':effect:' + index }));
+  const occurrences = new Map();
+  const checks = resolved.checks.map(({ name, kind, beneficiary }) => {
+    const sequence = (occurrences.get(name) || 0) + 1;
+    occurrences.set(name, sequence);
+    return { ...source, kind:'Check', abilityKind:kind, label:name, beneficiary,
+      id:[chapterObj.idempotencyKey, resolved.label, name, sequence].join(':') };
+  });
+  return [...effects, ...checks];
+}
+
+export function totals(recordObj) {
+  const { knight } = recordObj;
+  const abilities = Object.assign(Object.create(null), knight.abilities);
+  const sums = { abilities, glory: knight.glory, pounds: knight.pounds, denarii: knight.denarii };
+  for (const effect of records(recordObj)) {
+    if (effect.amount === undefined || effect.beneficiary) continue;
+    if (effect.kind === 'Ability') {
+      const baseline = abilities[effect.label];
+      if (baseline !== undefined || effect.amount >= 0) abilities[effect.label] = (baseline || 0) + effect.amount;
+    }
+    if (effect.kind === 'Glory') sums.glory += effect.amount;
+    if (effect.kind === 'Money') sums[effect.unit === 'd' ? 'denarii' : 'pounds'] += effect.amount;
+  }
+  return sums;
+}
+
+export function setScore(recordObj, nameStr, score) {
+  const name = ability(nameStr.trim());
+  if (!name || !Number.isSafeInteger(score) || score < 0) throw new Error('Enter an ability and a non-negative whole-number score.');
+  const delta = records(recordObj).filter((entry) => entry.kind === 'Ability' && !entry.beneficiary && entry.label === name).reduce((sum, entry) => sum + entry.amount, 0);
+  recordObj.knight.abilities = { ...recordObj.knight.abilities, [name]: score - delta };
+}
+
+export function heirScores(recordObj) {
+  const scores = Object.assign(Object.create(null), recordObj.knight.heirAbilities);
+  for (const { beneficiary, kind, label, amount } of records(recordObj)) {
+    if (beneficiary === 'Heir' && kind === 'Ability' && amount !== undefined && (scores[label] !== undefined || amount >= 0)) {
+      scores[label] = (scores[label] || 0) + amount;
+    }
+  }
+  return scores;
+}
+
+export function setHeirScore(recordObj, nameStr, score) {
+  const name = ability(nameStr.trim());
+  if (!name || !Number.isSafeInteger(score) || score < 0) throw new Error('Enter an ability and a non-negative whole-number score.');
+  const delta = records(recordObj).filter((entry) => entry.beneficiary === 'Heir' && entry.kind === 'Ability' && entry.label === name)
+    .reduce((sum, entry) => sum + entry.amount, 0);
+  recordObj.knight.heirAbilities = { ...recordObj.knight.heirAbilities, [name]: score - delta };
+}
+
+export function nextCursor(yearObj, groupIndex, chapterIndex) {
+  const groups = yearObj.groups;
+  if (groups[groupIndex].chapters[chapterIndex + 1]) return [groupIndex, chapterIndex + 1];
+  const next = groups.findIndex((group, index) => index > groupIndex && !groupIsFinished(group));
+  if (next >= 0) return [next, groups[next].chapters.length - 1];
+  const earlier = groups.findIndex((group) => !groupIsFinished(group));
+  return earlier >= 0 ? [earlier, groups[earlier].chapters.length - 1] : [-1, -1];
+}
+
+export const groupIsFinished = (groupObj) => !!groupObj.chapters.at(-1)?.resolved;
+export const yearIsFinished = (yearObj) => yearObj.groups.every(groupIsFinished);
+
+export function describeEffect(effect) {
+  const owner = effect.beneficiary ? effect.beneficiary + ' · ' : '';
+  if (effect.amount === undefined) return owner + effect.label;
+  return owner + (effect.amount >= 0 ? '+' : '−') + Math.abs(effect.amount) + (effect.unit ? effect.unit + (effect.unit === 'd' ? ' ' : '') : ' ') + effect.label;
+}

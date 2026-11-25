@@ -1,0 +1,118 @@
+.reference-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 9rem), 1fr));
+  gap: .55rem;
+
+  @media (max-width: 29rem) {
+    & {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+}
+
+.reference-button {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  min-height: 3.75rem;
+  padding: .56rem .62rem;
+  border: 1px solid var(--line);
+  border-radius: .65rem;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: .88rem;
+  font-weight: 650;
+  line-height: 1.22;
+  text-align: left;
+
+  &:hover {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent-hover);
+  }
+
+  @media (max-width: 29rem) {
+    & .folio-ornament {
+      width: 1.7rem;
+    }
+  }
+}
+
+.reference-label {
+  min-width: 0;
+  display: grid;
+  gap: .3rem;
+  overflow-wrap: anywhere;
+}
+
+.reference-number {
+  color: var(--muted);
+  font: .73rem/1 var(--mono);
+}
+
+.reference-detail {
+  width: min(100%, var(--reading));
+  margin: 0 auto;
+  padding: clamp(.85rem, 3vw, 1.7rem);
+  border-radius: .72rem;
+  background: var(--surface);
+}
+
+.reference-heading {
+  & h1 {
+    font-size: clamp(2rem, 5vw, 3.5rem);
+  }
+}
+
+.reference-navigation {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: .75rem;
+  margin: .8rem 0;
+  padding: .45rem 0;
+  background: var(--surface);
+
+  & .text-button {
+    padding-inline: .48rem;
+  }
+
+  & button:disabled {
+    color: var(--muted);
+    background: var(--canvas);
+    cursor: default;
+  }
+}
+
+.overview-list, .index-steps {
+  display: grid;
+  gap: .52rem;
+}
+
+.branch-card {
+  scroll-margin: 1.35rem;
+
+  & > summary {
+    border-radius: .65rem;
+    background: #fafcfed3;
+  }
+
+  & > summary:hover {
+    background: var(--surface);
+  }
+}
+
+.index-steps {
+  margin-top: .75rem;
+}
+
+.branch-nodes {
+  display: grid;
+  gap: .42rem;
+  padding-left: .85rem;
+  border-left: 1px solid var(--line);
+}

@@ -1,0 +1,127 @@
+.cover {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  margin: 0 0 2rem;
+  text-align: center;
+
+  & > .folio-ornament {
+    margin-bottom: .3rem;
+  }
+}
+
+.chapter-meta {
+  margin: 0;
+}
+
+:is(.folio-ornament, .folio-seal) {
+  background: #e6dfca url("../assets/folio-ornaments.jpg") no-repeat 0% 0% / 300% 300%;
+
+  &[data-motif="birds"] {
+    background-position: 50% 0%;
+  }
+
+  &[data-motif="stag"] {
+    background-position: 100% 0%;
+  }
+
+  &[data-motif="rider"] {
+    background-position: 0% 50%;
+  }
+
+  &[data-motif="rosette"] {
+    background-position: 50% 50%;
+  }
+
+  &[data-motif="hounds"] {
+    background-position: 100% 50%;
+  }
+
+  &[data-motif="cross"] {
+    background-position: 0% 100%;
+  }
+
+  &[data-motif="arch"] {
+    background-position: 50% 100%;
+  }
+
+  &[data-motif="serpent"] {
+    background-position: 100% 100%;
+  }
+
+  &:is([data-motif="comet"], [data-motif="goblet"], [data-motif="tower"], [data-motif="lances"],
+    [data-motif="rings"], [data-motif="broken"], [data-motif="coins"], [data-motif="scroll"], [data-motif="spurs"]) {
+    background-image: url("../assets/folio-ornaments-2.jpg");
+  }
+
+  &[data-motif="goblet"] {
+    background-position: 50% 0%;
+  }
+
+  &[data-motif="tower"] {
+    background-position: 100% 0%;
+  }
+
+  &[data-motif="lances"] {
+    background-position: 0% 50%;
+  }
+
+  &[data-motif="rings"] {
+    background-position: 50% 50%;
+  }
+
+  &[data-motif="broken"] {
+    background-position: 100% 50%;
+  }
+
+  &[data-motif="coins"] {
+    background-position: 0% 100%;
+  }
+
+  &[data-motif="scroll"] {
+    background-position: 50% 100%;
+  }
+
+  &[data-motif="spurs"] {
+    background-position: 100% 100%;
+  }
+}
+
+.folio-ornament {
+  display: inline-block;
+  flex: none;
+  width: clamp(5rem, 10vw, 8rem);
+  aspect-ratio: 1;
+  border-radius: .72rem;
+  box-shadow: 0 0 0 .32rem #f8fafb, 0 0 0 .38rem #d4dcea;
+  position: relative;
+}
+
+.folio-ornament-mini {
+  width: 2rem;
+  border-radius: .34rem;
+  box-shadow: none;
+}
+
+.folio-summary {
+  display: inline-flex;
+  align-items: center;
+  max-width: calc(100% - 1rem);
+  gap: .57rem;
+  vertical-align: middle;
+}
+
+.setup-cover h1 {
+  font-size: clamp(3rem, 8.8vw, 6.5rem);
+}
+
+.folio-seal {
+  position: absolute;
+  right: -.6rem;
+  bottom: -.4rem;
+  width: 37%;
+  aspect-ratio: 1;
+  border: 2px solid var(--surface);
+  border-radius: .32rem;
+  box-shadow: 0 0 0 1px var(--line);
+}

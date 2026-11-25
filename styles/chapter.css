@@ -1,0 +1,99 @@
+.book-chapter {
+  display: block;
+  text-align: center;
+
+  & .form-stack {
+    width: min(100%, 33rem);
+    margin-inline: auto;
+  }
+
+  & .field:has(select) {
+    width: min(100%, 24rem);
+    margin-inline: auto;
+  }
+}
+
+.result-box {
+  width: min(100%, 34rem);
+  margin: 2rem auto 1.3rem;
+
+  & p {
+    white-space: pre-line;
+  }
+
+  & .quiet {
+    font-size: .86rem;
+    font-family: var(--mono);
+  }
+
+  & .break-text {
+    font-size: 1.15rem;
+  }
+}
+
+.result-list {
+  width: fit-content;
+  margin: .7rem auto;
+  padding-left: 1.15rem;
+  text-align: left;
+}
+
+.result-list li + li {
+  margin-top: .25rem;
+}
+
+.dice-entry {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: end;
+  gap: .56rem;
+
+  & .field {
+    width: min(7rem, 100%);
+  }
+
+  & input {
+    text-align: center;
+  }
+}
+
+.ability-card {
+  margin: 1.15rem 0;
+}
+
+.ability-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: end;
+  gap: .55rem;
+  margin: .5rem 0;
+
+  & .field {
+    max-width: 12rem;
+  }
+
+  & .small-field {
+    width: 6rem;
+  }
+}
+
+.award-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr));
+  gap: .62rem;
+}
+
+.check-row {
+  display: grid;
+  gap: .22rem;
+
+  &.tick {
+    display: block;
+  }
+}
+
+.preview-choices table {
+  text-align: left;
+}

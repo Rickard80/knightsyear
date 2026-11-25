@@ -1,0 +1,31 @@
+import { rollDie } from '../domain/playbook.mjs';
+import { numberField } from '../views/markup.mjs';
+
+export function diceEntryMarkup({ die, count, prefix:prefixStr, values:valuesArr = [], bonus = 0 }) {
+  const fields = Array.from({ length:count }, (_, index) => {
+    const label = 'd' + die + (count > 1 ? ' · Die ' + (index + 1) : '');
+    const constraints = 'min="1" max="' + die + '" required inputmode="numeric" data-die="' + die + '"';
+    return numberField(label, prefixStr + index, valuesArr[index] ?? '', constraints);
+  }).join('');
+  return '<dice-entry class="dice-entry">' + fields +
+    '<button type="button" class="button' + (prefixStr === 'effectDie' ? ' secondary' : '') +
+    '" data-action="roll" data-prefix="' + prefixStr + '">' + rollText(die, count, bonus) + '</button></dice-entry>';
+}
+
+export function rollText(die, count, bonus = 0) {
+  return 'Roll ' + count + 'd' + die + (bonus > 0 ? '+' + bonus : bonus < 0 ? '−' + Math.abs(bonus) : '');
+}
+
+class DiceEntry extends HTMLElement {
+  roll() {
+    return Array.from(this.querySelectorAll('[data-die]'), (input) => {
+      const sides = Number(input.dataset.die);
+      const value = rollDie(sides);
+      input.value = value;
+      input.dispatchEvent(new Event('input', { bubbles:true }));
+      return { field:input.name, sides, value };
+    });
+  }
+}
+
+customElements.define('dice-entry', DiceEntry);
