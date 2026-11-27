@@ -4,10 +4,12 @@ export function blankRecord() {
   return { version: 1, knight: null, years: {}, activeYear: null };
 }
 
-export function createKnight({ surname, title, status }) {
-  return { surname: surname.trim(), title, status, marriage: 'Unwed', courtship: 'Not courting', roundTable: false,
+export function createKnight({ firstName, title, status }) {
+  return { firstName: firstName.trim(), title, status, marriage: 'Unwed', courtship: 'Not courting', roundTable: false,
     abilities: {}, glory: 0, pounds: 0, denarii: 0, notes: '', cleared: {} };
 }
+
+export const knightName = (knightObj) => knightObj.title + ' ' + knightObj.firstName;
 
 function chapter(spec, remainingArr) {
   const { id, step, context } = typeof spec === 'object' ? spec : { id: String(spec) };

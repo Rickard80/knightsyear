@@ -2,17 +2,16 @@ import './components/page-cover.mjs';
 import './components/book-chapter.mjs';
 import './components/branch-tree.mjs';
 import './components/discord-copy.mjs';
-import './components/phase-rail.mjs';
 import { applyChapterAction } from './controllers/chapter-actions.mjs';
 import { registerKnight, updateAbility, updateIdentity, updatePendingCheck, updateTotals } from './controllers/knight-actions.mjs';
 import { tables } from './domain/tables.mjs';
-import { beginYear, blankRecord, heirScores, nextCursor, openYearlyBranch, totals } from './domain/playbook.mjs';
+import { beginYear, blankRecord, heirScores, knightName, nextCursor, openYearlyBranch, totals } from './domain/playbook.mjs';
 import { EVENT_STEP, currentPhaseStep, followingPhaseStep, phaseEntry, savePhaseEntry, selectPhaseStep, stepById } from './domain/winter-phase.mjs';
 import { discordMessages } from './views/discord-messages.mjs';
 import { loadRecord, saveRecord, storageKey } from './platform/record-storage.mjs';
 import { trace } from './platform/trace.mjs';
 import { chapterHistory, eventRecap, summaryView, visibleChapter } from './views/event-views.mjs';
-import { knightName, knightSheet } from './views/knight-sheet-view.mjs';
+import { knightSheet } from './views/knight-sheet-view.mjs';
 import { guideStepMarkup, phaseLayout } from './views/phase-views.mjs';
 import { abilityDatalist } from './views/record-markup.mjs';
 import { branchOverview, referenceView } from './views/reference-views.mjs';
@@ -47,7 +46,7 @@ function render({ focus = false } = {}) {
     if (renderReferences(detail)) return;
   } else if (page === 'branches') main.innerHTML = branchOverview();
   else if (page === 'knight') main.innerHTML = record.knight ? knightSheet(record) : setupView(record, page);
-  else if (page === 'summary') main.innerHTML = summaryView(record, activeYear());
+  else if (page === 'summary') main.innerHTML = summaryView(record, activeYear(), detail);
   else renderPlay(detail);
   if (focus) focusHeadline();
   if (page === 'summary' && stepById(detail)) document.getElementById('phase-' + detail)?.scrollIntoView({ block:'start' });
@@ -261,7 +260,7 @@ function resumeSavedYear(yearStr) {
 
 function onMainClick(eventObj) {
   const control = eventObj.target.closest('button');
-  if (!control || control.closest('book-chapter, phase-rail')) return;
+  if (!control || control.closest('book-chapter')) return;
   if (control.dataset.reference) openPage('tables/' + encodeURIComponent(control.dataset.reference));
   else if (control.dataset.group !== undefined) jumpToChapter([Number(control.dataset.group), Number(control.dataset.chapter)]);
   else if (control.dataset.phaseStep) openPhaseStep(control.dataset.phaseStep);
@@ -302,7 +301,7 @@ function deleteKnight() {
 function restoreRecord() {
   try {
     record = loadRecord(localStorage);
-    trace('app loaded', { knight:record.knight?.surname, status:record.knight?.status, activeYear:record.activeYear,
+    trace('app loaded', { knight:record.knight?.firstName, status:record.knight?.status, activeYear:record.activeYear,
       savedYears:Object.keys(record.years), cursor:activeYear()?.cursor });
   } catch (error) {
     canSave = false;
@@ -343,7 +342,6 @@ function onStorage(eventObj) {
 
 function bindEvents() {
   main.addEventListener('chapter-action', onChapter);
-  main.addEventListener('phase-select', (eventObj) => openPhaseStep(eventObj.detail));
   main.addEventListener('submit', onForm);
   main.addEventListener('click', onMainClick);
   main.addEventListener('change', onChange);

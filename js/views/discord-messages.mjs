@@ -1,11 +1,11 @@
 import { tables } from '../domain/tables.mjs';
-import { describeEffect } from '../domain/playbook.mjs';
+import { describeEffect, knightName } from '../domain/playbook.mjs';
 import { activePhaseSteps, phaseEntry } from '../domain/winter-phase.mjs';
 
 const MESSAGE_LIMIT = 2000;
 
 export function discordMessages(knightObj, yearObj, chaptersArr, isRecap = false) {
-  const header = '**' + knightObj.title + ' ' + knightObj.surname + ' · ' + yearObj.year + (isRecap ? ' · Year recap' : '') + '**';
+  const header = '**' + knightName(knightObj) + ' · ' + yearObj.year + (isRecap ? ' · Year recap' : '') + '**';
   const sections = chaptersArr.map(chapterMarkdown);
   if (isRecap) sections.push(...phaseNotes(yearObj));
   return packMessages(header, sections);

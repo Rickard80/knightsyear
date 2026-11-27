@@ -1,16 +1,15 @@
-import { createKnight, records, setScore, totals } from '../domain/playbook.mjs';
+import { createKnight, knightName, records, setScore, totals } from '../domain/playbook.mjs';
 import { trace } from '../platform/trace.mjs';
 
 export function registerKnight(recordObj, dataObj) {
-  requireSurname(dataObj.surname);
+  requireFirstName(dataObj.firstName);
   recordObj.knight = createKnight(dataObj);
-  const { title, surname, status } = recordObj.knight;
-  trace('knight created', { knight:title + ' ' + surname, status });
+  trace('knight created', { knight:knightName(recordObj.knight), status:recordObj.knight.status });
 }
 
 export function updateIdentity(recordObj, dataObj, isRoundTable) {
-  requireSurname(dataObj.surname);
-  Object.assign(recordObj.knight, dataObj, { surname:dataObj.surname.trim(), roundTable:isRoundTable });
+  requireFirstName(dataObj.firstName);
+  Object.assign(recordObj.knight, dataObj, { firstName:dataObj.firstName.trim(), roundTable:isRoundTable });
   trace('knight sheet updated', { ...dataObj, roundTable:isRoundTable });
 }
 
@@ -35,6 +34,6 @@ export function updatePendingCheck(recordObj, nameStr, isPending) {
   trace('pending experience changed', { ability:nameStr, pending:isPending });
 }
 
-function requireSurname(surnameStr) {
-  if (!surnameStr.trim()) throw new Error('Enter a surname.');
+function requireFirstName(firstNameStr) {
+  if (!firstNameStr?.trim()) throw new Error('Enter a first name.');
 }

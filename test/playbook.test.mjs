@@ -4,7 +4,7 @@ import { webcrypto } from 'node:crypto';
 import { abilityRoll, beginYear, blankRecord, createKnight, nextCursor, openYearlyBranch, preview, records,
   resolveChapter, setScore, totals, yearIsFinished } from '../js/domain/playbook.mjs';
 import { discordMessages } from '../js/views/discord-messages.mjs';
-import { loadRecord, storageKey } from '../js/platform/record-storage.mjs';
+import { loadRecord, saveRecord, storageKey } from '../js/platform/record-storage.mjs';
 import { tables } from '../js/domain/tables.mjs';
 import { folioOrnament } from '../js/views/markup.mjs';
 import { branchOverview, referenceView } from '../js/views/reference-views.mjs';
@@ -17,7 +17,7 @@ globalThis.crypto ??= webcrypto;
 
 function campaign(modeStr = 'yearly') {
   const record = blankRecord();
-  record.knight = createKnight({ surname:'de Wintermere', title:'Sir', status:'Knight' });
+  record.knight = createKnight({ firstName:'Gawain', title:'Sir', status:'Knight' });
   const year = beginYear(record, 485, modeStr);
   function resolve(groupIndex, index, submissionObj, resolutionObj = {}) {
     return resolveChapter({
@@ -26,6 +26,20 @@ function campaign(modeStr = 'yearly') {
   }
   return { record, year, resolve };
 }
+
+test('a saved surname carries forward to the first name field with the campaign intact', () => {
+  const { record } = campaign();
+  const { firstName, ...legacyKnight } = record.knight;
+  legacyKnight.surname = firstName;
+  const expected = JSON.parse(JSON.stringify(record));
+  const storage = new Map([[storageKey, JSON.stringify({ ...record, knight:legacyKnight })]]);
+  const adapter = { getItem:(key) => storage.get(key), setItem:(key, value) => storage.set(key, value) };
+
+  const loaded = loadRecord(adapter);
+  assert.deepEqual(loaded, expected);
+  saveRecord(adapter, loaded);
+  assert.deepEqual(JSON.parse(storage.get(storageKey)), expected);
+});
 
 test('table references and continuations point to existing sources', () => {
   const sourceTables = Object.values(tables).filter(({ helper, external }) => !helper && !external);
@@ -155,7 +169,7 @@ test('the omitted Luck procedure requires a GM ruling and Discord splits long en
   resolve(0,2,{key:'Record ruling'},{note:'A long ruling. '.repeat(225)});
   const messages = discordMessages(record.knight,year,year.groups[0].chapters.slice(1),true);
   assert(messages.length > 1);
-  assert(messages.every((message) => message.length <= 2000 && message.startsWith('**Sir de Wintermere · 485 · Year recap**')));
+  assert(messages.every((message) => message.length <= 2000 && message.startsWith('**Sir Gawain · 485 · Year recap**')));
   assert(messages.some((message) => message.includes('**Luck**')));
   assert(messages.every((message) => !message.includes('**Yearly Events**')));
 });
@@ -206,7 +220,7 @@ test('Saga Event offers the modified roll and records the result directly', asyn
 });
 
 
-test('the phase rail skips the blank step and the summary retains all nine entries', () => {
+test('guided play skips the blank step and the summary retains all nine entries', () => {
   const { record, year } = campaign();
   assert.equal(currentPhaseStep(year).id,'events');
   assert.equal(followingPhaseStep('economy'),'family');
@@ -216,8 +230,15 @@ test('the phase rail skips the blank step and the summary retains all nine entri
   const loadedYear = loaded.years['485'];
   assert.equal(currentPhaseStep(loadedYear).id,'family');
   assert.equal(phaseProgress(loadedYear),1);
-  assert.match(phaseLayout(loadedYear,guideStepMarkup(loadedYear,stepById('family'))),/data-phase-step="family" aria-current="step"/);
-  const summary = phaseSummary(loadedYear);
+  const guide = phaseLayout(loadedYear,guideStepMarkup(loadedYear,stepById('family')));
+  assert.match(guide,/data-form="phase-entry" data-step="family"/);
+  assert.match(guide,/href="#play\/new">Switch year/);
+  const summary = phaseSummary(loadedYear, '', 'economy');
+  assert.equal([...summary.matchAll(/<details name="winter-phase-steps"/g)].length,9);
+  assert.equal([...summary.matchAll(/<details name="winter-phase-steps" open>/g)].length,1);
+  assert.match(summary,/<li id="phase-economy"><details name="winter-phase-steps" open>/);
+  assert.match(summary,/data-phase-step="family">Open step/);
+  assert.doesNotMatch(guide + summary,/phase-rail|phase-source/);
   assert.match(summary,/05[\s\S]*Blank in the handout/);
   assert.match(summary,/Household survival/);
   assert.match(summary,/Updated the treasury\./);

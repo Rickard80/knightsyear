@@ -15,7 +15,7 @@
 
 .result-box {
   width: min(100%, 34rem);
-  margin: 2rem auto 1.3rem;
+  margin: var(--space-lg) auto var(--space-md);
 
   & p {
     white-space: pre-line;
@@ -33,13 +33,13 @@
 
 .result-list {
   width: fit-content;
-  margin: .7rem auto;
-  padding-left: 1.15rem;
+  margin: var(--space-sm) auto;
+  padding-left: var(--space-md);
   text-align: left;
 }
 
 .result-list li + li {
-  margin-top: .25rem;
+  margin-top: var(--space-xs);
 }
 
 .dice-entry {
@@ -47,7 +47,7 @@
   flex-wrap: wrap;
   justify-content: center;
   align-items: end;
-  gap: .56rem;
+  gap: var(--space-sm);
 
   & .field {
     width: min(7rem, 100%);
@@ -59,7 +59,7 @@
 }
 
 .ability-card {
-  margin: 1.15rem 0;
+  margin: var(--space-md) 0;
 }
 
 .ability-meta {
@@ -67,8 +67,8 @@
   flex-wrap: wrap;
   justify-content: center;
   align-items: end;
-  gap: .55rem;
-  margin: .5rem 0;
+  gap: var(--space-sm);
+  margin: var(--space-sm) 0;
 
   & .field {
     max-width: 12rem;
@@ -82,18 +82,14 @@
 .award-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr));
-  gap: .62rem;
+  gap: var(--space-sm);
 }
 
 .check-row {
   display: grid;
-  gap: .22rem;
+  gap: var(--space-xs);
 
   &.tick {
     display: block;
   }
-}
-
-.preview-choices table {
-  text-align: left;
 }

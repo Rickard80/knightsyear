@@ -1,10 +1,8 @@
 import { abilityKind } from '../domain/tables.mjs';
-import { records, totals } from '../domain/playbook.mjs';
+import { knightName, records, totals } from '../domain/playbook.mjs';
 import { button, coverMarkup, escape as h, numberField, option } from './markup.mjs';
 import { identityFields, statusFields } from './knight-fields.mjs';
 import { abilityDatalist, historyMarkup } from './record-markup.mjs';
-
-export const knightName = (knightObj) => knightObj.title + ' ' + knightObj.surname;
 
 function selectField(labelStr, nameStr, optionsArr, current) {
   return '<label class="field"><span>' + h(labelStr) + '</span><select name="' + h(nameStr) + '">' +

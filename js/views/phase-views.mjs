@@ -1,6 +1,5 @@
 import { coverMarkup, escape as h } from './markup.mjs';
-import { activePhaseSteps, currentPhaseStep, followingPhaseStep, phaseEntry, phaseProgress, phaseSteps, phaseTables } from '../domain/winter-phase.mjs';
-import { phaseRail } from './phase-rail-markup.mjs';
+import { activePhaseSteps, followingPhaseStep, phaseEntry, phaseProgress, phaseSteps, phaseTables } from '../domain/winter-phase.mjs';
 
 const padded = (number) => String(number).padStart(2,'0');
 const stepMotifs = Object.freeze({
@@ -13,10 +12,9 @@ const stepMotifs = Object.freeze({
   bonuses: 'comet'
 });
 
-export function phaseLayout(yearObj, bodyStr, isSummary = false) {
-  const current = yearObj && !isSummary ? currentPhaseStep(yearObj).id : '';
-  return '<div class="phase-layout">' + phaseRail(yearObj, current, isSummary) +
-    '<div class="phase-focus">' + bodyStr + '</div></div>';
+export function phaseLayout(yearObj, bodyStr) {
+  return '<div class="phase-focus">' + bodyStr +
+    (yearObj ? '<footer class="actions"><a href="#play/new">Switch year</a></footer>' : '') + '</div>';
 }
 
 export function guideStepMarkup(yearObj, stepObj, utilityStr = '') {
@@ -32,7 +30,7 @@ function sectionsMarkup(stepObj) {
     (section.text ? '<p>' + h(section.text) + '</p>' : '') +
     (section.list ? '<ol class="training-options">' + section.list.map((item) => '<li>' + h(item) + '</li>').join('') + '</ol>' : '') +
     (section.tables ? '<div class="phase-tables">' + section.tables.map((id) => tableMarkup(phaseTables[id])).join('') + '</div>' : '')
-  ).join('') + '<p class="phase-source">Player Winter Phase · p. ' + h(stepObj.pages) + '</p>';
+  ).join('');
 }
 
 function tableMarkup(tableObj) {
@@ -57,20 +55,21 @@ export function phaseEntryForm(yearObj, stepObj) {
     '</div></form>';
 }
 
-export function phaseSummary(yearObj, eventMarkupStr = '') {
+export function phaseSummary(yearObj, eventMarkupStr = '', openStepStr = '') {
   return coverMarkup({ title:'Winter Phase summary', page:'summary', label:yearObj ? 'Campaign year ' + yearObj.year : '' }) +
     (eventMarkupStr ? '<div class="phase-summary-tools">' + eventMarkupStr + '</div>' : '') +
-    '<ol class="phase-summary">' + phaseSteps.map((stepObj) => summaryStepMarkup(yearObj, stepObj)).join('') + '</ol>';
+    '<ol class="phase-summary">' + phaseSteps.map((step) => summaryStepMarkup(yearObj, step, step.id === openStepStr)).join('') + '</ol>';
 }
 
-function summaryStepMarkup(yearObj, stepObj) {
+function summaryStepMarkup(yearObj, stepObj, isOpen) {
   const { note, complete } = phaseEntry(yearObj, stepObj.id);
   const canOpen = yearObj && stepObj.id;
-  return '<li id="phase-' + (stepObj.id || stepObj.number) + '"><div class="summary-number">' + padded(stepObj.number) +
-    '</div><section><div class="summary-step-heading"><h2>' + h(stepObj.title) + '</h2>' +
-    (canOpen ? '<span class="caption">' + (complete ? 'Complete' : 'Open') + '</span>' : '') + '</div>' +
+  return '<li id="phase-' + (stepObj.id || stepObj.number) + '"><details name="winter-phase-steps"' + (isOpen ? ' open' : '') +
+    '><summary><h2><span class="summary-number">' + padded(stepObj.number) + '</span><span>' + h(stepObj.title) + '</span>' +
+    (canOpen ? '<span class="summary-status">' + (complete ? 'Complete' : 'Open') + '</span>' : '') + '</h2></summary>' +
+    '<div class="summary-step-body">' +
     '<div class="phase-instructions">' + sectionsMarkup(stepObj) + '</div>' +
     (note ? '<div class="summary-note"><h3>Your notes</h3><p>' + h(note) + '</p></div>' : '') +
     (canOpen ? '<button type="button" class="text-button" data-phase-step="' + stepObj.id + '">Open step</button>' : '') +
-    '</section></li>';
+    '</div></details></li>';
 }

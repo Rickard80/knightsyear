@@ -436,8 +436,8 @@ function needsResultDetails(resultObj, stepObj) {
 }
 
 function choicePreview(rowsArr) {
-  return '<details class="preview-choices"><summary>Table results</summary><div class="details-body"><table><thead><tr><th scope="col">Choice</th><th scope="col">Result</th></tr></thead><tbody>' +
-    rowsArr.map(([key, entry]) => '<tr><td>' + h(key) + '</td><td>' + h(entry.text) + '</td></tr>').join('') + '</tbody></table></div></details>';
+  return '<details><summary>Table results</summary><div class="details-body"><div class="table-wrap"><table><thead><tr><th scope="col">Choice</th><th scope="col">Result</th></tr></thead><tbody>' +
+    rowsArr.map(([key, entry]) => '<tr><td>' + h(key) + '</td><td>' + h(entry.text) + '</td></tr>').join('') + '</tbody></table></div></div></details>';
 }
 
 function actionLabel(stepObj) {

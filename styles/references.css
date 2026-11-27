@@ -1,7 +1,7 @@
 .reference-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 9rem), 1fr));
-  gap: .55rem;
+  gap: var(--space-sm);
 
   @media (max-width: 29rem) {
     & {
@@ -13,11 +13,11 @@
 .reference-button {
   display: flex;
   align-items: center;
-  gap: .55rem;
+  gap: var(--space-sm);
   min-height: 3.75rem;
-  padding: .56rem .62rem;
+  padding: var(--space-sm);
   border: 1px solid var(--line);
-  border-radius: .65rem;
+  border-radius: var(--space-sm);
   background: var(--surface);
   color: var(--ink);
   font-size: .88rem;
@@ -27,7 +27,7 @@
 
   &:hover {
     border-color: var(--accent);
-    background: var(--accent-soft);
+    background: var(--highlight);
     color: var(--accent-hover);
   }
 
@@ -41,7 +41,7 @@
 .reference-label {
   min-width: 0;
   display: grid;
-  gap: .3rem;
+  gap: var(--space-xs);
   overflow-wrap: anywhere;
 }
 
@@ -53,9 +53,15 @@
 .reference-detail {
   width: min(100%, var(--reading));
   margin: 0 auto;
-  padding: clamp(.85rem, 3vw, 1.7rem);
-  border-radius: .72rem;
+  padding: var(--space-lg);
+  border-radius: var(--space-sm);
   background: var(--surface);
+
+  @media (max-width: 57rem) {
+    & {
+      padding: var(--space-md);
+    }
+  }
 }
 
 .reference-heading {
@@ -72,13 +78,13 @@
   flex-wrap: wrap;
   justify-content: center;
   align-items: center;
-  gap: .75rem;
-  margin: .8rem 0;
-  padding: .45rem 0;
+  gap: var(--space-md);
+  margin: var(--space-md) 0;
+  padding: var(--space-sm) 0;
   background: var(--surface);
 
   & .text-button {
-    padding-inline: .48rem;
+    padding-inline: var(--space-sm);
   }
 
   & button:disabled {
@@ -90,29 +96,29 @@
 
 .overview-list, .index-steps {
   display: grid;
-  gap: .52rem;
+  gap: var(--space-sm);
 }
 
 .branch-card {
-  scroll-margin: 1.35rem;
+  scroll-margin: var(--space-md);
 
   & > summary {
-    border-radius: .65rem;
-    background: #fafcfed3;
+    border-radius: var(--space-sm);
+    background: var(--panel);
   }
 
   & > summary:hover {
-    background: var(--surface);
+    background: var(--highlight);
   }
 }
 
 .index-steps {
-  margin-top: .75rem;
+  margin-top: var(--space-md);
 }
 
 .branch-nodes {
   display: grid;
-  gap: .42rem;
-  padding-left: .85rem;
+  gap: var(--space-sm);
+  padding-left: var(--space-md);
   border-left: 1px solid var(--line);
 }

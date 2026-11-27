@@ -9,6 +9,11 @@ export function loadRecord(storageObj) {
   const candidate = JSON.parse(raw);
   if (!isRecord(candidate)) throw new Error('Saved data could not be read.');
   if (!Object.values(candidate.years).every(isYear)) throw new Error('Saved chapters could not be read.');
+  const { knight } = candidate;
+  if (knight && Object.hasOwn(knight, 'surname')) {
+    knight.firstName ??= knight.surname;
+    delete knight.surname;
+  }
   return candidate;
 }
 

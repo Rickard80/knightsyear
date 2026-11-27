@@ -1,21 +1,21 @@
 .sheet-top {
   display: grid;
-  gap: 2rem;
+  gap: var(--space-lg);
 }
 
 .sheet-top > section, .sheet-panel {
-  padding: 1rem;
-  border-radius: .72rem;
-  background: #fafcfece;
+  padding: var(--space-md);
+  border-radius: var(--space-sm);
+  background: var(--panel);
 }
 
 .sheet-top h2, .sheet-panel h2 {
-  margin-bottom: 1rem;
+  margin-bottom: var(--space-md);
   text-align: center;
 }
 
 .sheet-panel {
-  margin-top: 1.8rem;
+  margin-top: var(--space-lg);
 }
 
 .sheet-score {
@@ -25,7 +25,7 @@
 .stat-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0,1fr));
-  gap: .5rem;
+  gap: var(--space-sm);
   text-align: center;
 
   & strong {
@@ -37,7 +37,7 @@
 
 .inline-check {
   display: flex;
-  gap: .4rem;
+  gap: var(--space-sm);
   align-items: center;
 }
 

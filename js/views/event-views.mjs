@@ -38,9 +38,9 @@ export function eventRecap(yearObj) {
     '<details class="event-log"><summary>Event chapters</summary><div class="details-body">' + eventJournal(yearObj) + '</div></details></section>';
 }
 
-export function summaryView(recordObj, yearObj) {
+export function summaryView(recordObj, yearObj, openStepStr) {
   const journal = yearObj ? '<div class="actions">' + button('Copy for Discord','copy-year','secondary') + '</div>' +
     '<details class="event-log"><summary>Event results and recorded changes</summary><div class="details-body">' +
     eventJournal(yearObj) + historyMarkup(records(recordObj).filter(({year}) => year === yearObj.year)) + '</div></details>' : '';
-  return phaseLayout(yearObj, phaseSummary(yearObj, journal), true);
+  return phaseLayout(yearObj, phaseSummary(yearObj, journal, openStepStr));
 }

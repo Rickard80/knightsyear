@@ -1,12 +1,12 @@
 .cover {
   display: grid;
   justify-items: center;
-  gap: 0.5rem;
-  margin: 0 0 2rem;
+  gap: var(--space-sm);
+  margin: 0 0 var(--space-lg);
   text-align: center;
 
   & > .folio-ornament {
-    margin-bottom: .3rem;
+    margin-bottom: var(--space-xs);
   }
 }
 
@@ -92,22 +92,23 @@
   flex: none;
   width: clamp(5rem, 10vw, 8rem);
   aspect-ratio: 1;
-  border-radius: .72rem;
-  box-shadow: 0 0 0 .32rem #f8fafb, 0 0 0 .38rem #d4dcea;
+  border-radius: var(--space-sm);
+  box-shadow: 0 0 0 var(--space-xs) var(--surface),
+    0 0 0 calc(var(--space-xs) + 1px) var(--line);
   position: relative;
 }
 
 .folio-ornament-mini {
   width: 2rem;
-  border-radius: .34rem;
+  border-radius: var(--space-xs);
   box-shadow: none;
 }
 
 .folio-summary {
   display: inline-flex;
   align-items: center;
-  max-width: calc(100% - 1rem);
-  gap: .57rem;
+  max-width: calc(100% - var(--space-md));
+  gap: var(--space-sm);
   vertical-align: middle;
 }
 
@@ -117,11 +118,11 @@
 
 .folio-seal {
   position: absolute;
-  right: -.6rem;
-  bottom: -.4rem;
+  right: calc(-1 * var(--space-sm));
+  bottom: calc(-1 * var(--space-sm));
   width: 37%;
   aspect-ratio: 1;
   border: 2px solid var(--surface);
-  border-radius: .32rem;
+  border-radius: var(--space-xs);
   box-shadow: 0 0 0 1px var(--line);
 }
