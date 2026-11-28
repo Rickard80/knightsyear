@@ -6,19 +6,19 @@ import { applyChapterAction } from './controllers/chapter-actions.mjs';
 import { registerKnight, updateAbility, updateIdentity, updatePendingCheck, updateTotals } from './controllers/knight-actions.mjs';
 import { tables } from './domain/tables.mjs';
 import { beginYear, blankRecord, heirScores, knightName, nextCursor, openYearlyBranch, totals } from './domain/playbook.mjs';
-import { EVENT_STEP, currentPhaseStep, followingPhaseStep, phaseEntry, savePhaseEntry, selectPhaseStep, stepById } from './domain/winter-phase.mjs';
+import { EVENT_STEP, RECAP_STEP, currentPhaseStep, followingPhaseStep, phaseEntry, savePhaseEntry, selectPhaseStep } from './domain/winter-phase.mjs';
 import { discordMessages } from './views/discord-messages.mjs';
 import { loadRecord, saveRecord, storageKey } from './platform/record-storage.mjs';
 import { trace } from './platform/trace.mjs';
-import { chapterHistory, eventRecap, summaryView, visibleChapter } from './views/event-views.mjs';
+import { chapterHistory, eventRecap, visibleChapter, yearRecap } from './views/event-views.mjs';
 import { knightSheet } from './views/knight-sheet-view.mjs';
-import { guideStepMarkup, phaseLayout } from './views/phase-views.mjs';
+import { guideStepMarkup, phaseLayout, phaseReference } from './views/phase-views.mjs';
 import { abilityDatalist } from './views/record-markup.mjs';
 import { branchOverview, referenceView } from './views/reference-views.mjs';
 import { setupView } from './views/setup-view.mjs';
 
 const main = document.querySelector('main');
-const identity = document.querySelector('#folio-identity');
+const navLinks = [...document.querySelectorAll('.site-nav [data-view]')];
 const storageError = document.querySelector('#storage-error');
 const confirmDialog = document.querySelector('#confirm-dialog');
 const discordCopy = document.querySelector('discord-copy');
@@ -27,7 +27,7 @@ let canSave = true;
 
 const currentRoute = () => {
   const [pageStr = '', detailStr = ''] = location.hash.slice(1).split('/');
-  return { page:pageStr || 'play', detail:detailStr };
+  return navLinks.some((link) => link.dataset.view === pageStr) ? { page:pageStr, detail:detailStr } : { page:'play', detail:'' };
 };
 const activeYear = () => record.years[record.activeYear];
 
@@ -41,15 +41,20 @@ function start() {
 
 function render({ focus = false } = {}) {
   const { page, detail } = currentRoute();
-  showIdentity(page);
+  for (const link of navLinks) {
+    if (link.dataset.view === page) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  }
   if (page === 'tables') {
     if (renderReferences(detail)) return;
   } else if (page === 'branches') main.innerHTML = branchOverview();
-  else if (page === 'knight') main.innerHTML = record.knight ? knightSheet(record) : setupView(record, page);
-  else if (page === 'summary') main.innerHTML = summaryView(record, activeYear(), detail);
+  else if (page === 'knight') {
+    const openSection = main.querySelector('.sheet-accordion details[open]')?.id;
+    main.innerHTML = record.knight ? knightSheet(record, openSection) : setupView(record, page);
+  } else if (page === 'reference') main.innerHTML = phaseReference(activeYear(), detail);
   else renderPlay(detail);
   if (focus) focusHeadline();
-  if (page === 'summary' && stepById(detail)) document.getElementById('phase-' + detail)?.scrollIntoView({ block:'start' });
+  if (page === 'reference' && detail) document.getElementById('phase-' + detail)?.scrollIntoView({ block:'start' });
 }
 
 function renderPlay(detailStr) {
@@ -60,6 +65,7 @@ function renderPlay(detailStr) {
   }
   const step = currentPhaseStep(year);
   if (step.id === EVENT_STEP) renderEvents(year);
+  else if (step.id === RECAP_STEP) main.innerHTML = phaseLayout(year, yearRecap(record, year));
   else {
     const utility = ['experience','economy','glory','bonuses'].includes(step.id) ? '<a href="#knight">Open knight sheet</a>' : '';
     main.innerHTML = phaseLayout(year, guideStepMarkup(year, step, utility));
@@ -90,7 +96,7 @@ function resumeYearlyBranch(yearObj) {
 function mountChapter({ year:yearObj, group:groupObj, chapter:chapterObj }) {
   const content = document.createElement('book-chapter');
   content.className = 'book-chapter';
-  content.configure({ chapter:chapterObj, groupTitle:tables[groupObj.id].title + ' / ' + yearObj.year, knight:record.knight,
+  content.configure({ chapter:chapterObj, groupTitle:tables[groupObj.id].title, year:yearObj.year, knight:record.knight,
     scores:() => chapterObj.context.beneficiary === 'Heir' ? heirScores(record) : totals(record).abilities });
   main.querySelector('[data-chapter-slot]').append(content);
 }
@@ -106,16 +112,6 @@ function renderReferences(idStr) {
   if (!previous) return false;
   document.getElementById('reference-button-' + previous.dataset.indexReference)?.focus();
   return true;
-}
-
-function showIdentity(pageStr) {
-  for (const link of document.querySelectorAll('[data-view]')) {
-    if (link.dataset.view === pageStr) link.setAttribute('aria-current','page');
-    else link.removeAttribute('aria-current');
-  }
-  const year = activeYear();
-  identity.hidden = !record.knight;
-  if (record.knight) identity.textContent = knightName(record.knight) + (year ? ' · ' + year.year : '');
 }
 
 function focusHeadline() {
@@ -191,7 +187,10 @@ function submitRecordForm(formStr, dataObj, isRoundTable) {
   }
   save();
   if (formStr === 'create-knight' || formStr === 'begin-year') openPage('play');
-  else render({ focus:true });
+  else {
+    render();
+    main.querySelector('.sheet-accordion details[open] > summary')?.focus({ preventScroll:true });
+  }
 }
 
 function startYear(dataObj) {
@@ -214,8 +213,7 @@ function submitPhaseEntry(form, operationStr, noteStr) {
   save();
   if (operationStr === 'save') {
     formFeedback({ form, selector:'[data-phase-status]', role:'status', message:'Note saved.' });
-  } else if (shouldAdvance && !next) openPage('summary');
-  else render({ focus:true });
+  } else render({ focus:true });
 }
 
 function formFeedback({ form, selector:selectorStr, role:roleStr, message:messageStr }) {
@@ -263,6 +261,7 @@ function onMainClick(eventObj) {
   if (!control || control.closest('book-chapter')) return;
   if (control.dataset.reference) openPage('tables/' + encodeURIComponent(control.dataset.reference));
   else if (control.dataset.group !== undefined) jumpToChapter([Number(control.dataset.group), Number(control.dataset.chapter)]);
+  else if (control.getAttribute('aria-current') === 'step') focusHeadline();
   else if (control.dataset.phaseStep) openPhaseStep(control.dataset.phaseStep);
   else if (control.dataset.action === 'copy-year') copyYear();
   else if (control.dataset.action === 'delete-knight') confirmDelete();
@@ -345,9 +344,23 @@ function bindEvents() {
   main.addEventListener('submit', onForm);
   main.addEventListener('click', onMainClick);
   main.addEventListener('change', onChange);
+  main.addEventListener('focusin', (eventObj) => {
+    if (eventObj.target.id === 'campaign-year') eventObj.target.select();
+  });
+  main.addEventListener('mousedown', (eventObj) => {
+    const field = eventObj.target;
+    if (field.id === 'campaign-year' && eventObj.button === 0 && document.activeElement !== field) {
+      eventObj.preventDefault();
+      field.focus();
+    }
+  });
   main.addEventListener('input', (eventObj) => {
     const field = eventObj.target;
-    if (field.dataset.sheetScore && field.validity.valid && field.value !== '') {
+    if (field.id === 'campaign-year') {
+      const warning = document.getElementById('campaign-year-warning');
+      const exists = field.validity.valid && Object.hasOwn(record.years, Number(field.value));
+      warning.textContent = exists ? 'This year already exists. Opening it will resume your saved progress.' : '';
+    } else if (field.dataset.sheetScore && field.validity.valid && field.value !== '') {
       updateAbility(record, field.dataset.sheetScore, field.valueAsNumber);
       save();
     }

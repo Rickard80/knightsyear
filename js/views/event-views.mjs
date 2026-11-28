@@ -1,9 +1,9 @@
 import { tables } from '../domain/tables.mjs';
 import { records, yearIsFinished } from '../domain/playbook.mjs';
 import { EVENT_STEP, stepById } from '../domain/winter-phase.mjs';
-import { button, coverMarkup, escape as h, folioOrnament } from './markup.mjs';
+import { button, yearCoverMarkup, escape as h, folioOrnament } from './markup.mjs';
 import { historyMarkup } from './record-markup.mjs';
-import { phaseEntryForm, phaseLayout, phaseSummary } from './phase-views.mjs';
+import { phaseEntryForm } from './phase-views.mjs';
 
 export const visibleChapter = (chapterObj) => chapterObj.id !== 'yearly';
 
@@ -32,15 +32,16 @@ function eventJournal(yearObj) {
 export function eventRecap(yearObj) {
   const complete = yearIsFinished(yearObj);
   return '<section class="phase-view">' +
-    coverMarkup({ title:'Event results', page:'events', label:'Winter Phase / 01' }) +
+    yearCoverMarkup({ title:'Event results', page:'events', year:yearObj.year }) +
     '<p class="section-lead">' + (complete ? 'Report your event results to the GM.' : 'Some events are still open.') + '</p>' +
     (complete ? phaseEntryForm(yearObj, stepById(EVENT_STEP)) : '') +
     '<details class="event-log"><summary>Event chapters</summary><div class="details-body">' + eventJournal(yearObj) + '</div></details></section>';
 }
 
-export function summaryView(recordObj, yearObj, openStepStr) {
-  const journal = yearObj ? '<div class="actions">' + button('Copy for Discord','copy-year','secondary') + '</div>' +
+export function yearRecap(recordObj, yearObj) {
+  const changes = records(recordObj).filter(({ year }) => year === yearObj.year);
+  return '<section class="phase-view">' + yearCoverMarkup({ title:'Year recap', page:'events', motif:'goblet', year:yearObj.year }) +
+    '<div class="actions">' + button('Copy for Discord','copy-year','secondary') + '</div>' +
     '<details class="event-log"><summary>Event results and recorded changes</summary><div class="details-body">' +
-    eventJournal(yearObj) + historyMarkup(records(recordObj).filter(({year}) => year === yearObj.year)) + '</div></details>' : '';
-  return phaseLayout(yearObj, phaseSummary(yearObj, journal, openStepStr));
+    eventJournal(yearObj) + historyMarkup(changes) + '</div></details></section>';
 }

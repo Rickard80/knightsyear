@@ -1,6 +1,6 @@
 import { ability, abilityKind, tables } from '../domain/tables.mjs';
 import { abilityRoll, describeEffect, preview, statusModifier, stepFor } from '../domain/playbook.mjs';
-import { button, coverMarkup, escape as h, folioSource, numberField, option, tableLink } from '../views/markup.mjs';
+import { button, escape as h, numberField, option, yearCoverMarkup } from '../views/markup.mjs';
 import { trace } from '../platform/trace.mjs';
 import { diceEntryMarkup, rollText } from './dice-entry.mjs';
 
@@ -34,8 +34,8 @@ export class BookChapter extends HTMLElement {
   disconnectedCallback() { this.listeners.abort(); }
 
   render() {
-    const { chapter, groupTitle } = this.model;
-    this.innerHTML = chapterHeading(chapter, groupTitle) +
+    const { chapter, year } = this.model;
+    this.innerHTML = yearCoverMarkup({ title:tables[chapter.id].title, table:chapter.id, year }) +
       (chapter.context.instruction ? '<p class="notice">' + h(chapter.context.instruction) + '</p>' : '') +
       this.chapterBody() + '<p class="error" data-error role="alert" hidden></p><div data-resolution></div>';
     if (this.submission) this.showResultDetails();
@@ -395,8 +395,8 @@ export class BookChapter extends HTMLElement {
   }
 
   log(eventStr, detailsObj = {}) {
-    const { chapter, groupTitle } = this.model;
-    trace(eventStr, { table:tables[chapter.id].title, step:chapter.step, eventAndYear:groupTitle, ...detailsObj });
+    const { chapter, groupTitle, year } = this.model;
+    trace(eventStr, { table:tables[chapter.id].title, step:chapter.step, eventAndYear:groupTitle + ' / ' + year, ...detailsObj });
   }
 
   error(messageStr) {
@@ -411,14 +411,6 @@ export class BookChapter extends HTMLElement {
   }
 }
 customElements.define('book-chapter', BookChapter);
-
-function chapterHeading(chapterObj, groupTitleStr) {
-  const table = tables[chapterObj.id];
-  const source = tableLink(table.sourceId || table.id, folioSource(table));
-  const step = chapterObj.step ? ' · ' + h(chapterObj.step.replaceAll('-', ' ')) : '';
-  return coverMarkup({ title:table.title, table:table.id, label:groupTitleStr,
-    detail:'<p class="metadata chapter-meta">' + source + step + '</p>' });
-}
 
 function rollOptions(sourceObj) {
   if (!(sourceObj instanceof FormData)) return sourceObj || {};

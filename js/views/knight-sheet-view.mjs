@@ -1,6 +1,6 @@
 import { abilityKind } from '../domain/tables.mjs';
 import { knightName, records, totals } from '../domain/playbook.mjs';
-import { button, coverMarkup, escape as h, numberField, option } from './markup.mjs';
+import { button, yearCoverMarkup, switchYearLink, escape as h, numberField, option } from './markup.mjs';
 import { identityFields, statusFields } from './knight-fields.mjs';
 import { abilityDatalist, historyMarkup } from './record-markup.mjs';
 
@@ -9,33 +9,41 @@ function selectField(labelStr, nameStr, optionsArr, current) {
     optionsArr.map((value) => option(value, current)).join('') + '</select></label>';
 }
 
-export function knightSheet(recordObj) {
+export function knightSheet(recordObj, openSectionStr = '') {
   const knight = recordObj.knight;
   const summary = totals(recordObj);
   const history = records(recordObj).reverse();
   const checks = history.filter((entry) => entry.kind === 'Check' && !entry.beneficiary);
-  return coverMarkup({ page:'knight', title:knightName(knight), lead:knight.status + ' · Knight sheet' }) +
-    '<div class="sheet-top">' + identityPanel(knight) + treasuryPanel(summary) + '</div>' +
-    '<section class="panel sheet-panel"><h2>Abilities and experience</h2><p class="section-lead">Each ability can have one pending check. Clear it after improvement. The history keeps every award.</p>' +
-    abilitySheet(summary.abilities, checks, knight.cleared) + '</section><section class="panel sheet-panel"><h2>Campaign history</h2>' +
-    historyMarkup(history) + '</section>' + abilityDatalist(summary.abilities);
+  const sections = [
+    ['identity', 'Identity and standing', identityForm(knight)],
+    ['treasury', 'Glory and treasury', treasuryForm(summary)],
+    ['abilities', 'Abilities and experience', '<p>Each ability can have one pending check. Clear it after improvement. The history keeps every award.</p>' +
+      abilitySheet(summary.abilities, checks, knight.cleared)],
+    ['history', 'Campaign history', historyMarkup(history)]
+  ];
+  console.log(recordObj);
+  return yearCoverMarkup({ page:'knight', year:recordObj.activeYear, title:knightName(knight) }) +
+    '<ul class="accordion-list sheet-accordion">' + sections.map(([id, title, body]) => {
+      const sectionId = 'knight-' + id;
+      return '<li><details id="' + sectionId + '" name="knight-sheet-sections"' + (sectionId === openSectionStr ? ' open' : '') +
+        '><summary><h2>' + h(title) + '</h2></summary><div class="sheet-section-body">' + body + '</div></details></li>';
+    }).join('') + '</ul>' + abilityDatalist(summary.abilities) + '<div class="center" style="margin: var(--space-md);">' + switchYearLink(recordObj.activeYear, 'Switch year') + '</div>';
 }
 
-function identityPanel(knightObj) {
-  return '<section class="panel"><h2>Identity and standing</h2>' +
-    '<form class="form-stack" data-form="edit-knight">' + identityFields(knightObj) + statusFields(knightObj.status) + '<div class="form-pair">' +
+function identityForm(knightObj) {
+  return '<form class="form-stack" data-form="edit-knight">' + identityFields(knightObj) + statusFields(knightObj.status) + '<div class="form-pair">' +
     selectField('Marital status','marriage',['Unwed','Married'],knightObj.marriage) + selectField('Courtship','courtship',['Not courting','Courting'],knightObj.courtship) +
     '</div><label class="tick"><input type="checkbox" name="roundTable"' + (knightObj.roundTable ? ' checked' : '') + '><span>Round Table member</span></label>' +
     '<label class="field"><span>Notes, gear, and relationships</span><textarea name="notes" maxlength="8000">' + h(knightObj.notes) + '</textarea></label>' +
-    '<div class="actions compact"><button class="button" type="submit">Save identity</button>' + button('Delete knight','delete-knight','danger') + '</div></form></section>';
+    '<div class="actions compact"><button class="button" type="submit">Save identity</button>' + button('Delete knight','delete-knight','danger') + '</div></form>';
 }
 
-function treasuryPanel({ glory, pounds, denarii }) {
-  return '<section class="panel"><h2>Glory and treasury</h2><div class="stat-grid"><div class="stat"><strong>' + glory + '</strong>Glory</div><div class="stat"><strong>£' +
+function treasuryForm({ glory, pounds, denarii }) {
+  return '<div class="stat-grid"><div class="stat"><strong>' + glory + '</strong>Glory</div><div class="stat"><strong>£' +
     pounds + '</strong>Pounds</div><div class="stat"><strong>' + denarii + 'd</strong>Denarii</div></div>' +
     '<form class="form-stack" data-form="edit-totals"><p class="hint">Set the current totals to include changes made outside these tables.</p>' +
     numberField('Glory','glory',glory,'required') + numberField('Pounds','pounds',pounds,'required') +
-    numberField('Denarii','denarii',denarii,'required') + '<button class="button" type="submit">Save totals</button></form></section>';
+    numberField('Denarii','denarii',denarii,'required') + '<button class="button" type="submit">Save totals</button></form>';
 }
 
 function abilitySheet(scoresObj, checksArr, clearedObj) {

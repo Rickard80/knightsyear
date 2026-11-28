@@ -1,6 +1,6 @@
 import { tables } from '../domain/tables.mjs';
 import { describeEffect, knightName } from '../domain/playbook.mjs';
-import { activePhaseSteps, phaseEntry } from '../domain/winter-phase.mjs';
+import { phaseEntry, phaseSteps } from '../domain/winter-phase.mjs';
 
 const MESSAGE_LIMIT = 2000;
 
@@ -22,7 +22,7 @@ function chapterMarkdown(chapterObj) {
 
 function phaseNotes(yearObj) {
   const notes = [];
-  for (const step of activePhaseSteps) {
+  for (const step of phaseSteps) {
     const { note, complete } = phaseEntry(yearObj, step.id);
     if (note || complete) notes.push('**' + step.number + '. ' + step.title + '**' +
       (complete ? ' · Complete' : '') + (note ? '\n' + note : ''));

@@ -96,14 +96,8 @@ input[type=checkbox], input[type=radio] {
   gap: var(--space-xs);
 }
 
-.attendance-options {
-  grid-template-columns: 1fr 1fr;
-
-  @media (max-width: 29rem) {
-    & {
-      grid-template-columns: 1fr;
-    }
-  }
+#campaign-year-warning:empty {
+  margin: 0;
 }
 
 .button, .text-button {

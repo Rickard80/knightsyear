@@ -8,10 +8,10 @@ import { loadRecord, saveRecord, storageKey } from '../js/platform/record-storag
 import { tables } from '../js/domain/tables.mjs';
 import { folioOrnament } from '../js/views/markup.mjs';
 import { branchOverview, referenceView } from '../js/views/reference-views.mjs';
-import { phaseLayout, phaseSummary, guideStepMarkup } from '../js/views/phase-views.mjs';
-import { eventRecap } from '../js/views/event-views.mjs';
+import { phaseLayout, phaseReference, guideStepMarkup } from '../js/views/phase-views.mjs';
+import { eventRecap, yearRecap } from '../js/views/event-views.mjs';
 import { setupView } from '../js/views/setup-view.mjs';
-import { activePhaseSteps, currentPhaseStep, followingPhaseStep, phaseProgress, savePhaseEntry, selectPhaseStep, stepById } from '../js/domain/winter-phase.mjs';
+import { currentPhaseStep, followingPhaseStep, phaseProgress, phaseSteps, savePhaseEntry, selectPhaseStep, stepById } from '../js/domain/winter-phase.mjs';
 
 globalThis.crypto ??= webcrypto;
 
@@ -202,7 +202,7 @@ test('Saga Event offers the modified roll and records the result directly', asyn
     record.knight.status = 'Landed';
     openYearlyBranch(year,record.knight,() => 13);
     const component = new BookChapter().configure({
-      chapter:year.groups[0].chapters[1], knight:record.knight, groupTitle:'Yearly Events · 485'
+      chapter:year.groups[0].chapters[1], knight:record.knight, groupTitle:'Yearly Events', year:year.year
     });
     assert.match(component.innerHTML,/Roll 1d20\+10/);
     assert.doesNotMatch(component.innerHTML,/Table modifier|Preview|Copy for Discord/);
@@ -220,10 +220,11 @@ test('Saga Event offers the modified roll and records the result directly', asyn
 });
 
 
-test('guided play skips the blank step and the summary retains all nine entries', () => {
+test('Play follows the nine reference steps and ends with the year recap', () => {
   const { record, year } = campaign();
-  assert.equal(currentPhaseStep(year).id,'events');
-  assert.equal(followingPhaseStep('economy'),'family');
+  const order = [];
+  for (let id = currentPhaseStep(year).id; id; id = followingPhaseStep(id)) order.push(id);
+  assert.deepEqual(order, ['events','experience','aging','training','glory','bonuses','household','family','economy','recap']);
   savePhaseEntry(year,{id:'economy',note:'  Updated the treasury. ',complete:true});
   selectPhaseStep(year,'family');
   const loaded = loadRecord({getItem:() => JSON.stringify(record)});
@@ -232,16 +233,19 @@ test('guided play skips the blank step and the summary retains all nine entries'
   assert.equal(phaseProgress(loadedYear),1);
   const guide = phaseLayout(loadedYear,guideStepMarkup(loadedYear,stepById('family')));
   assert.match(guide,/data-form="phase-entry" data-step="family"/);
-  assert.match(guide,/href="#play\/new">Switch year/);
-  const summary = phaseSummary(loadedYear, '', 'economy');
-  assert.equal([...summary.matchAll(/<details name="winter-phase-steps"/g)].length,9);
-  assert.equal([...summary.matchAll(/<details name="winter-phase-steps" open>/g)].length,1);
-  assert.match(summary,/<li id="phase-economy"><details name="winter-phase-steps" open>/);
-  assert.match(summary,/data-phase-step="family">Open step/);
-  assert.doesNotMatch(guide + summary,/phase-rail|phase-source/);
-  assert.match(summary,/05[\s\S]*Blank in the handout/);
-  assert.match(summary,/Household survival/);
-  assert.match(summary,/Updated the treasury\./);
+  assert.match(guide,/href="#play\/new"[^>]*>Campaign year 485/);
+  assert.deepEqual([...guide.matchAll(/data-phase-step="([^"]+)"/g)].map(([,id]) => id), order);
+  assert.match(guide,/data-phase-step="family" aria-current="step"/);
+  const reference = phaseReference(loadedYear, 'economy');
+  assert.equal([...reference.matchAll(/<details name="winter-phase-steps"/g)].length,9);
+  assert.equal([...reference.matchAll(/<details name="winter-phase-steps" open>/g)].length,1);
+  assert.match(reference,/<li id="phase-economy"><details name="winter-phase-steps" open>/);
+  assert.match(reference,/data-phase-step="family">Open step/);
+  assert.match(reference,/05<\/span><span>Calculate Glory/);
+  assert.match(reference,/07<\/span><span>Household survival/);
+  assert.doesNotMatch(reference,/phase-rail|Blank in the handout|Updated the treasury|copy-year/);
+  assert.match(yearRecap(record,loadedYear),/data-action="copy-year"/);
+  assert.match(guideStepMarkup(loadedYear,stepById('economy')),/Updated the treasury\./);
   assert.match(discordMessages(record.knight,year,[],true).join(''),/Updated the treasury/);
 });
 
@@ -280,8 +284,8 @@ test('opening a reference shows its details and navigates in the same order as t
 test('page covers use distinct folio artwork for navigation, phase steps, and table topics', () => {
   const { record, year } = campaign();
   const empty = blankRecord();
-  const pages = [setupView(empty), setupView(empty, 'knight'), phaseSummary(year), referenceView(), branchOverview(),
-    eventRecap(year), ...activePhaseSteps.filter((step) => step.id !== 'events').map((step) => guideStepMarkup(year, step)),
+  const pages = [setupView(empty), setupView(empty, 'knight'), phaseReference(year), referenceView(), branchOverview(),
+    eventRecap(year), yearRecap(record,year), ...phaseSteps.slice(1).map((step) => guideStepMarkup(year, step)),
     ...Object.keys(tables).map((id) => referenceView(id))];
 
   const artworks = pages.map((markup) => {

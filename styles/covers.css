@@ -10,8 +10,13 @@
   }
 }
 
-.chapter-meta {
-  margin: 0;
+.year-cover-heading {
+  margin-bottom: var(--space-lg);
+  text-align: center;
+
+  & .cover {
+    margin-bottom: var(--space-sm);
+  }
 }
 
 :is(.folio-ornament, .folio-seal) {

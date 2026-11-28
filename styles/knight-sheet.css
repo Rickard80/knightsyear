@@ -1,21 +1,5 @@
-.sheet-top {
-  display: grid;
-  gap: var(--space-lg);
-}
-
-.sheet-top > section, .sheet-panel {
-  padding: var(--space-md);
-  border-radius: var(--space-sm);
-  background: var(--panel);
-}
-
-.sheet-top h2, .sheet-panel h2 {
-  margin-bottom: var(--space-md);
-  text-align: center;
-}
-
-.sheet-panel {
-  margin-top: var(--space-lg);
+.sheet-section-body {
+  padding: 0 var(--space-sm) var(--space-md);
 }
 
 .sheet-score {

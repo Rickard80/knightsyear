@@ -10,6 +10,8 @@ export const button = (labelStr, actionStr, styleStr = '') => '<button type="but
 export const option = (valueStr, current, labelStr = valueStr) => '<option value="' + escape(valueStr) + '"' + (valueStr === current ? ' selected' : '') + '>' + escape(labelStr) + '</option>';
 export const numberField = (labelStr, nameStr, value, attributesStr = '') => '<label class="field"><span>' + escape(labelStr) + '</span><input class="input" type="number" name="' + escape(nameStr) + '" value="' + escape(value) + '" ' + attributesStr + '></label>';
 export const tableLink = (idStr, textStr) => '<a href="#tables/' + encodeURIComponent(idStr) + '">' + escape(textStr || tables[idStr].title) + '</a>';
+export const switchYearLink = (year, labelStr = 'Campaign year ' + year) =>
+  '<a class="year-link" href="#play/new" aria-label="Switch year, campaign year ' + escape(year) + '">' + escape(labelStr) + '</a>';
 export const folioSource = (tableObj) => tableObj.external ? (tableObj.page ? 'Reference · PDF p. ' + tableObj.page : 'GM reference') :
   'PDF p. ' + tableObj.page + (/^\d+$/.test(tableObj.id) ? ' · Table ' + tableObj.id : '');
 export const targetId = (spec) => typeof spec === 'object' ? spec.id : String(spec);
@@ -50,21 +52,25 @@ export function ornamentMarkup(motifStr, variantStr = '', accentStr = '') {
 
 const pageMotifs = Object.freeze({
   play: 'stag',
-  summary: 'scroll',
+  reference: 'scroll',
   knight: 'rider',
   tables: 'arch',
   branches: 'birds',
   events: 'wheel'
 });
 
+export const yearCoverMarkup = (optionsObj) => coverMarkup({ ...optionsObj, yearOnly:true });
+
 export function coverMarkup({ title: titleStr, page: pageStr, motif: motifStr, table: tableStr,
-  label: labelStr = '', lead: leadStr = '', headingId: idStr = '', detail: detailStr = '', variant: variantStr = '' }) {
+  label: labelStr = '', headingId: idStr = '', variant: variantStr = '', year, yearOnly = false }) {
   const artwork = tableStr ? tableArtwork(tableStr) : motifStr || pageMotifs[pageStr];
-  return '<page-cover class="cover' + (variantStr ? ' ' + escape(variantStr) : '') +
+  const variant = variantStr ? ' ' + escape(variantStr) : '';
+  const label = yearOnly ? (year == null ? '' : switchYearLink(year)) : escape(labelStr);
+  const heading = '<h1' + (idStr ? ' id="' + escape(idStr) + '"' : '') + ' tabindex="-1">' + escape(titleStr) + '</h1>';
+  const cover = '<page-cover class="cover' + (yearOnly ? '' : variant) +
     '" data-ornaments="' + escape(artwork) + '">' +
-    (labelStr ? '<p class="kicker">' + escape(labelStr) + '</p>' : '') +
-    '<h1' + (idStr ? ' id="' + escape(idStr) + '"' : '') + ' tabindex="-1">' + escape(titleStr) + '</h1>' +
-    (leadStr ? '<p class="section-lead">' + escape(leadStr) + '</p>' : '') + detailStr + '</page-cover>';
+    (label ? '<p class="kicker">' + label + '</p>' : '') + (yearOnly ? '' : heading) + '</page-cover>';
+  return yearOnly ? '<header class="year-cover-heading' + variant + '">' + cover + heading + '</header>' : cover;
 }
 
 function tableArtwork(idStr) {

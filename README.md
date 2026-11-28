@@ -20,7 +20,7 @@ Use the same address in the same browser profile to reopen a saved knight and ye
 
 ## Winter Phase guide
 
-The guide follows Player Winter Phase, pp. 1–3. The summary shows all numbered entries, including the blank fifth entry. Expand a heading to read its instructions or open the guided step for the active year. Step notes and completion flags are saved per campaign year. Use the guide for procedures done in Roll20 or with the GM, and the event tables for the app’s built-in rolls.
+Play and Reference share the nine Winter Phase steps adapted from Player Winter Phase, pp. 1–3. Use Play’s table of contents to switch steps. Expand a heading in Reference to read the instructions or open the guided step for the active year. Play saves notes and completion for each campaign year. After Economic Circumstances, Year recap gathers event results, recorded changes, and the Discord copy tool. Use the guide for procedures done in Roll20 or with the GM, and the event tables for the app’s built-in rolls.
 
 ## Play logs
 

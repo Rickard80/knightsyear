@@ -8,9 +8,10 @@ export function registerKnight(recordObj, dataObj) {
 }
 
 export function updateIdentity(recordObj, dataObj, isRoundTable) {
-  requireFirstName(dataObj.firstName);
-  Object.assign(recordObj.knight, dataObj, { firstName:dataObj.firstName.trim(), roundTable:isRoundTable });
-  trace('knight sheet updated', { ...dataObj, roundTable:isRoundTable });
+  const { firstName, title, status, marriage, courtship, notes } = dataObj;
+  requireFirstName(firstName);
+  Object.assign(recordObj.knight, { firstName:firstName.trim(), title, status, marriage, courtship, notes, roundTable:isRoundTable });
+  trace('knight identity updated', { knight:knightName(recordObj.knight), status });
 }
 
 export function updateTotals(recordObj, dataObj) {

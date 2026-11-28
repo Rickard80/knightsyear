@@ -36,10 +36,10 @@ body {
   margin: 0;
   color: var(--ink);
   font: 1rem/1.6 var(--sans);
-  background: linear-gradient(to right, #dec5a7, var(--canvas) 30%, var(--canvas) 60%, #dec5a7);
+  background: linear-gradient(to right, #fde7cb, var(--canvas) 30%, var(--canvas) 60%, #fde7cb);
 
   & > section {
-    min-height: min(100vh);
+    min-height: min(100vh, 1000px);
     width: 100%;
     max-width: 1500px;
     background: linear-gradient(to right, transparent, var(--canvas-wash) 30%, var(--canvas-wash) 60%, transparent),
@@ -47,25 +47,14 @@ body {
     background-repeat: no-repeat;
     background-size: cover;
 
-    &:has(.site-nav [aria-current="page"]:is([data-view="tables"], [data-view="summary"], [data-view="branches"])) {
-      --tab-art-position: center top;
-    }
-
     &:has(.site-nav [data-view="tables"][aria-current="page"]) {
       --tab-art: url("../assets/background-table-index.png");
+      --tab-art-position: center top;
     }
 
     &:has(.site-nav [data-view="knight"][aria-current="page"]) {
       --tab-art: url("../assets/background-knight.png");
       --tab-art-position: center center;
-    }
-
-    &:has(.site-nav [data-view="summary"][aria-current="page"]) {
-      --tab-art: url("../assets/background-summary.png");
-    }
-
-    &:has(.site-nav [data-view="branches"][aria-current="page"]) {
-      --tab-art: url("../assets/background-branches.png");
     }
   }
 }
@@ -157,9 +146,12 @@ a {
   text-decoration: none;
 }
 
-.folio-identity {
-  color: var(--muted);
-  font-size: .79rem;
+.bold {
+  font-weight: 700;
+}
+
+.center {
+  text-align: center;
 }
 
 .site-nav {
@@ -167,7 +159,6 @@ a {
   flex-wrap: wrap;
   justify-content: center;
   align-items: center;
-  margin: var(--space-sm) auto 0;
 
   & a {
     display: block;
@@ -213,7 +204,7 @@ main {
   }
 }
 
-main > :is(.cover, .form-stack, .overview-list, .sheet-top, .sheet-panel) {
+main > :is(.cover, .form-stack, .overview-list, .sheet-accordion) {
   width: min(100%, var(--reading));
   margin-inline: auto;
 }
@@ -224,6 +215,12 @@ main > :is(.cover, .form-stack, .overview-list, .sheet-top, .sheet-panel) {
   font: 650 .73rem/1.4 var(--mono);
   letter-spacing: .045em;
   text-transform: uppercase;
+}
+
+.kicker .year-link {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: .18em;
 }
 
 .section-lead, .quiet, .hint, .caption, .metadata {
@@ -259,6 +256,83 @@ details > .details-body {
   padding: var(--space-sm) var(--space-sm) var(--space-md);
   background: var(--panel);
   border-radius: var(--space-sm);
+}
+
+.accordion-list {
+  margin: var(--space-lg) 0 0;
+  list-style: none;
+
+  & > li {
+    border-top: 1px solid var(--line);
+  }
+
+  & > li > details > summary {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    padding: var(--space-md);
+    color: var(--ink);
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+
+    &:hover {
+      background: var(--highlight);
+    }
+
+    &::after {
+      flex: none;
+      width: .55rem;
+      height: .55rem;
+      border: solid var(--accent-hover);
+      border-width: 0 2px 2px 0;
+      rotate: 45deg;
+      content: "";
+    }
+  }
+
+  & > li > details[open] > summary::after {
+    rotate: 225deg;
+  }
+
+  & > li > details > summary > h2 {
+    flex: 1;
+    min-width: 0;
+    font-size: clamp(1.24rem, 3.7vw, 1.85rem);
+    overflow-wrap: anywhere;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    & {
+      --summary-transition-duration: 240ms;
+    }
+
+    & > li > details > summary::after {
+      transition: rotate var(--summary-transition-duration) ease;
+    }
+
+    /* Keep the panel visible during collapse only if its size can animate. */
+    @supports selector(::details-content) and (interpolate-size: allow-keywords) and (transition-behavior: allow-discrete) {
+      & > li > details::details-content {
+        interpolate-size: allow-keywords;
+        contain: layout;
+        overflow: clip;
+        opacity: 0;
+        transition-property: block-size, opacity, content-visibility;
+        transition-duration: var(--summary-transition-duration);
+        transition-behavior: allow-discrete;
+      }
+
+      & > li > details[open]::details-content {
+        opacity: 1;
+      }
+
+      & > li > details:not([open])::details-content {
+        block-size: 0;
+      }
+    }
+  }
 }
 
 .table-wrap {
