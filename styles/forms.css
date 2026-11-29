@@ -16,7 +16,8 @@ legend {
 
 .form-stack {
   display: grid;
-  gap: var(--space-md);
+  gap: var(--space-sm);
+  padding: var(--space-sm) 0;
 }
 
 .form-pair {
@@ -62,6 +63,10 @@ input[type=checkbox], input[type=radio] {
   display: flex;
   align-items: flex-start;
   gap: var(--space-sm);
+
+  &.space-between {
+    justify-content: space-between;
+  }
 }
 
 .option {

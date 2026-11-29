@@ -1,0 +1,254 @@
+import { abilityRoll, rollDie, setHeirScore, setScore, yearRecords } from './playbook.mjs';
+import { ageInYear, experienceCheckId } from './phase-changes.mjs';
+
+export const rollGroups = {
+  experience:['experience'], aging:['aging'], household:['household'], family:['marriage', 'advancement']
+};
+export const householdGenders = ['Female', 'Male'];
+
+export function experienceChecks(yearObj) {
+  const checks = new Map();
+  for (const { kind, abilityKind, label, beneficiary, table } of yearRecords(yearObj)) {
+    if (kind !== 'Check' || !['Skill', 'Trait', 'Passion'].includes(abilityKind)) continue;
+    const id = experienceCheckId({ label, beneficiary });
+    if (!checks.has(id)) checks.set(id, { id, name:label, kind:abilityKind, beneficiary, sources:[] });
+    checks.get(id).sources.push(table);
+  }
+  return [...checks.values()];
+}
+
+export function rollFields(recordObj, yearObj, groupStr) {
+  if (groupStr === 'aging') return {};
+  if (groupStr === 'household') return householdFields(recordObj, yearObj);
+  const saved = yearObj.phase?.rolls?.[groupStr]?.fields;
+  if (saved) return saved;
+  if (groupStr === 'marriage') return { status:recordObj.knight?.marriage || 'Unwed' };
+  return {};
+}
+
+export function householdFields(recordObj, yearObj) {
+  const startingFields = recordObj.knight?.household || {};
+  if (!yearObj) return startingFields;
+  const saved = yearObj.phase?.rolls?.household?.fields;
+  if (saved) return saved;
+  const previous = Object.values(recordObj.years || {}).filter((year) => year.year < yearObj.year && year.phase?.rolls?.household?.fields)
+    .sort((first, second) => second.year - first.year);
+  if (!previous.length) return startingFields;
+  const priorYear = previous[0];
+  const fields = {};
+  for (const { id } of survivingHousehold(recordObj, priorYear)) {
+    for (const [key, value] of Object.entries(priorYear.phase.rolls.household.fields)) {
+      if (key.startsWith(id + ':')) fields[key] = value;
+    }
+  }
+  return fields;
+}
+
+export function saveHouseholdFields(recordObj, yearObj, fieldsObj) {
+  if (yearObj) saveRollFields(yearObj, 'household', fieldsObj);
+  else recordObj.knight.household = fieldsObj;
+}
+
+export function saveRollFields(yearObj, groupStr, fieldsObj) {
+  yearObj.phase ??= { entries:{} };
+  yearObj.phase.rolls ??= {};
+  yearObj.phase.rolls[groupStr] = { ...yearObj.phase.rolls[groupStr], fields:fieldsObj };
+}
+
+export function householdPeople(fieldsObj) {
+  return Object.keys(fieldsObj).filter((key) => key.endsWith(':name')).map((key) => {
+    const id = key.slice(0, -5);
+    return {
+      id, name:fieldsObj[key].trim(), birth:fieldsObj[id + ':birth'], gender:fieldsObj[id + ':gender'],
+      married:fieldsObj[id + ':married'] === 'on', squire:fieldsObj[id + ':squire'] === 'on'
+    };
+  });
+}
+
+export function survivingHousehold(recordObj, yearObj) {
+  const fields = rollFields(recordObj, yearObj, 'household');
+  const dead = new Set(phaseRollResults(recordObj, yearObj, 'household').filter(({ died }) => died).map(({ id }) => id));
+  return householdPeople(fields).filter((person) => validPerson(person, yearObj.year) && !dead.has(person.id));
+}
+
+function rollRows(recordObj, yearObj, groupStr) {
+  const fields = rollFields(recordObj, yearObj, groupStr);
+  if (groupStr === 'experience') return experienceChecks(yearObj).filter(({ id }) => fields[id]).map(({ id, name, beneficiary }) => ({
+    id, name, beneficiary, values:[fields[id]]
+  }));
+  if (groupStr === 'aging') {
+    const age = ageInYear(recordObj.knight?.birthYear, yearObj.year);
+    return [{ id:'age', age, values:[age >= 35] }];
+  }
+  if (groupStr === 'household') return householdPeople(fields).map((person) => ({
+    id:person.id, name:person.name, person,
+    values:[yearObj.year, person.birth, person.gender, person.married, person.squire]
+  }));
+  if (groupStr === 'marriage') return [{
+    id:'marriage', values:fields.status === 'Married'
+      ? [fields.status, ageInYear(fields.spouseBirth, yearObj.year), fields.birthLastYear === 'on', fields.firstChild === 'on']
+      : [fields.status, fields.courtesy]
+  }];
+  return survivingHousehold(recordObj, yearObj).map(({ id, name }) => ({
+    id, name, values:[fields[id + ':skill']?.trim(), fields[id + ':score']]
+  }));
+}
+
+function savedResults(yearObj, groupStr) {
+  return new Map((yearObj.phase?.rolls?.[groupStr]?.results || []).map((result) => [result.id, result]));
+}
+
+export function phaseRollResults(recordObj, yearObj, groupStr) {
+  const saved = savedResults(yearObj, groupStr);
+  if (!saved.size) return [];
+  return rollRows(recordObj, yearObj, groupStr).flatMap(({ id, name, beneficiary, values, person }) => {
+    if (person && !validPerson(person, yearObj.year)) return [];
+    const result = saved.get(id);
+    return result?.signature === JSON.stringify(values) ? [{ ...result, name:beneficiary ? beneficiary + ' · ' + name : name }] : [];
+  });
+}
+
+export function rollPhase(recordObj, yearObj, groupStr, roll = rollDie) {
+  const rows = rollRows(recordObj, yearObj, groupStr);
+  if (!rows.length) throw new Error('Enter at least one ' + (groupStr === 'household' ? 'household member.' : 'current score.'));
+  const makeResult = procedures[groupStr];
+  const saved = savedResults(yearObj, groupStr);
+  const jobs = rows.map((row) => {
+    const run = makeResult(row);
+    return { id:row.id, signature:JSON.stringify(row.values), run };
+  });
+  const results = jobs.map(({ id, signature, run }) => {
+    const previous = saved.get(id);
+    return previous?.signature === signature ? previous : { id, signature, ...run(roll) };
+  });
+  saveRollFields(yearObj, groupStr, rollFields(recordObj, yearObj, groupStr));
+  yearObj.phase.rolls[groupStr].results = results;
+  if (groupStr === 'experience' || groupStr === 'marriage') {
+    for (const [index, result] of results.entries()) {
+      if (result === saved.get(result.id) || result.score === undefined) continue;
+      const { name, beneficiary } = rows[index];
+      const saveScore = beneficiary === 'Heir' ? setHeirScore : setScore;
+      saveScore(recordObj, name || 'Courtesy', result.score + (result.increase || 0));
+    }
+  }
+}
+
+function whole(value, min, max) {
+  return typeof value === 'string' && value.trim() !== '' && Number.isSafeInteger(Number(value)) && Number(value) >= min && Number(value) <= max;
+}
+
+function score(value, labelStr) {
+  if (!whole(value, 0, Number.MAX_SAFE_INTEGER - 1)) throw new Error('Enter a non-negative whole number for ' + labelStr + '.');
+  return Number(value);
+}
+
+const procedures = {
+  experience({ name, values:[value] }) {
+    const current = score(value, name);
+    return (roll) => {
+      const face = roll(20);
+      const succeeds = face === 20 || face > current;
+      return {
+        title:succeeds ? 'Success · Improves to ' + (current + 1) : 'No improvement',
+        detail:'d20 rolled ' + face + ' against ' + current + (face === 20 ? ' · Natural 20' : ''),
+        tone:succeeds ? 'success' : '', score:current, increase:Number(succeeds)
+      };
+    };
+  },
+
+  aging({ age }) {
+    if (age === undefined) throw new Error('Enter the knight’s birth year.');
+    return (roll) => {
+      if (age < 35) return { title:'No aging roll needed', detail:'The knight is younger than 35.' };
+      const first = roll(6);
+      const second = roll(6);
+      const total = first + second;
+      const count = Math.max(0, 6 - Math.min(total, 14 - total));
+      const faces = Array.from({ length:count }, () => roll(6));
+      const losses = new Map();
+      for (const face of faces) {
+        const attribute = ['SIZ', 'DEX', 'STR', 'CON', 'APP'][face - 1];
+        if (attribute) losses.set(attribute, (losses.get(attribute) || 0) + 1);
+      }
+      return {
+        title:losses.size ? [...losses].map(([attribute, amount]) => attribute + ' −' + amount).join(', ') : 'No attribute loss',
+        detail:'2d6 rolled ' + first + ' + ' + second + ' = ' + total +
+          (faces.length ? ' · Attribute dice ' + faces.join(', ') : ''),
+        tone:losses.size ? 'loss' : '', losses:Object.fromEntries(losses)
+      };
+    };
+  },
+
+  household({ person, values:[year] }) {
+    if (!validPerson(person, year)) throw new Error('Enter a name, a valid birth year, and a gender for every household member.');
+    const age = ageInYear(person.birth, year);
+    return (roll) => {
+      const first = roll(20);
+      const isWomenColumn = person.gender === 'Female' && person.married && age >= 15 && age <= 40;
+      const needsSecond = isWomenColumn ? first <= 2 : age >= 1 && age <= 45 && first === 1;
+      const second = needsSecond ? roll(20) : null;
+      const died = needsSecond ? second <= (age < 21 && !isWomenColumn ? 5 : 10)
+        : age < 1 && first <= 2 || age >= 46 && first <= (age <= 65 ? 1 : 4);
+      const hasBirth = isWomenColumn && first >= 14;
+      return {
+        title:died ? 'Dies' : hasBirth ? 'Survives with a birth' : 'Survives',
+        detail:'Age ' + age + ' · d20 rolled ' + first + (needsSecond ? ', then ' + second : '') +
+          (person.squire && age >= 21 ? ' · Tell the GM the squire is 21 or older.' : ''),
+        died, tone:died ? 'loss' : 'success'
+      };
+    };
+  },
+
+  marriage({ values:[status, value, birthLastYear, firstChild] }) {
+    if (status === 'Married') {
+      if (value === undefined) throw new Error('Enter the spouse’s birth year.');
+      return (roll) => pregnancy(value, birthLastYear, firstChild, roll);
+    }
+    if (status !== 'Unwed') throw new Error('Choose Unwed or Married.');
+    const courtesy = score(value, 'Courtesy');
+    return (roll) => {
+      const face = roll(20);
+      const { outcome } = abilityRoll(courtesy, 0, face);
+      const detail = 'Courtesy ' + courtesy + ' · d20 rolled ' + face + ' · ' + outcome;
+      if (outcome === 'Success' || outcome === 'Critical') {
+        return { title:'Tell the GM about the match', detail, tone:'success', score:courtesy };
+      }
+      const dowry = roll(6);
+      return { title:'Marry a commoner · +10 Glory · £' + dowry + ' dowry', detail:detail + ' · Dowry d6 rolled ' + dowry, dowry, score:courtesy };
+    };
+  },
+
+  advancement({ name, values:[skill, value] }) {
+    if (!skill || skill.length > 90) throw new Error('Enter a skill name for ' + name + '.');
+    const current = score(value, name + '’s ' + skill);
+    return (roll) => {
+      const sides = current < 15 ? 0 : current < 20 ? 6 : 20;
+      const face = sides ? roll(sides) : 0;
+      const succeeds = !sides || face === sides;
+      return {
+        title:skill + (succeeds ? ' improves to ' + (current + 1) : ' stays at ' + current),
+        detail:'Current score ' + current + (sides ? ' · d' + sides + ' rolled ' + face : ' · Automatic improvement'),
+        tone:succeeds ? 'success' : ''
+      };
+    };
+  }
+};
+
+function validPerson({ name, birth, gender }, year) {
+  return name && name.length <= 90 && whole(birth, 1, year) && householdGenders.includes(gender);
+}
+
+function pregnancy(age, birthLastYear, firstChild, roll) {
+  const modifier = Math.max(0, age - 30) + (birthLastYear ? 10 : 0);
+  const first = roll(20);
+  const total = first - modifier;
+  const detail = 'Age ' + age + ' · Pregnancy d20 rolled ' + first + (modifier ? ' − ' + modifier + ' = ' + total : '');
+  if (total < 8) return { title:'No birth this year', detail };
+  const second = roll(20);
+  const birth = second + (firstChild ? 1 : 0);
+  const notify = birth < 3 || birth > 18 || birth <= age - 30;
+  return {
+    title:notify ? 'Birth · Tell the GM the result' : 'Birth', tone:'success',
+    detail:detail + ' · Birth d20 rolled ' + second + (firstChild ? ' + 1 = ' + birth : '')
+  };
+}

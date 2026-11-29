@@ -16,12 +16,7 @@
       <div class="masthead">
         <a class="wordmark" href="#play">The Knight’s Year</a>
       </div>
-      <nav class="site-nav" aria-label="Playbook">
-        <a href="#tables" data-view="tables">Table Index</a>
-        <a href="#knight" data-view="knight">Knight Sheet</a>
-        <a href="#play" data-view="play">Play</a>
-        <a href="#reference" data-view="reference">Reference</a>
-        <a href="#branches" data-view="branches">Branches</a>
+      <nav id="site-nav" class="site-nav" aria-label="Playbook">
       </nav>
     </header>
     <p role="alert" id="storage-error" class="storage-error" hidden></p>
@@ -35,7 +30,23 @@
       <button class="button danger" value="delete">Delete knight</button>
     </form>
   </dialog>
-  <discord-copy><dialog aria-labelledby="discord-copy-title"></dialog></discord-copy>
   <noscript><p class="storage-error">Enable JavaScript to open the playbook.</p></noscript>
 </body>
+<script>
+  const isLocalhost = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+  const siteNav = document.getElementById('site-nav');
+  let mainNav = `
+        <a href="#knight" data-view="knight">Knight Sheet</a>
+        <a href="#play" data-view="play">Play</a>
+        <a href="#reference" data-view="reference">Reference</a>`
+
+  if (isLocalhost) {
+    mainNav = `
+    <a href="#tables" data-view="tables">Table Index</a>
+    ${mainNav}
+    <a href="#branches" data-view="branches">Branches</a>`
+  }
+
+  siteNav.innerHTML = mainNav;
+</script>
 </html>

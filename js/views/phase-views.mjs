@@ -1,5 +1,6 @@
-import { yearCoverMarkup, switchYearLink, escape as h } from './markup.mjs';
+import { yearCoverMarkup, switchYearLink, escape as h, option } from './markup.mjs';
 import { currentPhaseStep, followingPhaseStep, phaseEntry, phaseProgress, phaseSteps, phaseTables, playSteps, RECAP_STEP } from '../domain/winter-phase.mjs';
+import { phaseActivity } from './phase-roll-views.mjs';
 
 const padded = (number) => String(number).padStart(2,'0');
 const stepMotifs = Object.freeze({
@@ -26,17 +27,22 @@ function phaseContents(yearObj) {
     return '<li><button type="button" '+ (step.id === RECAP_STEP ? ' class="bold"' : '') +' data-phase-step="' + step.id + '"' + (step.id === current ? ' aria-current="step"' : '') + '>' +
       number + '<span>' + h(step.short) + '</span>' + complete + '</button></li>';
   }).join('');
+  const jump = '<label class="phase-jump field"><span>Winter Phase step</span><select data-phase-jump>' +
+    playSteps.map(({ id, short }) => option(id, current, short)).join('') + '</select></label>';
   return '<nav class="phase-rail" aria-label="Winter Phase progress"><div class="rail-heading">' +
     '<p class="kicker">Progress</p><p class="caption">' + progress + ' of ' + phaseSteps.length + ' complete</p></div>' +
-    '<ol class="phase-steps">' + steps +
-    '<small class="center">' + switchYearLink(yearObj.year, 'Switch year') + '</small>'
+    jump + '<ol class="phase-steps">' + steps + '</ol>' +
+    '<div class="center hint">' + switchYearLink(yearObj.year, 'Switch year') + '</div>'
     +'</nav>';
 }
 
-export function guideStepMarkup(yearObj, stepObj, utilityStr = '') {
-  return '<section class="phase-view">' +
+export function guideStepMarkup(yearObj, stepObj, recordObj = {}) {
+  const activity = phaseActivity(recordObj, yearObj, stepObj.id);
+  const showInstructions = !activity || stepObj.id === 'economy';
+  return '<section class="phase-view phase-play">' +
     yearCoverMarkup({ title:stepObj.title, page:'events', motif:stepMotifs[stepObj.id], year:yearObj.year }) +
-    '<div class="phase-instructions">' + sectionsMarkup(stepObj) + utilityStr + '</div>' +
+    (showInstructions ? '<div class="phase-instructions">' + sectionsMarkup(stepObj) + '</div>' : '') +
+    activity +
     phaseEntryForm(yearObj, stepObj) + '</section>';
 }
 
@@ -58,18 +64,23 @@ function tableMarkup(tableObj) {
 
 export function phaseEntryForm(yearObj, stepObj) {
   const { note, complete } = phaseEntry(yearObj, stepObj.id);
-  const next = followingPhaseStep(stepObj.id);
-  const isLast = next === RECAP_STEP;
-  const doneLabel = isLast ?
-    (phaseProgress(yearObj) === phaseSteps.length - 1 ? 'Complete Winter Phase' : 'Complete & view recap') : 'Complete & continue';
-  return '<form class="form-stack phase-entry" data-form="phase-entry" data-step="' + stepObj.id + '">' +
-    '<label class="field"><span>Step notes <small>Optional</small></span>' +
-    '<textarea name="note" rows="3" maxlength="3000">' + h(note) + '</textarea></label>' +
-    '<div class="actions compact"><button class="button secondary" name="operation" value="save" type="submit">Save note</button>' +
-    '<button class="button" name="operation" value="' + (complete ? 'continue' : 'complete') + '" type="submit">' +
-    (complete ? (isLast ? 'View recap' : 'Continue') : doneLabel) + '</button>' +
-    (complete ? '<button class="text-button" name="operation" value="reopen" type="submit">Mark incomplete</button>' : '') +
-    '</div></form>';
+  const isLast = followingPhaseStep(stepObj.id) === RECAP_STEP;
+  return '<div class="phase-entry" data-phase-entry="' + stepObj.id + '">' +
+    '<section class="phase-notes" data-phase-notes' + (note ? '' : ' hidden') + '><h2>Notes</h2>' +
+    '<p contenteditable="plaintext-only" role="textbox" aria-label="Notes" aria-multiline="true" data-phase-note>' + h(note) + '</p></section>' +
+    '<form class="actions compact" data-form="phase-entry" data-step="' + stepObj.id + '">' +
+    '<button class="button secondary" type="button" data-action="add-phase-note" aria-haspopup="dialog">Add note</button>' +
+    '<button class="button" name="operation" value="complete" type="submit">' +
+    (complete ? (isLast ? 'View recap' : 'Continue') : 'Complete &amp; Continue') + '</button>' +
+    (complete ? '<button class="text-button" name="operation" value="reopen" type="submit">Mark incomplete</button>' : '') + '</form>' +
+    '<dialog class="phase-note-dialog" aria-labelledby="phase-note-title"><h2 id="phase-note-title">Add note</h2>' +
+    '<form class="form-stack" data-form="phase-note" data-step="' + stepObj.id + '">' +
+    '<small>Write notes to report results to game master.</small>' +
+    '<textarea aria-label="Note" name="note" rows="5" maxlength="3000" autofocus></textarea>' +
+    '<div class="actions compact"><button class="text-button" type="button" data-action="cancel-phase-note">Cancel</button>' +
+    '<button class="button" name="operation" value="complete" type="submit">Complete &amp; Continue</button>' +
+    '<button class="button secondary" name="operation" value="save" type="submit">Save</button></div>' +
+    '</form></dialog></div>';
 }
 
 export function phaseReference(yearObj, openStepStr = '') {

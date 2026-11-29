@@ -1,8 +1,8 @@
 import { tables } from '../domain/tables.mjs';
-import { records, yearIsFinished } from '../domain/playbook.mjs';
+import { yearIsFinished } from '../domain/playbook.mjs';
 import { EVENT_STEP, stepById } from '../domain/winter-phase.mjs';
 import { button, yearCoverMarkup, escape as h, folioOrnament } from './markup.mjs';
-import { historyMarkup } from './record-markup.mjs';
+import { discordMessages } from './discord-messages.mjs';
 import { phaseEntryForm } from './phase-views.mjs';
 
 export const visibleChapter = (chapterObj) => chapterObj.id !== 'yearly';
@@ -39,9 +39,24 @@ export function eventRecap(yearObj) {
 }
 
 export function yearRecap(recordObj, yearObj) {
-  const changes = records(recordObj).filter(({ year }) => year === yearObj.year);
-  return '<section class="phase-view">' + yearCoverMarkup({ title:'Year recap', page:'events', motif:'goblet', year:yearObj.year }) +
-    '<div class="actions">' + button('Copy for Discord','copy-year','secondary') + '</div>' +
-    '<details class="event-log"><summary>Event results and recorded changes</summary><div class="details-body">' +
-    eventJournal(yearObj) + historyMarkup(changes) + '</div></details></section>';
+  const chapters = yearObj.groups.flatMap(({ chapters }) => chapters.filter((chapter) => chapter.resolved && visibleChapter(chapter)));
+  const messages = discordMessages(recordObj.knight, yearObj, chapters, true, recordObj);
+  return '<section class="phase-view phase-play">' + yearCoverMarkup({ title:'Year recap', page:'events', motif:'goblet', year:yearObj.year }) +
+    '<div class="discord-recap">' +
+    (messages.length > 1 ? '<p class="caption">Copy and paste each message into Discord separately.</p>' : '') +
+    messages.map((message, index) => {
+      if (messages.length === 1) return discordMessage(message, index, 'Discord recap');
+      const label = 'Message ' + (index + 1) + ' of ' + messages.length;
+      return '<details class="phase-accordion" name="discord-messages"' + (index === 0 ? ' open' : '') + '><summary>' + label +
+        '</summary>' + discordMessage(message, index, label) + '</details>';
+    }).join('') + '</div></section>';
+}
+
+function discordMessage(messageStr, index, labelStr) {
+  return '<section class="discord-message" data-discord-message><div class="discord-message-bar">' +
+    '<label for="discord-message-' + index + '">' + labelStr + '</label><small>' +
+    messageStr.length.toLocaleString('en') + ' / 2,000</small></div>' +
+    '<textarea id="discord-message-' + index + '" readonly spellcheck="false">' + h(messageStr) + '</textarea>' +
+    '<div class="discord-message-bar">' + button('Copy for Discord', 'copy-year') +
+    '<small class="status" role="status"></small></div></section>';
 }

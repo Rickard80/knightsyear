@@ -20,7 +20,7 @@ Use the same address in the same browser profile to reopen a saved knight and ye
 
 ## Winter Phase guide
 
-Play and Reference share the nine Winter Phase steps adapted from Player Winter Phase, pp. 1–3. Use Play’s table of contents to switch steps. Expand a heading in Reference to read the instructions or open the guided step for the active year. Play saves notes and completion for each campaign year. After Economic Circumstances, Year recap gathers event results, recorded changes, and the Discord copy tool. Use the guide for procedures done in Roll20 or with the GM, and the event tables for the app’s built-in rolls.
+Play and Reference share the nine Winter Phase steps adapted from Player Winter Phase, pp. 1–3. Use Play’s table of contents to switch steps. Expand a heading in Reference for the instructions and tables. Play saves notes, completion, and roll results for each campaign year. Enter birth years to calculate ages for the knight and household. Scores entered through play populate the Knight Sheet. After Economic Circumstances, Year recap provides copyable Discord messages with the events, Winter Phase results, and notes.
 
 ## Play logs
 
@@ -32,7 +32,7 @@ Run the rule and persistence tests with `node --test test/playbook.test.mjs`.
 
 ## Code layout
 
-The page controller in [app.mjs](js/app.mjs) connects browser events to the campaign record. Campaign rules and table data live in [domain](js/domain/), and [controllers](js/controllers/) handle knight and chapter actions. Browser storage and logging live in [platform](js/platform/), and page markup lives in [views](js/views/). Native [components](js/components/) handle the page covers, branch disclosure, dice controls, and Discord dialog. [styles.css](styles.css) imports the shared and feature stylesheets, which use native CSS nesting.
+The page controller in [app.mjs](js/app.mjs) connects browser events to the campaign record. Campaign rules and table data live in [domain](js/domain/), and [controllers](js/controllers/) handle knight, chapter, and Winter Phase actions. Browser storage and logging live in [platform](js/platform/), and page markup lives in [views](js/views/). Native [components](js/components/) handle the page covers, branch disclosure, and dice controls. [styles.css](styles.css) imports the shared and feature stylesheets, which use native CSS nesting.
 
 ## Illustration
 

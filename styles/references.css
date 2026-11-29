@@ -101,15 +101,6 @@
 
 .branch-card {
   scroll-margin: var(--space-md);
-
-  & > summary {
-    border-radius: var(--space-sm);
-    background: var(--panel);
-  }
-
-  & > summary:hover {
-    background: var(--highlight);
-  }
 }
 
 .index-steps {

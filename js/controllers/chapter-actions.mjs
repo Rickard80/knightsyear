@@ -26,15 +26,17 @@ export function applyChapterAction({ record:recordObj, year:yearObj, detail:deta
   }
 }
 
-function saveChapterScore(recordObj, chapterObj, { name: nameStr, value }) {
+function saveChapterScore(recordObj, chapterObj, { name: nameStr, value }, excludeSourceStr) {
   const saveScore = chapterObj.context.beneficiary === 'Heir' ? setHeirScore : setScore;
-  saveScore(recordObj, nameStr, value);
+  saveScore(recordObj, nameStr, value, excludeSourceStr);
 }
 
 function recordResult({ record:recordObj, year:yearObj, group:groupObj, index, detail:detailObj, scope:scopeObj }) {
-  const previous = groupObj.chapters[index].resolved;
+  const chapter = groupObj.chapters[index];
+  const previous = chapter.resolved;
   const { submission, resolution } = detailObj;
   const result = resolveChapter({ group:groupObj, index, knight:recordObj.knight, submission, resolution });
+  for (const score of detailObj.scores || []) saveChapterScore(recordObj, chapter, score, chapter.idempotencyKey + ':effect:');
   if (previous !== result) reopenEventEntry(yearObj);
   clearObsoleteChecks(recordObj);
   const follow = groupObj.chapters[index + 1];

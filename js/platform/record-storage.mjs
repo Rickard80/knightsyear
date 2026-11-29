@@ -1,4 +1,5 @@
 import { blankRecord } from '../domain/playbook.mjs';
+import { migrateHouseholdSkills } from '../domain/household-skills.mjs';
 import { tables } from '../domain/tables.mjs';
 
 export const storageKey = 'pendragon-yearbook-v1';
@@ -14,6 +15,11 @@ export function loadRecord(storageObj) {
     knight.firstName ??= knight.surname;
     delete knight.surname;
   }
+  if (knight?.household) migrateHouseholdSkills(knight.household);
+  for (const year of Object.values(candidate.years)) {
+    const household = year.phase?.rolls?.household?.fields;
+    if (household) migrateHouseholdSkills(household);
+  }
   return candidate;
 }
 
@@ -26,12 +32,28 @@ function isRecord(candidateObj) {
   const { knight, years, activeYear } = candidateObj;
   if (knight === null) return activeYear === null && Object.keys(years).length === 0;
   if (!isObject(knight) || !isObject(knight.abilities) || !isObject(knight.cleared)) return false;
+  if (knight.household !== undefined && !isStringMap(knight.household)) return false;
   return activeYear === null || Object.hasOwn(years, activeYear);
 }
 
 function isYear(yearObj) {
   return Number.isSafeInteger(yearObj?.year) && Array.isArray(yearObj.groups) && yearObj.groups.length > 0 &&
-    yearObj.groups.every(isGroup) && isCursor(yearObj);
+    yearObj.groups.every(isGroup) && isCursor(yearObj) && isPhaseRolls(yearObj.phase?.rolls);
+}
+
+function isPhaseRolls(rollsObj) {
+  if (rollsObj === undefined) return true;
+  return isObject(rollsObj) && Object.values(rollsObj).every((roll) =>
+    isStringMap(roll?.fields) &&
+    (roll.results === undefined || (Array.isArray(roll.results) && roll.results.every(isPhaseResult))));
+}
+
+function isPhaseResult(result) {
+  return isObject(result) && [result.id, result.signature, result.title, result.detail].every((value) => typeof value === 'string');
+}
+
+function isStringMap(value) {
+  return isObject(value) && Object.values(value).every((entry) => typeof entry === 'string');
 }
 
 function isGroup(groupObj) {

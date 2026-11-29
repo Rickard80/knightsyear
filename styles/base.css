@@ -252,7 +252,8 @@ details summary {
   font-weight: 665;
 }
 
-details > .details-body {
+details > :is(.details-body, .phase-accordion-body),
+.phase-accordion > .discord-message {
   padding: var(--space-sm) var(--space-sm) var(--space-md);
   background: var(--panel);
   border-radius: var(--space-sm);
@@ -335,6 +336,20 @@ details > .details-body {
   }
 }
 
+:is(.branch-card, .phase-accordion) {
+  text-align: start;
+
+  & > summary {
+    border-radius: var(--space-sm);
+    background: var(--panel);
+    overflow-wrap: anywhere;
+
+    &:hover {
+      background: var(--highlight);
+    }
+  }
+}
+
 .table-wrap {
   max-width: 100%;
   overflow-x: auto;
@@ -393,13 +408,4 @@ dialog {
   &::backdrop {
     background: #352318a0;
   }
-}
-
-.copy-text {
-  min-height: 9rem;
-  font-size: .86rem;
-}
-
-discord-copy {
-  display: contents;
 }

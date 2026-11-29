@@ -1,13 +1,14 @@
 import { tables } from '../domain/tables.mjs';
 import { describeEffect, knightName } from '../domain/playbook.mjs';
+import { phaseRollResults, rollGroups } from '../domain/phase-rolls.mjs';
 import { phaseEntry, phaseSteps } from '../domain/winter-phase.mjs';
 
 const MESSAGE_LIMIT = 2000;
 
-export function discordMessages(knightObj, yearObj, chaptersArr, isRecap = false) {
+export function discordMessages(knightObj, yearObj, chaptersArr, isRecap = false, recordObj = { knight:knightObj }) {
   const header = '**' + knightName(knightObj) + ' · ' + yearObj.year + (isRecap ? ' · Year recap' : '') + '**';
   const sections = chaptersArr.map(chapterMarkdown);
-  if (isRecap) sections.push(...phaseNotes(yearObj));
+  if (isRecap) sections.push(...phaseNotes(recordObj, yearObj));
   return packMessages(header, sections);
 }
 
@@ -20,12 +21,16 @@ function chapterMarkdown(chapterObj) {
   return [heading, resolved.rollDescription, resolved.text, ...[...effects, ...checks].map((entryStr) => '• ' + entryStr)].filter(Boolean).join('\n');
 }
 
-function phaseNotes(yearObj) {
+function phaseNotes(recordObj, yearObj) {
   const notes = [];
   for (const step of phaseSteps) {
     const { note, complete } = phaseEntry(yearObj, step.id);
-    if (note || complete) notes.push('**' + step.number + '. ' + step.title + '**' +
-      (complete ? ' · Complete' : '') + (note ? '\n' + note : ''));
+    const rolls = (rollGroups[step.id] || []).flatMap((group) => phaseRollResults(recordObj, yearObj, group));
+    if (note || rolls.length || complete) {
+      const heading = '**' + step.number + '. ' + step.title + '**' + (complete ? ' · Complete' : '');
+      const results = rolls.map(({ name, title, detail }) => '• ' + [name, title, detail].filter(Boolean).join(' · '));
+      notes.push([heading, ...results, note].filter(Boolean).join('\n'));
+    }
   }
   return notes;
 }

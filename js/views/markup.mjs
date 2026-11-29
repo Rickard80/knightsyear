@@ -9,6 +9,11 @@ export function escape(value) {
 export const button = (labelStr, actionStr, styleStr = '') => '<button type="button" class="button ' + styleStr + '" data-action="' + actionStr + '">' + escape(labelStr) + '</button>';
 export const option = (valueStr, current, labelStr = valueStr) => '<option value="' + escape(valueStr) + '"' + (valueStr === current ? ' selected' : '') + '>' + escape(labelStr) + '</option>';
 export const numberField = (labelStr, nameStr, value, attributesStr = '') => '<label class="field"><span>' + escape(labelStr) + '</span><input class="input" type="number" name="' + escape(nameStr) + '" value="' + escape(value) + '" ' + attributesStr + '></label>';
+
+export function checkbox(labelStr, nameStr, checked) {
+  return '<label class="tick"><input type="checkbox" name="' + escape(nameStr) + '"' + (checked ? ' checked' : '') +
+    '><span>' + escape(labelStr) + '</span></label>';
+}
 export const tableLink = (idStr, textStr) => '<a href="#tables/' + encodeURIComponent(idStr) + '">' + escape(textStr || tables[idStr].title) + '</a>';
 export const switchYearLink = (year, labelStr = 'Campaign year ' + year) =>
   '<a class="year-link" href="#play/new" aria-label="Switch year, campaign year ' + escape(year) + '">' + escape(labelStr) + '</a>';

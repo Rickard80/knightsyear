@@ -92,7 +92,8 @@ export class BookChapter extends HTMLElement {
 
     const cards = Array.from({ length:stepObj.rollsAllowed || 1 }, (_, index) =>
       this.abilityCard(stepObj, index, snapshotObj?.rolls?.[index])).join('');
-    return cards + (stepObj.type === 'pool' ?
+    const batch = stepObj.rollsAllowed > 1 ? button('Roll all abilities', 'roll-all') + '<p class="hint">' + this.scoreSaveHint() + '</p>' : '';
+    return cards + batch + (stepObj.type === 'pool' ?
       '<p class="hint">Each success or critical adds 1 to the result row. Criticals and fumbles are recorded separately.</p>' : '');
   }
 
@@ -119,19 +120,21 @@ export class BookChapter extends HTMLElement {
     const choices = (stepObj.type === 'ability' || stepObj.rollsAllowed !== names.length) ? names : [names[index]];
     const pool = choices.flatMap((name) => specialAbilities[name]?.length ? specialAbilities[name] : [name]);
     const selected = pool.length === 1 ? pool[0] : (previousObj?.name || '');
-    return '<fieldset class="ability-card" data-ability-card="' + index + '"><legend>' + h(names.length > 1 && pool.length === 1 ? pool[0] : 'Ability ' + (index + 1)) + '</legend>' +
+    const isBatch = stepObj.rollsAllowed > 1;
+    return '<fieldset class="ability-card' + (isBatch ? ' ability-card-batch' : '') + '" data-ability-card="' + index + '"><legend>' +
+      h(names.length > 1 && pool.length === 1 ? pool[0] : 'Ability ' + (index + 1)) + '</legend>' +
       (pool.length > 1 ? '<label class="field"><span>Ability to use</span><select name="ability' + index + '" required>' + option('', selected, 'Choose an ability') +
         pool.map((name) => option(name, selected)).join('') + '</select></label>' : '<input type="hidden" name="ability' + index + '" value="' + h(selected) + '">') +
-      '<div data-score-fields>' + this.scoreFields(selected, index, previousObj?.value, previousObj?.name) + '</div>' +
+      '<div class="ability-card-fields"><div data-score-fields>' + this.scoreFields(selected, index, previousObj?.value, previousObj?.name) + '</div>' +
       '<div class="ability-meta"><div class="small-field">' + numberField('Modifier', 'modifier' + index, previousObj?.modifier ?? this.model.chapter.context.modifier ?? 0, 'required') +
-      '</div>' + diceEntryMarkup({ die:20, count:1, prefix:'abilityDie' + index + '-', values:[previousObj?.die] }) +
-      '</div><p class="hint" data-roll-hint></p></fieldset>';
+      '</div>' + diceEntryMarkup({ die:20, count:1, prefix:'abilityDie' + index + '-', values:[previousObj?.die], showButton:!isBatch }) +
+      '</div></div><p class="hint" data-roll-hint></p></fieldset>';
   }
 
   scoreFields(nameStr, index, value, previousNameStr) {
     if (!nameStr) return '';
     if (specialAbilities[nameStr]?.length === 0) {
-      return '<label class="field"><span>Name the ' + h(nameStr.toLowerCase()) + ' ability</span><input class="input" name="custom' + index + '" list="known-abilities" required maxlength="90" value="' + h(previousNameStr) + '"></label>' +
+      return '<label class="field"><span>Name the ' + h(nameStr.toLowerCase()) + ' ability</span><input class="input" name="custom' + index + '" list="known-abilities" required maxlength="90" pattern=".*\\S.*" value="' + h(previousNameStr) + '"></label>' +
         '<div data-named-score>' + this.scoreInput(previousNameStr || '', index, value) + '</div>';
     }
     return this.scoreInput(nameStr, index, value);
@@ -140,14 +143,28 @@ export class BookChapter extends HTMLElement {
   scoreInput(nameStr, index, value) {
     const saved = value ?? this.model.scores()[nameStr];
     return '<div class="ability-meta">' + numberField('Saved ' + (nameStr ? abilityKind(nameStr) : 'ability') + ' score' + (nameStr ? ' · ' + nameStr : ''),
-      'score' + index, saved ?? '', 'min="0" required data-score="' + index + '"') +
-      '<small class="hint">' + (this.model.chapter.context.beneficiary ?
-        'Valid scores save to the heir’s record when entered.' : 'Valid scores save to the knight sheet when entered.') + '</small></div>';
+      'score' + index, saved ?? '', 'min="0" max="9007199254740991" required data-score="' + index + '"') +
+      '<small class="hint">' + this.scoreSaveHint() + '</small></div>';
+  }
+
+  scoreSaveHint() {
+    return this.model.chapter.context.beneficiary ? 'Valid scores save to the heir’s record when entered.' : 'Valid scores save to the knight sheet when entered.';
   }
 
   onInput(eventObj) {
     const input = eventObj.target;
-    if (input.closest('[data-resolution]')) return;
+    if (input.closest('[data-resolution]')) {
+      if (input.name === 'effectName') {
+        const entry = this.candidate.entry;
+        const target = input.form.querySelector('[data-named-effect-score]');
+        if (target) target.innerHTML = this.namedEffectScore(entry, input.value);
+      }
+      if (input.name === 'extraKind' || input.name === 'extraLabel') {
+        const form = input.form;
+        form.querySelector('[data-extra-score]').innerHTML = this.extraScoreField(form.elements.extraKind.value, form.elements.extraLabel.value);
+      }
+      return;
+    }
     if (input.name === 'variant') return;
     this.error('');
     if (['bliss','plunder','beneficiaryStatus'].includes(input.name)) this.updateDiceLabel(input.form);
@@ -210,7 +227,7 @@ export class BookChapter extends HTMLElement {
     const control = eventObj.target.closest('button[data-action]');
     if (!control) return;
     switch (control.dataset.action) {
-      case 'roll': this.rollDigitally(control); break;
+      case 'roll': case 'roll-all': this.rollDigitally(control); break;
       case 'reopen-result': this.reopenResult(); break;
       case 'edit': this.setEditing(true); break;
       case 'cancel': this.setEditing(false); break;
@@ -255,8 +272,14 @@ export class BookChapter extends HTMLElement {
   rollDigitally(control) {
     const form = control.form;
     const isTableRoll = form.dataset.form === 'action';
-    if (isTableRoll && !this.canRoll(control.closest('[data-ability-card]') || form)) return;
-    const rolled = control.closest('dice-entry').roll();
+    const isBatch = control.dataset.action === 'roll-all';
+    if (isTableRoll && !this.canRoll(form)) return;
+    if (isBatch && !this.hasDistinctAbilities(form)) {
+      this.error('Choose different abilities for the rolls.');
+      return;
+    }
+    const entries = isBatch ? [...form.querySelectorAll('dice-entry')] : [control.closest('dice-entry')];
+    const rolled = entries.flatMap((entry) => entry.roll());
     this.log('digital dice rolled', { fields:rolled.map(({ field }) => field), dice:rolled.map(({ sides, value }) => ({ sides, value })) });
     if (isTableRoll && [...form.elements].every((field) => !field.validity || field.validity.valid)) form.requestSubmit();
   }
@@ -294,7 +317,7 @@ export class BookChapter extends HTMLElement {
     const step = stepFor(chapter, form.dataset.variant, this.alternative);
     const submission = this.readSubmission(form, step);
     const result = preview(chapter, knight, submission);
-    if (needsResultDetails(result, step)) {
+    if (needsResultDetails(result, step) || this.missingAffectedScores(result.entry).length) {
       this.stage(submission, result);
       this.render();
       this.querySelector('[data-resolution] h2').focus();
@@ -332,10 +355,15 @@ export class BookChapter extends HTMLElement {
       name:this.cardName(card, index), value:Number(values.get('score' + index)),
       modifier:Number(values.get('modifier' + index)), die:Number(values.get('abilityDie' + index + '-0'))
     }));
-    if (stepObj.rollsAllowed && new Set(rolls.map(({ name }) => name)).size < stepObj.rollsAllowed) {
+    if (stepObj.rollsAllowed > 1 && !this.hasDistinctAbilities(form)) {
       throw new Error('Choose different abilities for the rolls.');
     }
     return rolls;
+  }
+
+  hasDistinctAbilities(form) {
+    const names = [...form.querySelectorAll('[data-ability-card]')].map((card, index) => this.cardName(card, index).toLowerCase());
+    return names.every(Boolean) && new Set(names).size === names.length;
   }
 
   stage(submissionObj, resultObj) {
@@ -367,10 +395,42 @@ export class BookChapter extends HTMLElement {
 
   resolutionForm({ entry:entryObj, previous:previousObj, needsRuling }) {
     return '<form class="form-stack" data-form="resolution">' +
-      effectFields(entryObj, previousObj) + awardFields(entryObj.checks, previousObj?.awardFields) +
+      effectFields(entryObj, previousObj, this.affectedScoreFields(entryObj, previousObj)) + awardFields(entryObj.checks, previousObj?.awardFields) +
       (needsRuling ? this.rulingFields(entryObj, previousObj) : '') +
       '<div class="actions compact"><button class="button" type="submit">Record result</button>' +
       button(this.editing ? 'Cancel change' : 'Change entry', 'reopen-result', secondary) + '</div></form>';
+  }
+
+  missingAffectedScores(entryObj) {
+    const effects = entryObj.nameEffect ? entryObj.effects : [...entryObj.effects, entryObj.dice?.effect];
+    const names = new Set(effects.filter((effect) => effect?.kind === 'Ability' && effect.amount <= 0).map(({ label }) => label));
+    if (!names.size) return [];
+    const scores = this.model.scores();
+    return [...names].filter((name) => scores[name] === undefined);
+  }
+
+  affectedScoreFields(entryObj, previousObj) {
+    const fixed = this.missingAffectedScores(entryObj).map((name) =>
+      numberField(name + ' before this result', 'affected:' + name, '', 'min="0" max="9007199254740991"')).join('');
+    const named = entryObj.currentScoreMax === undefined ? '' :
+      '<div data-named-effect-score>' + this.namedEffectScore(entryObj, previousObj?.effectName) + '</div>';
+    return (fixed ? '<fieldset class="form-stack"><legend>Current ability scores</legend>' + fixed + '</fieldset>' : '') + named;
+  }
+
+  namedEffectScore(entryObj, nameStr = '') {
+    const name = ability(nameStr.trim());
+    if (!name) return '';
+    const score = this.model.scores()[name];
+    const existing = this.model.chapter.resolved?.effects.filter(({ kind, label }) => kind === 'Ability' && label === name)
+      .reduce((sum, { amount }) => sum + amount, 0) || 0;
+    return numberField(name + ' before this result', 'affected:' + name, score === undefined ? '' : score - existing,
+      'min="0" max="' + entryObj.currentScoreMax + '" required');
+  }
+
+  extraScoreField(kindStr, labelStr = '') {
+    const name = ability(labelStr.trim());
+    return kindStr === 'Ability' && name && this.model.scores()[name] === undefined
+      ? numberField(name + ' before this result', 'affected:' + name, '', 'min="0" max="9007199254740991"') : '';
   }
 
   rulingFields(entryObj, previousObj) {
@@ -385,13 +445,15 @@ export class BookChapter extends HTMLElement {
       kinds.map((kind) => option(kind, previousObj?.extra?.kind || '', kind || 'No extra change')).join('') + '</select></label>' +
       '<div class="form-pair"><label class="field"><span>What changed?</span><input class="input" name="extraLabel" maxlength="100" value="' +
       h(previousObj?.extra?.label) + '"></label>' + numberField('Amount or score change', 'extraAmount', previousObj?.extra?.amount ?? '') +
-      '</div></div></details>';
+      '</div><div data-extra-score>' + this.extraScoreField(previousObj?.extra?.kind, previousObj?.extra?.label) + '</div></div></details>';
   }
 
   finish(form) {
     if (!this.submission || !this.candidate) throw new Error('Roll or select a result first.');
     const resolution = readResolution(form, this.candidate.entry);
-    this.emit('resolve', { submission:this.submission, resolution });
+    const scores = [...form.querySelectorAll('input[name^="affected:"]')].filter((field) => field.value !== '')
+      .map((field) => ({ name:field.name.slice('affected:'.length), value:field.valueAsNumber }));
+    this.emit('resolve', { submission:this.submission, resolution, scores });
   }
 
   log(eventStr, detailsObj = {}) {
@@ -484,11 +546,11 @@ function candidateSelect(choicesArr, current, isSample) {
       (isSample ? 'Roll ' + (index + 1) + ' · ' : '') + key + ' · ' + entry.text)).join('') + '</select></label>';
 }
 
-function effectFields(entryObj, previousObj) {
+function effectFields(entryObj, previousObj, scoreFieldsStr) {
   const nameField = entryObj.nameEffect ? '<label class="field"><span>Affected ' + h(entryObj.nameEffect.toLowerCase()) +
     '</span><input class="input" name="effectName" list="known-abilities" required maxlength="90" value="' + h(previousObj?.effectName) + '"></label>' : '';
-  if (!entryObj.dice) return nameField;
-  return nameField + '<fieldset><legend>Consequence roll</legend>' +
+  if (!entryObj.dice) return nameField + scoreFieldsStr;
+  return nameField + scoreFieldsStr + '<fieldset><legend>Consequence roll</legend>' +
     diceEntryMarkup({ die:entryObj.dice.die, count:entryObj.dice.count, prefix:'effectDie', values:previousObj?.effectFaces }) +
     '</fieldset>';
 }
@@ -518,5 +580,5 @@ function readExtraChange(values) {
   if (!label || (['Money','Glory','Ability'].includes(kind) && amount === '')) {
     throw new Error('Enter the extra change and its amount when applicable.');
   }
-  return { kind, label, amount:amount === '' ? undefined : Number(amount), ...(kind === 'Money' ? { unit:'£' } : {}) };
+  return { kind, label:kind === 'Ability' ? ability(label) : label, amount:amount === '' ? undefined : Number(amount), ...(kind === 'Money' ? { unit:'£' } : {}) };
 }

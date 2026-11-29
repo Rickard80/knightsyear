@@ -1,15 +1,15 @@
 import { rollDie } from '../domain/playbook.mjs';
 import { numberField } from '../views/markup.mjs';
 
-export function diceEntryMarkup({ die, count, prefix:prefixStr, values:valuesArr = [], bonus = 0 }) {
+export function diceEntryMarkup({ die, count, prefix:prefixStr, values:valuesArr = [], bonus = 0, showButton = true }) {
   const fields = Array.from({ length:count }, (_, index) => {
     const label = 'd' + die + (count > 1 ? ' · Die ' + (index + 1) : '');
     const constraints = 'min="1" max="' + die + '" required inputmode="numeric" data-die="' + die + '"';
     return numberField(label, prefixStr + index, valuesArr[index] ?? '', constraints);
   }).join('');
-  return '<dice-entry class="dice-entry">' + fields +
-    '<button type="button" class="button' + (prefixStr === 'effectDie' ? ' secondary' : '') +
-    '" data-action="roll" data-prefix="' + prefixStr + '">' + rollText(die, count, bonus) + '</button></dice-entry>';
+  const button = showButton ? '<button type="button" class="button' + (prefixStr === 'effectDie' ? ' secondary' : '') +
+    '" data-action="roll" data-prefix="' + prefixStr + '">' + rollText(die, count, bonus) + '</button>' : '';
+  return '<dice-entry class="dice-entry">' + fields + button + '</dice-entry>';
 }
 
 export function rollText(die, count, bonus = 0) {

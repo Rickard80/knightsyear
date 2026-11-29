@@ -1,16 +1,16 @@
 import './components/page-cover.mjs';
 import './components/book-chapter.mjs';
 import './components/branch-tree.mjs';
-import './components/discord-copy.mjs';
 import { applyChapterAction } from './controllers/chapter-actions.mjs';
+import { editHousehold, editHouseholdSkills, updateHouseholdField } from './controllers/household-actions.mjs';
 import { registerKnight, updateAbility, updateIdentity, updatePendingCheck, updateTotals } from './controllers/knight-actions.mjs';
+import { saveAgingScores, submitPhaseRoll, updatePhaseRollField, updateRollOutput } from './controllers/phase-actions.mjs';
 import { tables } from './domain/tables.mjs';
 import { beginYear, blankRecord, heirScores, knightName, nextCursor, openYearlyBranch, totals } from './domain/playbook.mjs';
 import { EVENT_STEP, RECAP_STEP, currentPhaseStep, followingPhaseStep, phaseEntry, savePhaseEntry, selectPhaseStep } from './domain/winter-phase.mjs';
-import { discordMessages } from './views/discord-messages.mjs';
 import { loadRecord, saveRecord, storageKey } from './platform/record-storage.mjs';
 import { trace } from './platform/trace.mjs';
-import { chapterHistory, eventRecap, visibleChapter, yearRecap } from './views/event-views.mjs';
+import { chapterHistory, eventRecap, yearRecap } from './views/event-views.mjs';
 import { knightSheet } from './views/knight-sheet-view.mjs';
 import { guideStepMarkup, phaseLayout, phaseReference } from './views/phase-views.mjs';
 import { abilityDatalist } from './views/record-markup.mjs';
@@ -21,7 +21,6 @@ const main = document.querySelector('main');
 const navLinks = [...document.querySelectorAll('.site-nav [data-view]')];
 const storageError = document.querySelector('#storage-error');
 const confirmDialog = document.querySelector('#confirm-dialog');
-const discordCopy = document.querySelector('discord-copy');
 let record = blankRecord();
 let canSave = true;
 
@@ -66,10 +65,7 @@ function renderPlay(detailStr) {
   const step = currentPhaseStep(year);
   if (step.id === EVENT_STEP) renderEvents(year);
   else if (step.id === RECAP_STEP) main.innerHTML = phaseLayout(year, yearRecap(record, year));
-  else {
-    const utility = ['experience','economy','glory','bonuses'].includes(step.id) ? '<a href="#knight">Open knight sheet</a>' : '';
-    main.innerHTML = phaseLayout(year, guideStepMarkup(year, step, utility));
-  }
+  else main.innerHTML = phaseLayout(year, guideStepMarkup(year, step, record));
 }
 
 function renderEvents(yearObj) {
@@ -163,10 +159,18 @@ function onForm(eventObj) {
   if (form.closest('book-chapter')) return;
   eventObj.preventDefault();
   try {
+    if (form.dataset.form === 'phase-roll') {
+      if (submitPhaseRoll(record, activeYear(), form)) save();
+      return;
+    }
     const values = new FormData(form);
     const data = Object.fromEntries(values);
-    if (form.dataset.form === 'phase-entry') {
-      submitPhaseEntry(form, eventObj.submitter?.value || 'save', data.note);
+    if (form.matches('[data-form="phase-entry"], [data-form="phase-note"]')) {
+      const operation = eventObj.submitter?.value || (form.dataset.form === 'phase-note' ? 'save' : 'complete');
+      submitPhaseEntry(form, operation, data.note);
+    } else if (form.dataset.form === 'aging-scores') {
+      saveAgingScores(record, activeYear(), form, data);
+      save();
     } else {
       submitRecordForm(form.dataset.form, data, values.has('roundTable'));
     }
@@ -182,7 +186,6 @@ function submitRecordForm(formStr, dataObj, isRoundTable) {
     case 'begin-year': startYear(dataObj); break;
     case 'edit-knight': updateIdentity(record, dataObj, isRoundTable); break;
     case 'edit-totals': updateTotals(record, dataObj); break;
-    case 'add-ability': updateAbility(record, dataObj.abilityName, Number(dataObj.abilityValue)); break;
     default: return;
   }
   save();
@@ -204,16 +207,21 @@ function submitPhaseEntry(form, operationStr, noteStr) {
   const year = activeYear();
   const id = form.dataset.step;
   const entry = phaseEntry(year, id);
-  const complete = operationStr === 'complete' || (operationStr !== 'reopen' && entry.complete);
-  savePhaseEntry(year, { id, note:noteStr, complete });
-  trace('phase step saved', { year:year.year, step:id, complete, note:noteStr });
-  const shouldAdvance = operationStr === 'complete' || operationStr === 'continue';
-  const next = shouldAdvance ? followingPhaseStep(id) : undefined;
+  const complete = operationStr === 'complete' || (operationStr === 'save' && entry.complete);
+  const note = noteStr ?? entry.note;
+  savePhaseEntry(year, { id, note, complete });
+  trace('phase step saved', { year:year.year, step:id, complete, note });
+  const next = operationStr === 'complete' ? followingPhaseStep(id) : undefined;
   if (next) selectPhaseStep(year, next);
   save();
   if (operationStr === 'save') {
-    formFeedback({ form, selector:'[data-phase-status]', role:'status', message:'Note saved.' });
-  } else render({ focus:true });
+    const notes = form.closest('[data-phase-entry]').querySelector('[data-phase-notes]');
+    const savedNote = phaseEntry(year, id).note;
+    notes.querySelector('[data-phase-note]').textContent = savedNote;
+    notes.hidden = !savedNote;
+  }
+  form.closest('dialog')?.close();
+  if (operationStr !== 'save') render({ focus:true });
 }
 
 function formFeedback({ form, selector:selectorStr, role:roleStr, message:messageStr }) {
@@ -231,8 +239,9 @@ function formFeedback({ form, selector:selectorStr, role:roleStr, message:messag
 
 function onChange(eventObj) {
   const field = eventObj.target;
-  if (field.matches('[data-form="phase-entry"] textarea')) savePhaseNote(field);
+  if (field.matches('[data-phase-jump]')) openPhaseStep(field.value);
   else if (field.id === 'saved-years' && field.value) resumeSavedYear(field.value);
+  else if (field.matches('[data-household-skill] input[type="number"]')) field.reportValidity();
   else if (field.dataset.pending) {
     updatePendingCheck(record, field.dataset.pending, field.checked);
     save();
@@ -241,12 +250,19 @@ function onChange(eventObj) {
 
 function savePhaseNote(field) {
   const year = activeYear();
-  const id = field.form.dataset.step;
+  const id = field.closest('[data-phase-entry]').dataset.phaseEntry;
   const entry = phaseEntry(year, id);
-  if (field.value.trim() === entry.note) return;
-  savePhaseEntry(year, { id, note:field.value, complete:entry.complete });
-  trace('phase note saved', { year:year.year, step:id, note:field.value });
+  const note = field.innerText.trim().slice(0, 3000);
+  if (note === entry.note) return;
+  savePhaseEntry(year, { id, note, complete:entry.complete });
   save();
+}
+
+function openPhaseNote(control) {
+  const dialog = control.closest('[data-phase-entry]').querySelector('dialog');
+  const form = dialog.querySelector('form');
+  form.elements.note.value = phaseEntry(activeYear(), form.dataset.step).note;
+  dialog.showModal();
 }
 
 function resumeSavedYear(yearStr) {
@@ -263,8 +279,19 @@ function onMainClick(eventObj) {
   else if (control.dataset.group !== undefined) jumpToChapter([Number(control.dataset.group), Number(control.dataset.chapter)]);
   else if (control.getAttribute('aria-current') === 'step') focusHeadline();
   else if (control.dataset.phaseStep) openPhaseStep(control.dataset.phaseStep);
-  else if (control.dataset.action === 'copy-year') copyYear();
-  else if (control.dataset.action === 'delete-knight') confirmDelete();
+  else if (control.dataset.action === 'copy-year') copyYear(control);
+  else if (control.dataset.action === 'add-phase-note') openPhaseNote(control);
+  else if (control.dataset.action === 'cancel-phase-note') control.closest('dialog').close();
+  else if (control.matches('[data-household-add], [data-household-remove]')) {
+    const year = activeYear();
+    const form = control.form;
+    editHousehold(record, year, control);
+    if (form.dataset.roll === 'household') updateRollOutput(record, year, form);
+    save();
+  } else if (control.matches('[data-household-skill-add], [data-household-skill-remove]')) {
+    editHouseholdSkills(record, activeYear(), control);
+    save();
+  } else if (control.dataset.action === 'delete-knight') confirmDelete();
 }
 
 function openPhaseStep(stepStr) {
@@ -275,12 +302,18 @@ function openPhaseStep(stepStr) {
   openPage('play');
 }
 
-function copyYear() {
-  const year = activeYear();
-  const chapters = year.groups.flatMap((group) => group.chapters.filter((chapter) => chapter.resolved && visibleChapter(chapter)));
-  const messages = discordMessages(record.knight, year, chapters, true);
-  trace('Discord recap opened', { year:year.year, chapters:chapters.length, messages:messages.length });
-  discordCopy.show(messages);
+async function copyYear(control) {
+  const message = control.closest('[data-discord-message]');
+  const field = message.querySelector('textarea');
+  const status = message.querySelector('[role="status"]');
+  try {
+    await navigator.clipboard.writeText(field.value);
+    status.textContent = 'Copied to clipboard.';
+  } catch {
+    field.focus();
+    field.select();
+    status.textContent = 'Message selected. Use your browser’s copy command.';
+  }
 }
 
 function confirmDelete() {
@@ -344,6 +377,17 @@ function bindEvents() {
   main.addEventListener('submit', onForm);
   main.addEventListener('click', onMainClick);
   main.addEventListener('change', onChange);
+  main.addEventListener('focusout', (eventObj) => {
+    const field = eventObj.target;
+    if (!field.matches('[data-phase-note]') || !field.isConnected) return;
+    const year = activeYear();
+    const id = field.closest('[data-phase-entry]').dataset.phaseEntry;
+    if (!year || id !== currentPhaseStep(year).id) return;
+    savePhaseNote(field);
+    const { note } = phaseEntry(year, id);
+    if (field.innerText !== note) field.textContent = note;
+    field.closest('[data-phase-notes]').hidden = !note;
+  });
   main.addEventListener('focusin', (eventObj) => {
     if (eventObj.target.id === 'campaign-year') eventObj.target.select();
   });
@@ -360,6 +404,13 @@ function bindEvents() {
       const warning = document.getElementById('campaign-year-warning');
       const exists = field.validity.valid && Object.hasOwn(record.years, Number(field.value));
       warning.textContent = exists ? 'This year already exists. Opening it will resume your saved progress.' : '';
+    } else if (field.form?.dataset.form === 'phase-roll' && field.name) {
+      updatePhaseRollField(record, activeYear(), field);
+      save();
+    } else if (field.form?.dataset.form === 'edit-household' && field.name) {
+      if (updateHouseholdField(record, activeYear(), field)) save();
+    } else if (field.matches('[data-phase-note]')) {
+      if (!eventObj.isComposing) savePhaseNote(field);
     } else if (field.dataset.sheetScore && field.validity.valid && field.value !== '') {
       updateAbility(record, field.dataset.sheetScore, field.valueAsNumber);
       save();

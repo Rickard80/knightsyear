@@ -5,7 +5,7 @@ const aliases = {
   Aware: 'Awareness', Horse: 'Riding', Valor: 'Valorous', Valour: 'Valorous',
   Court: 'Courtesy', Lord: 'Loyalty (Lord)', Loyalty: 'Loyalty (Lord)',
   'Loyalty Lord': 'Loyalty (Lord)', 'Love wife': 'Love (Wife)', Family: 'Love (Family)',
-  Honour: 'Honor', Flirt: 'Flirting', App: 'APP', Appearance: 'APP',
+  Honour: 'Honor', Flirt: 'Flirting', Appearance: 'APP', Size: 'SIZ', Dexterity: 'DEX', Strength: 'STR', Constitution: 'CON',
   Play: 'Play (Instrument)', Sing: 'Singing', Game: 'Gaming', Visit: 'Courtesy',
   Hospital: 'Hospitality', Prude: 'Prudent', Forgive: 'Forgiving', Mercy: 'Merciful',
   Hunt: 'Hunting', Dance: 'Dancing', Fairy: 'Faerie Lore', Worldly: 'Worldly',
@@ -211,7 +211,7 @@ table(1, roll(6, rows(
 });
 
 table(2, roll(6, rows(
-  { ...rolled('Choose a courtly skill below 10 and increase it by 1d6.', d6(), score('Courtly skill', 0)), nameEffect:'Skill' }, generic('Help the servants.'),
+  { ...rolled('Choose a courtly skill below 10 and increase it by 1d6.', d6(), score('Courtly skill', 0)), nameEffect:'Skill', currentScoreMax:9 }, generic('Help the servants.'),
   result('Test Courtesy.', [sub(2, 'amuse')]), generic('Receive a gift of Luck.', ['luck']),
   result('Test Loyalty (Lord).', [sub(2, 'guest')]), generic('Entertain the lord.'),
   result('Choose Amuse or Garrison.', [sub(2, 'amuse-garrison')]), generic('Attend a feast without combat.'),

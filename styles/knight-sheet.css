@@ -1,9 +1,49 @@
 .sheet-section-body {
   padding: 0 var(--space-sm) var(--space-md);
+
+  & > h3 {
+    margin: var(--space-md) 0 var(--space-sm);
+  }
 }
 
 .sheet-score {
   max-width: 7rem;
+}
+
+.household-list {
+  display: grid;
+}
+
+.household-skills {
+  grid-column: 1 / -1;
+  display: grid;
+  justify-items: start;
+  gap: var(--space-sm);
+
+  & legend {
+    margin-inline: 0;
+  }
+}
+
+.household-skill-list {
+  display: grid;
+  gap: var(--space-sm);
+  width: 100%;
+
+  &:empty {
+    display: none;
+  }
+}
+
+.household-skill-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(4rem, 6rem) auto;
+  align-items: end;
+  gap: var(--space-sm);
+
+  & input:invalid {
+    border-color: var(--danger);
+  }
 }
 
 .stat-grid {

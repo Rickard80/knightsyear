@@ -10,8 +10,13 @@ import { folioOrnament } from '../js/views/markup.mjs';
 import { branchOverview, referenceView } from '../js/views/reference-views.mjs';
 import { phaseLayout, phaseReference, guideStepMarkup } from '../js/views/phase-views.mjs';
 import { eventRecap, yearRecap } from '../js/views/event-views.mjs';
+import { knightSheet } from '../js/views/knight-sheet-view.mjs';
 import { setupView } from '../js/views/setup-view.mjs';
 import { currentPhaseStep, followingPhaseStep, phaseProgress, phaseSteps, savePhaseEntry, selectPhaseStep, stepById } from '../js/domain/winter-phase.mjs';
+import { householdSkills } from '../js/domain/household-skills.mjs';
+import { ageInYear } from '../js/domain/phase-changes.mjs';
+import { experienceChecks, householdFields, phaseRollResults, rollFields, rollPhase, saveHouseholdFields, saveRollFields } from '../js/domain/phase-rolls.mjs';
+import { applyChapterAction } from '../js/controllers/chapter-actions.mjs';
 
 globalThis.crypto ??= webcrypto;
 
@@ -233,6 +238,9 @@ test('Play follows the nine reference steps and ends with the year recap', () =>
   assert.equal(phaseProgress(loadedYear),1);
   const guide = phaseLayout(loadedYear,guideStepMarkup(loadedYear,stepById('family')));
   assert.match(guide,/data-form="phase-entry" data-step="family"/);
+  assert.match(guide,/data-action="add-phase-note" aria-haspopup="dialog">Add note/);
+  assert.match(guide,/data-form="phase-note" data-step="family"/);
+  assert.match(guide,/data-phase-notes hidden><h2>Notes<\/h2><p contenteditable="plaintext-only"/);
   assert.match(guide,/href="#play\/new"[^>]*>Campaign year 485/);
   assert.deepEqual([...guide.matchAll(/data-phase-step="([^"]+)"/g)].map(([,id]) => id), order);
   assert.match(guide,/data-phase-step="family" aria-current="step"/);
@@ -245,8 +253,109 @@ test('Play follows the nine reference steps and ends with the year recap', () =>
   assert.match(reference,/07<\/span><span>Household survival/);
   assert.doesNotMatch(reference,/phase-rail|Blank in the handout|Updated the treasury|copy-year/);
   assert.match(yearRecap(record,loadedYear),/data-action="copy-year"/);
-  assert.match(guideStepMarkup(loadedYear,stepById('economy')),/Updated the treasury\./);
+  assert.match(guideStepMarkup(loadedYear,stepById('economy')),/data-phase-note>Updated the treasury\.<\/p>/);
   assert.match(discordMessages(record.knight,year,[],true).join(''),/Updated the treasury/);
+});
+
+test('experience validates the whole batch and applies each event ability once', () => {
+  const { record, year, resolve } = campaign();
+  openYearlyBranch(year,record.knight,() => 1);
+  resolve(0,1,{faces:[17]},{checks:['Awareness','Awareness','Merciful','Honor']});
+  const [skill, trait, passion] = experienceChecks(year);
+  assert.deepEqual([skill.kind, trait.kind, passion.kind], ['Skill','Trait','Passion']);
+  assert.equal(skill.sources.length, 2);
+  saveRollFields(year,'experience',{ [skill.id]:'10', [trait.id]:'20', [passion.id]:'-1' });
+  assert.throws(() => rollPhase(record,year,'experience',() => assert.fail('Unexpected die')), /Honor/);
+  assert.deepEqual(phaseRollResults(record,year,'experience'),[]);
+
+  saveRollFields(year,'experience',{ [skill.id]:'10', [trait.id]:'20', [passion.id]:'12' });
+  const faces = [11,20,12];
+  rollPhase(record,year,'experience',() => faces.shift());
+  assert.deepEqual({ ...totals(record).abilities }, { Awareness:11, Merciful:21, Honor:12 });
+  assert.deepEqual(phaseRollResults(record,year,'experience').map(({ increase }) => increase), [1,1,0]);
+  rollPhase(record,year,'experience',() => assert.fail('Unexpected repeat die'));
+  assert.equal(totals(record).abilities.Awareness,11);
+
+  resolve(0,1,{faces:[17]},{checks:['Merciful','Honor']});
+  assert.equal(totals(record).abilities.Awareness,10);
+  assert.equal(phaseRollResults(record,year,'experience').length,2);
+});
+
+test('recording a previously unknown attribute alongside a table consequence applies the loss once', () => {
+  const { record, year } = campaign();
+  year.groups[0].chapters.push({ id:'7', context:{}, remaining:[], idempotencyKey:crypto.randomUUID() });
+  year.cursor = [0,1];
+  const action = {
+    record, year, scope:{}, detail:{
+      action:'resolve', submission:{faces:[3]}, resolution:{}, scores:[{ name:'DEX', value:13 }]
+    }
+  };
+  applyChapterAction(action);
+  applyChapterAction(action);
+  assert.equal(totals(record).abilities.DEX,12);
+  assert.equal(records(record).filter(({ label }) => label === 'DEX').length,1);
+});
+
+test('birth years drive aging and household rolls, and the next year carries survivors', () => {
+  const { record, year } = campaign();
+  record.knight.birthYear = 451;
+  assert.equal(ageInYear(record.knight.birthYear,year.year),34);
+  rollPhase(record,year,'aging',() => assert.fail('No aging roll at 34'));
+  record.knight.birthYear = 450;
+  setScore(record,'SIZ',12);
+  const aging = [1,1,1,1,6,6];
+  rollPhase(record,year,'aging',() => aging.shift());
+  assert.equal(totals(record).abilities.SIZ,10);
+  record.knight.birthYear = 449;
+  rollPhase(record,year,'aging',() => assert.fail('No repeat roll after a birth year correction'));
+  assert.equal(totals(record).abilities.SIZ,10);
+
+  saveRollFields(year,'household',{
+    'a:name':'Gareth','a:birth':'485','a:gender':'Male',
+    'b:name':'Elain','b:birth':'465','b:gender':'Female'
+  });
+  const fate = [1,20];
+  rollPhase(record,year,'household',() => fate.shift());
+  assert.deepEqual(phaseRollResults(record,year,'household').map(({ died }) => died), [true,false]);
+  saveHouseholdFields(record,year,{
+    ...householdFields(record,year), 'b:skill:hunting:label':'Hunting', 'b:skill:hunting:value':'15'
+  });
+  assert.deepEqual(phaseRollResults(record,year,'household').map(({ died }) => died), [true,false]);
+  saveRollFields(year,'advancement',{ 'b:skill':'Hunting', 'b:score':'15' });
+  rollPhase(record,year,'advancement',(die) => { assert.equal(die,6); return 6; });
+  assert.match(phaseRollResults(record,year,'advancement')[0].title,/Hunting improves to 16/);
+
+  const next = beginYear(record,486,'yearly');
+  assert.equal(ageInYear(record.knight.birthYear,next.year),37);
+  assert.deepEqual(rollFields(record,next,'household'),{
+    'b:name':'Elain','b:birth':'465','b:gender':'Female','b:skill:hunting:label':'Hunting','b:skill:hunting:value':'15'
+  });
+  const restored = loadRecord({ getItem:() => JSON.stringify(record) });
+  assert.equal(totals(restored).abilities.SIZ,10);
+  assert.equal(phaseRollResults(restored,restored.years[485],'household').length,2);
+});
+
+test('the Knight Sheet shows the starting household and a saved empty year stops carryover', () => {
+  const record = blankRecord();
+  record.knight = createKnight({ firstName:'Gawain', title:'Sir', status:'Knight' });
+  const startingHousehold = { 'a:name':'Elain & Bran', 'a:birth':'465', 'a:gender':'Female', 'a:skills':'Hunting\r\n\r\nFirst Aid' };
+  saveHouseholdFields(record,null,startingHousehold);
+
+  const restored = loadRecord({ getItem:() => JSON.stringify(record) });
+  const markup = knightSheet(restored);
+  assert.match(markup,/id="knight-abilities"[\s\S]+id="knight-household"[\s\S]+id="knight-history"/);
+  assert.match(markup,/Elain &amp; Bran/);
+  assert.match(markup,/name="a:skill:legacy-0:label" value="Hunting"/);
+  assert.match(markup,/name="a:skill:legacy-0:value" value=""/);
+  assert.match(markup,/name="a:skill:legacy-2:label" value="First Aid"/);
+
+  const first = beginYear(restored,485,'yearly');
+  const fields = rollFields(restored,first,'household');
+  assert.deepEqual(householdSkills(fields,'a').map(({ name, value }) => [name, value]),[['Hunting',''],['First Aid','']]);
+  assert.equal(Object.hasOwn(fields,'a:skills'),false);
+  saveHouseholdFields(restored,first,{});
+  const next = beginYear(restored,486,'yearly');
+  assert.deepEqual(rollFields(restored,next,'household'),{});
 });
 
 

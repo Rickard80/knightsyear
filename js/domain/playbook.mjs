@@ -1,4 +1,5 @@
 import { ability, abilityKind, tables } from './tables.mjs';
+import { agingChanges, experienceChanges } from './phase-changes.mjs';
 
 export function blankRecord() {
   return { version: 1, knight: null, years: {}, activeYear: null };
@@ -304,8 +305,7 @@ export function resolveChapter({ group: groupObj, index, knight: knightObj, subm
   const { entry } = picked;
   if ((entry.ruling || stepFor(current, submissionObj.variant, submissionObj.alternative).type === 'manual') && !resolutionObj.note) throw new Error('Record the Gamemaster’s ruling.');
   const effects = finalEffects(current, entry, resolutionObj);
-  const checks = resolutionObj.checks || [];
-  const awarded = checks.map((name) => ({ name: ability(name), kind: abilityKind(name), beneficiary: current.context.beneficiary }));
+  const awarded = awardedChecks(current, entry, resolutionObj);
   const nextArr = nextSteps({ chapter:current, entry, preview:picked, resolution:resolutionObj });
   const queue = [...nextArr, ...(entry.end ? [] : current.remaining)];
   if (queue.length > 250 || groupObj.chapters.length > 250) throw new Error('Use a Gamemaster ruling to close this unusually long event.');
@@ -322,8 +322,22 @@ export function resolveChapter({ group: groupObj, index, knight: knightObj, subm
 }
 
 export function records(recordObj) {
-  return Object.values(recordObj.years).flatMap((year) =>
-    year.groups.flatMap((group) => group.chapters.flatMap((chapterObj) => chapterRecords(year.year, chapterObj))));
+  return Object.values(recordObj.years).flatMap((year) => {
+    const events = yearRecords(year);
+    return [...events, ...experienceChanges(year, events), ...agingChanges(recordObj, year)];
+  });
+}
+
+function awardedChecks(chapterObj, entryObj, resolutionObj) {
+  const kinds = entryObj.checks.flatMap(({ count, kind }) => Array(count).fill(kind));
+  return (resolutionObj.awardFields || resolutionObj.checks || []).flatMap((name, index) => name ? [{
+    name:ability(name), kind:(resolutionObj.awardFields && kinds[index]) || abilityKind(name),
+    beneficiary:chapterObj.context.beneficiary
+  }] : []);
+}
+
+export function yearRecords(yearObj) {
+  return yearObj.groups.flatMap((group) => group.chapters.flatMap((chapterObj) => chapterRecords(yearObj.year, chapterObj)));
 }
 
 function chapterRecords(year, chapterObj) {
@@ -357,10 +371,10 @@ export function totals(recordObj) {
   return sums;
 }
 
-export function setScore(recordObj, nameStr, score) {
+export function setScore(recordObj, nameStr, score, excludeSourceStr) {
   const name = ability(nameStr.trim());
   if (!name || !Number.isSafeInteger(score) || score < 0) throw new Error('Enter an ability and a non-negative whole-number score.');
-  const delta = records(recordObj).filter((entry) => entry.kind === 'Ability' && !entry.beneficiary && entry.label === name).reduce((sum, entry) => sum + entry.amount, 0);
+  const delta = abilityDelta(recordObj, name, undefined, excludeSourceStr);
   recordObj.knight.abilities = { ...recordObj.knight.abilities, [name]: score - delta };
 }
 
@@ -374,12 +388,17 @@ export function heirScores(recordObj) {
   return scores;
 }
 
-export function setHeirScore(recordObj, nameStr, score) {
+export function setHeirScore(recordObj, nameStr, score, excludeSourceStr) {
   const name = ability(nameStr.trim());
   if (!name || !Number.isSafeInteger(score) || score < 0) throw new Error('Enter an ability and a non-negative whole-number score.');
-  const delta = records(recordObj).filter((entry) => entry.beneficiary === 'Heir' && entry.kind === 'Ability' && entry.label === name)
-    .reduce((sum, entry) => sum + entry.amount, 0);
+  const delta = abilityDelta(recordObj, name, 'Heir', excludeSourceStr);
   recordObj.knight.heirAbilities = { ...recordObj.knight.heirAbilities, [name]: score - delta };
+}
+
+function abilityDelta(recordObj, nameStr, beneficiary, excludeSourceStr) {
+  return records(recordObj).filter(({ kind, label, id, beneficiary:owner }) =>
+    kind === 'Ability' && label === nameStr && owner === beneficiary && (!excludeSourceStr || !id.startsWith(excludeSourceStr)))
+    .reduce((sum, entry) => sum + entry.amount, 0);
 }
 
 export function nextCursor(yearObj, groupIndex, chapterIndex) {
