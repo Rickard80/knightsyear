@@ -308,7 +308,10 @@ test('Play hides step actions until the applicable rolls are resolved', () => {
   saveRollFields(year,'experience',{ [check.id]:'12' });
   assert.equal(actionsHidden('experience'),true);
 
-  const household = { 'a:name':'Elain', 'a:birth':'465', 'a:gender':'Female' };
+  const household = {
+    'a:name':'Elain', 'a:birth':'465', 'a:gender':'Female',
+    'a:skill:hunting:label':'Hunting', 'a:skill:hunting:value':'12'
+  };
   saveHouseholdFields(record,year,household);
   assert.equal(actionsHidden('household'),true);
   rollPhase(record,year,'household',() => 20);
@@ -317,9 +320,67 @@ test('Play hides step actions until the applicable rolls are resolved', () => {
   saveRollFields(year,'marriage',{ status:'Unwed', courtesy:'15' });
   rollPhase(record,year,'marriage',() => 3);
   assert.equal(actionsHidden('family'),true);
-  saveRollFields(year,'advancement',{ 'a:skill':'Hunting', 'a:score':'12' });
   rollPhase(record,year,'advancement',() => assert.fail('Automatic advancement'));
   assert.equal(actionsHidden('family'),false);
+});
+
+test('Family Rolls uses the preceding year’s birth as a default and hides completed roll buttons', () => {
+  const { record, year } = campaign();
+  record.knight.marriage = 'Married';
+  saveRollFields(year,'marriage',{ status:'Married', spouseBirth:'460' });
+  rollPhase(record,year,'marriage',() => 10);
+  const [birth] = year.phase.rolls.marriage.results;
+  assert.equal(birth.hasBirth,true);
+  delete birth.hasBirth; // Older saved results recorded the birth in the title.
+  const next = beginYear(record,486,'yearly');
+  const skippedYear = beginYear(record,487,'yearly');
+  const family = () => guideStepMarkup(next,stepById('family'),record);
+  assert.match(family(),/name="birthLastYear" checked/);
+  assert.match(family(),/accordion-list family-sections"><li><details><summary><h2>Marriage details/);
+  assert.equal(rollFields(record,skippedYear,'marriage').birthLastYear,undefined);
+  assert.doesNotMatch(family(),/Marriage and children|id="roll-advancement"/);
+  assert.match(family(),/Ask the GM about this year’s family event[\s\S]+id="family-marriage"[\s\S]+form="family-marriage">Roll pregnancy/);
+
+  saveRollFields(next,'marriage',{ ...rollFields(record,next,'marriage'), spouseBirth:'460', birthLastYear:'' });
+  assert.doesNotMatch(family(),/name="birthLastYear" checked/);
+  rollPhase(record,next,'marriage',() => 5);
+  assert.match(family(),/id="roll-marriage" form="family-marriage" hidden disabled/);
+  assert.match(family(),/No birth this year/);
+  assert.match(family(),/data-form="phase-entry" data-step="family">/);
+});
+
+test('each shared household skill advances independently and only once per year', () => {
+  const { record, year } = campaign();
+  saveHouseholdFields(record,year,{
+    'a:name':'Elain', 'a:birth':'465', 'a:gender':'Female',
+    'a:skill:hunt:label':'Hunting', 'a:skill:hunt:value':'12',
+    'a:skill:ride:label':'Horsemanship', 'a:skill:ride:value':'17',
+    'a:skill:aid:label':'First Aid', 'a:skill:aid:value':'20'
+  });
+  saveRollFields(year,'advancement',{ 'a:skill':'Legacy skill', 'a:score':'10' });
+  const play = () => guideStepMarkup(year,stepById('family'),record);
+  assert.match(play(),/name="a:skill:hunt:value" value="12"/);
+  assert.match(play(),/class="phase-person-list">/);
+  assert.doesNotMatch(play(),/Legacy skill/);
+
+  const dice = [];
+  rollPhase(record,year,'advancement',(sides) => {
+    dice.push(sides);
+    return sides === 6 ? 5 : 20;
+  });
+  assert.deepEqual(dice,[6,20]);
+  assert.deepEqual(householdSkills(householdFields(record,year),'a').map(({ value }) => value),['13','17','21']);
+  assert.match(knightSheet(record),/name="a:skill:aid:value" value="21"/);
+  assert.match(play(),/name="a:skill:aid:value" value="21"/);
+  assert.match(play(),/id="roll-advancement" form="family-advancement" hidden disabled/);
+  assert.match(play(),/class="phase-person-list" hidden/);
+
+  saveHouseholdFields(record,year,{
+    ...householdFields(record,year), 'a:skill:new:label':'Awareness', 'a:skill:new:value':'2'
+  });
+  assert.match(play(),/class="phase-person-list">/);
+  rollPhase(record,year,'advancement',() => assert.fail('Only the new skill advances, automatically'));
+  assert.deepEqual(householdSkills(householdFields(record,year),'a').map(({ value }) => value),['13','17','21','3']);
 });
 
 test('experience validates the whole batch and applies each event ability once', () => {
@@ -392,14 +453,13 @@ test('birth years drive aging and household rolls, and the next year carries sur
     ...householdFields(record,year), 'b:skill:hunting:label':'Hunting', 'b:skill:hunting:value':'15'
   });
   assert.deepEqual(phaseRollResults(record,year,'household').map(({ died }) => died), [true,false]);
-  saveRollFields(year,'advancement',{ 'b:skill':'Hunting', 'b:score':'15' });
   rollPhase(record,year,'advancement',(die) => { assert.equal(die,6); return 6; });
   assert.match(phaseRollResults(record,year,'advancement')[0].title,/Hunting improves to 16/);
 
   const next = beginYear(record,486,'yearly');
   assert.equal(ageInYear(record.knight.birthYear,next.year),37);
   assert.deepEqual(rollFields(record,next,'household'),{
-    'b:name':'Elain','b:birth':'465','b:gender':'Female','b:skill:hunting:label':'Hunting','b:skill:hunting:value':'15'
+    'b:name':'Elain','b:birth':'465','b:gender':'Female','b:skill:hunting:label':'Hunting','b:skill:hunting:value':'16'
   });
   const restored = loadRecord({ getItem:() => JSON.stringify(record) });
   assert.equal(totals(restored).abilities.SIZ,10);

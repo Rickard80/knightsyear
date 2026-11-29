@@ -32,7 +32,7 @@ export function updateHouseholdField(recordObj, yearObj, field) {
   const person = field.closest('[data-person]');
   const id = person.dataset.person;
   const isSkill = Boolean(field.closest('[data-household-skill]'));
-  if (isSkill && !field.validity.valid) return false;
+  if (isSkill && !field.validity.valid && !field.validity.valueMissing) return false;
   const value = field.type === 'checkbox' ? (field.checked ? 'on' : '') : field.value;
   const fields = { ...householdFields(recordObj, yearObj), [field.name]:value };
   saveHouseholdFields(recordObj, yearObj, fields);
@@ -57,7 +57,7 @@ export function editHouseholdSkills(recordObj, yearObj, button) {
   } else {
     const skill = addHouseholdSkill(fields, personId, { id:crypto.randomUUID() });
     const list = editor.querySelector('[data-household-skill-list]');
-    list.insertAdjacentHTML('beforeend', householdSkillMarkup(skill));
+    list.insertAdjacentHTML('beforeend', householdSkillMarkup(skill, button.form.dataset.roll === 'advancement'));
     list.lastElementChild.querySelector('input').focus();
   }
   saveHouseholdFields(recordObj, yearObj, fields);

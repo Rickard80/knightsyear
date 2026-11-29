@@ -1,7 +1,8 @@
 import { describeEffect, totals, yearRecords } from '../domain/playbook.mjs';
 import { ageInYear, agingChanges } from '../domain/phase-changes.mjs';
-import { experienceChecks, householdFields, householdPeople, phaseRollResults, rollFields, survivingHousehold } from '../domain/phase-rolls.mjs';
-import { addHouseholdButton, householdList } from './household-markup.mjs';
+import { householdSkills } from '../domain/household-skills.mjs';
+import { experienceChecks, householdFields, householdPeople, isPhaseRollPending, phaseRollResults, rollFields, survivingHousehold } from '../domain/phase-rolls.mjs';
+import { addHouseholdButton, householdList, householdSkillEditor } from './household-markup.mjs';
 import { checkbox, escape as h, numberField, option } from './markup.mjs';
 
 const scoreRange = 'min="0" max="9007199254740990" step="1"';
@@ -11,11 +12,7 @@ export function phaseActivity(recordObj, yearObj, stepStr) {
     case 'experience': return experienceForm(recordObj, yearObj);
     case 'aging': return agingForm(recordObj, yearObj);
     case 'household': return householdForm(recordObj, yearObj);
-    case 'family':
-      return '<div class="phase-activities">' +
-        accordion('Marriage and children', marriageForm(recordObj, yearObj), 'family-rolls', true) +
-        accordion('Household advancement', advancementForm(recordObj, yearObj), 'family-rolls') +
-        '<p class="caption">Ask the GM about this year’s family event.</p></div>';
+    case 'family': return familyActivity(recordObj, yearObj);
     case 'economy': return economyMarkup(recordObj, yearObj);
     default: return '';
   }
@@ -81,38 +78,67 @@ function householdForm(recordObj, yearObj) {
   });
 }
 
-function marriageForm(recordObj, yearObj) {
-  const fields = rollFields(recordObj, yearObj, 'marriage');
+function familyActivity(recordObj, yearObj) {
+  const marriage = rollFields(recordObj, yearObj, 'marriage');
+  const people = survivingHousehold(recordObj, yearObj);
+  return '<div class="phase-activities">' +
+    '<p>Ask the GM about this year’s family event.</p>' +
+    '<ul class="accordion-list family-sections">' +
+    familySection('Marriage details', marriageForm(recordObj, yearObj, marriage)) +
+    (people.length ? familySection('Household advancement', advancementForm(recordObj, yearObj, people)) : '') +
+    '</ul>' +
+    (people.length ? '' : '<p class="caption">Add household members in Household survival to roll for their skills.</p>') +
+    '<div class="phase-roll-actions family-roll-actions">' +
+    familyRollButton(recordObj, yearObj, 'marriage', marriageRollLabel(marriage.status)) +
+    (people.length ? familyRollButton(recordObj, yearObj, 'advancement', 'Roll household advancement') : '') +
+    '</div></div>';
+}
+
+function familySection(titleStr, bodyStr) {
+  return '<li><details><summary><h2>' + h(titleStr) + '</h2></summary>' +
+    '<div class="sheet-section-body">' + bodyStr + '</div></details></li>';
+}
+
+export function marriageRollLabel(statusStr) {
+  return statusStr === 'Married' ? 'Roll pregnancy' : 'Roll Courtesy';
+}
+
+function familyRollButton(recordObj, yearObj, groupStr, labelStr) {
+  const pending = isPhaseRollPending(recordObj, yearObj, groupStr);
+  return '<button class="button" type="submit" id="roll-' + groupStr + '" form="family-' + groupStr + '"' +
+    (pending ? '' : ' hidden disabled') + '>' + h(labelStr) + '</button>';
+}
+
+function marriageForm(recordObj, yearObj, fields) {
   const isMarried = fields.status === 'Married';
-  const controls = '<div class="phase-field-row">' + selectField('Marital status', 'status', [['Unwed', 'Unwed'], ['Married', 'Married']], fields.status) + '</div>' +
-    '<fieldset data-marriage-fields="Unwed"' + (isMarried ? ' hidden disabled' : '') + '><div class="phase-field-row">' +
-    numberField('Courtesy score', 'courtesy', fields.courtesy, scoreRange + ' required') +
-    '<p>On success, tell the GM. On failure, marry a commoner for 10 Glory and a £1d6 dowry.</p></div></fieldset>' +
-    '<fieldset data-marriage-fields="Married"' + (isMarried ? '' : ' hidden disabled') + '><div class="phase-field-row">' +
-    numberField('Spouse’s birth year', 'spouseBirth', fields.spouseBirth, birthRange(yearObj.year)) + '<div class="phase-checks">' +
+  const controls = '<div class="family-marriage-fields">' +
+    selectField('Marital status', 'status', [['Unwed', 'Unwed'], ['Married', 'Married']], fields.status) +
+    '<fieldset data-marriage-fields="Unwed"' + (isMarried ? ' hidden disabled' : '') + '>' +
+    numberField('Courtesy score', 'courtesy', fields.courtesy, scoreRange + ' required') + '</fieldset>' +
+    '<fieldset data-marriage-fields="Married"' + (isMarried ? '' : ' hidden disabled') + '>' +
+    numberField('Spouse’s birth year', 'spouseBirth', fields.spouseBirth, birthRange(yearObj.year)) + '</fieldset></div>' +
+    '<fieldset class="family-marriage-checks" data-marriage-fields="Married"' + (isMarried ? '' : ' hidden disabled') + '>' +
     checkbox('Gave birth last year', 'birthLastYear', fields.birthLastYear === 'on') +
-    checkbox('Would be the first child', 'firstChild', fields.firstChild === 'on') + '</div></div></fieldset>';
+    checkbox('Would be the first child', 'firstChild', fields.firstChild === 'on') + '</fieldset>' +
+    '<div class="family-marriage-help" data-marriage-help' + (isMarried ? ' hidden' : '') + '>' +
+    '<p>On success, tell the GM.</p><p>On failure, may marry a commoner for 10 Glory and a £1d6 dowry.</p></div>';
   return rollForm({
-    record:recordObj, year:yearObj, group:'marriage', action:isMarried ? 'Roll pregnancy' : 'Roll Courtesy',
-    fields:accordion('Marriage details', controls, '', !phaseRollResults(recordObj, yearObj, 'marriage').length)
+    record:recordObj, year:yearObj, group:'marriage', formId:'family-marriage', fields:controls
   });
 }
 
-function advancementForm(recordObj, yearObj) {
-  const people = survivingHousehold(recordObj, yearObj);
-  if (!people.length) return '<p>Add household members in Household survival to roll for their skills.</p>';
-  const fields = rollFields(recordObj, yearObj, 'advancement');
+function advancementForm(recordObj, yearObj, people) {
+  const fields = householdFields(recordObj, yearObj);
+  const showResultsOnly = !isPhaseRollPending(recordObj, yearObj, 'advancement') &&
+    phaseRollResults(recordObj, yearObj, 'advancement').length > 0;
   const rows = people.map(({ id, name }) =>
-    '<div class="phase-advancement-row"><strong>' + h(name) + '</strong>' +
-    '<label class="field"><span>Skill</span><input class="input" name="' + h(id + ':skill') + '" aria-label="Skill for ' + h(name) +
-    '" value="' + h(fields[id + ':skill']) + '" maxlength="90" pattern=".*\\S.*" required></label>' +
-    numberField('Score', id + ':score', fields[id + ':score'], scoreRange + ' required aria-label="Current skill score for ' + h(name) + '"') + '</div>'
+    '<div data-person="' + h(id) + '">' +
+    householdSkillEditor(householdSkills(fields, id), { label:name, isRequired:true }) + '</div>'
   ).join('');
   return rollForm({
-    record:recordObj, year:yearObj, group:'advancement', action:'Roll household advancement',
+    record:recordObj, year:yearObj, group:'advancement', formId:'family-advancement',
     fields:'<p>Scores below 15 improve automatically. Roll a 6 for scores 15–19 or a 20 for scores of 20 and above.</p>' +
-      accordion('Household skills · ' + people.length, '<div class="phase-score-list">' + rows + '</div>', '',
-        !phaseRollResults(recordObj, yearObj, 'advancement').length)
+      '<div class="phase-person-list"' + (showResultsOnly ? ' hidden' : '') + '>' + rows + '</div>'
   });
 }
 
@@ -155,11 +181,14 @@ function changeList(changesArr) {
     '<li><strong>' + h(describeEffect(change)) + '</strong><small>' + h(change.table) + '</small></li>').join('') + '</ul>';
 }
 
-function rollForm({ record:recordObj, year:yearObj, group:groupStr, action:actionStr, fields:fieldsStr, hideButton = false, secondaryAction = '' }) {
-  return '<form class="phase-activity phase-roll" data-form="phase-roll" data-roll="' + groupStr + '" novalidate>' + fieldsStr +
+function rollForm({ record:recordObj, year:yearObj, group:groupStr, action:actionStr, fields:fieldsStr, formId = '', hideButton = false, secondaryAction = '' }) {
+  const actions = formId ? '' :
     '<div class="phase-roll-actions" data-roll-actions' + (hideButton ? ' hidden' : '') + '><button class="button" type="submit"' +
     (hideButton ? ' disabled' : '') + '>' + h(actionStr) +
-    '</button>' + secondaryAction + '</div><p class="error" data-form-error role="alert" hidden></p>' +
+    '</button>' + secondaryAction + '</div>';
+  return '<form class="phase-activity phase-roll" data-form="phase-roll" data-roll="' + groupStr + '"' +
+    (formId ? ' id="' + h(formId) + '"' : '') + ' novalidate>' + fieldsStr + actions +
+    '<p class="error" data-form-error role="alert" hidden></p>' +
     '<div class="phase-roll-output" data-roll-output aria-live="polite">' + rollOutput(recordObj, yearObj, groupStr) + '</div></form>';
 }
 

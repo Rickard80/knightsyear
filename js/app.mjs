@@ -312,7 +312,13 @@ function onMainClick(eventObj) {
     }
     save();
   } else if (control.matches('[data-household-skill-add], [data-household-skill-remove]')) {
-    editHouseholdSkills(record, activeYear(), control);
+    const year = activeYear();
+    const form = control.form;
+    editHouseholdSkills(record, year, control);
+    if (form.dataset.roll === 'advancement') {
+      updateRollOutput(record, year, form);
+      updatePhaseEntryActions(year);
+    }
     save();
   } else if (control.dataset.action === 'delete-knight') confirmDelete();
 }

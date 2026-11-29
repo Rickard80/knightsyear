@@ -1,26 +1,33 @@
-import { rollFields, rollPhase, saveRollFields } from '../domain/phase-rolls.mjs';
+import { householdFields, isPhaseRollPending, rollFields, rollPhase, saveHouseholdFields, saveRollFields } from '../domain/phase-rolls.mjs';
 import { ageInYear, agingChanges } from '../domain/phase-changes.mjs';
 import { setScore, totals } from '../domain/playbook.mjs';
-import { agingScoreForm, knightAgeText, phaseActivity, rollOutput } from '../views/phase-roll-views.mjs';
+import { agingScoreForm, knightAgeText, marriageRollLabel, phaseActivity, rollOutput } from '../views/phase-roll-views.mjs';
 import { updateHouseholdField } from './household-actions.mjs';
 
 export function submitPhaseRoll(recordObj, yearObj, form) {
   const invalid = [...form.elements].find((field) => field.willValidate && !field.validity.valid);
   if (invalid) {
-    for (let section = invalid.closest('details'); section; section = section.parentElement.closest('details')) section.open = true;
-    invalid.reportValidity();
+    revealInAccordion(invalid, () => invalid.reportValidity());
     return false;
   }
   const group = form.dataset.roll;
   if (group === 'aging') recordObj.knight.birthYear = form.elements.birth.valueAsNumber;
   else {
-    const fields = { ...rollFields(recordObj, yearObj, group) };
+    const source = group === 'advancement' ? householdFields(recordObj, yearObj) : rollFields(recordObj, yearObj, group);
+    const fields = { ...source };
     for (const field of form.elements) {
       if (field.name && field.willValidate) fields[field.name] = fieldValue(field);
     }
-    saveRollFields(yearObj, group, fields);
+    if (group === 'advancement') saveHouseholdFields(recordObj, yearObj, fields);
+    else saveRollFields(yearObj, group, fields);
   }
   rollPhase(recordObj, yearObj, group);
+  if (group === 'advancement') {
+    const fields = householdFields(recordObj, yearObj);
+    for (const field of form.querySelectorAll('[data-household-skill] input[type="number"]')) {
+      field.value = fields[field.name];
+    }
+  }
   if (group === 'household') {
     form.insertAdjacentHTML('afterend', phaseActivity(recordObj, yearObj, group));
     const results = form.nextElementSibling;
@@ -29,14 +36,31 @@ export function submitPhaseRoll(recordObj, yearObj, form) {
     return true;
   }
   updateRollOutput(recordObj, yearObj, form);
-  if (group === 'aging') {
+  if (group === 'aging' || group === 'marriage' || group === 'advancement') {
     const output = form.querySelector('[data-roll-output]');
     output.tabIndex = -1;
-    output.focus();
+    revealInAccordion(output, () => output.focus());
   }
   const openInputs = form.querySelector('details[open]');
   if (openInputs) openInputs.open = false;
   return true;
+}
+
+function revealInAccordion(element, onReveal) {
+  const transitions = [];
+  for (let section = element.closest('details'); section; section = section.parentElement.closest('details')) {
+    if (!section.open) {
+      section.open = true;
+      transitions.push(...section.getAnimations({ subtree:true }));
+    }
+  }
+  if (!transitions.length) {
+    onReveal();
+    return;
+  }
+  Promise.allSettled(transitions.map((animation) => animation.finished)).then(() => {
+    if (element.isConnected) onReveal();
+  });
 }
 
 export function updatePhaseRollField(recordObj, yearObj, field) {
@@ -50,18 +74,19 @@ export function updatePhaseRollField(recordObj, yearObj, field) {
     updateRollOutput(recordObj, yearObj, form);
     return;
   }
-  if (group === 'household') {
+  if (group === 'household' || group === 'advancement') {
     updateHouseholdField(recordObj, yearObj, field);
     updateRollOutput(recordObj, yearObj, form);
     return;
   }
   const fields = { ...rollFields(recordObj, yearObj, group), [field.name]:fieldValue(field) };
   saveRollFields(yearObj, group, fields);
-  if (field.name === 'status') {
+  if (group === 'marriage' && field.name === 'status') {
     for (const section of form.querySelectorAll('[data-marriage-fields]')) {
       section.hidden = section.disabled = section.dataset.marriageFields !== field.value;
     }
-    form.querySelector('[data-roll-actions] button').textContent = field.value === 'Married' ? 'Roll pregnancy' : 'Roll Courtesy';
+    form.querySelector('[data-marriage-help]').hidden = field.value === 'Married';
+    form.elements.namedItem('roll-marriage').textContent = marriageRollLabel(field.value);
   }
   updateRollOutput(recordObj, yearObj, form);
 }
@@ -84,10 +109,20 @@ export function saveAgingScores(recordObj, yearObj, form, valuesObj) {
 export function updateRollOutput(recordObj, yearObj, form) {
   form.querySelector('[data-form-error]').hidden = true;
   const output = form.querySelector('[data-roll-output]');
-  const isAging = form.dataset.roll === 'aging';
+  const group = form.dataset.roll;
+  const isAging = group === 'aging';
   const canShow = !isAging || form.elements.birth.validity.valid;
-  const markup = canShow ? rollOutput(recordObj, yearObj, form.dataset.roll) : '';
+  const markup = canShow ? rollOutput(recordObj, yearObj, group) : '';
   if (markup !== output.innerHTML) output.innerHTML = markup;
+  const familyButton = form.elements.namedItem('roll-' + group);
+  if (familyButton) {
+    const isPending = isPhaseRollPending(recordObj, yearObj, group);
+    familyButton.hidden = !isPending;
+    familyButton.disabled = !isPending;
+    if (group === 'advancement') {
+      form.querySelector('.phase-person-list').hidden = !isPending && Boolean(markup);
+    }
+  }
   if (isAging) {
     const age = ageInYear(form.elements.birth.valueAsNumber, yearObj.year);
     const hideButton = !canShow || age < 35 || Boolean(markup);
