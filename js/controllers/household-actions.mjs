@@ -17,7 +17,6 @@ export function editHousehold(recordObj, yearObj, button) {
     const gender = 'Male';
     fields[newId + ':name'] = '';
     fields[newId + ':gender'] = gender;
-    list.closest('details').open = true;
     const openPerson = list.querySelector('details[open]');
     if (openPerson) openPerson.open = false;
     list.querySelector(':scope > .caption')?.remove();

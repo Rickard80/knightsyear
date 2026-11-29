@@ -1,6 +1,6 @@
 import { describeEffect, totals, yearRecords } from '../domain/playbook.mjs';
 import { ageInYear, agingChanges } from '../domain/phase-changes.mjs';
-import { experienceChecks, phaseRollResults, rollFields, survivingHousehold } from '../domain/phase-rolls.mjs';
+import { experienceChecks, householdFields, householdPeople, phaseRollResults, rollFields, survivingHousehold } from '../domain/phase-rolls.mjs';
 import { addHouseholdButton, householdList } from './household-markup.mjs';
 import { checkbox, escape as h, numberField, option } from './markup.mjs';
 
@@ -23,7 +23,7 @@ export function phaseActivity(recordObj, yearObj, stepStr) {
 
 function experienceForm(recordObj, yearObj) {
   const checks = experienceChecks(yearObj);
-  if (!checks.length) return '<p class="phase-activity">No experience checks have been recorded in Events for this year.</p>';
+  if (!checks.length) return '<p class="phase-activity">No experience checks have been recorded in Events for this year. Roll for your skills in Roll20 or in Discord.</p>';
   const fields = rollFields(recordObj, yearObj, 'experience');
   const rows = checks.map(({ id, name, kind, beneficiary, sources }) => {
     const label = beneficiary ? beneficiary + ' · ' + name : name;
@@ -42,16 +42,18 @@ function experienceForm(recordObj, yearObj) {
 function agingForm(recordObj, yearObj) {
   const birth = recordObj.knight?.birthYear;
   const age = ageInYear(birth, yearObj.year);
+  const hasResult = phaseRollResults(recordObj, yearObj, 'aging').length > 0;
   return rollForm({
-    record:recordObj, year:yearObj, group:'aging', action:'Roll aging', hideButton:age < 35,
-    fields:'<div class="phase-field-row">' + numberField('Birth year','birth',birth,birthRange(yearObj.year)) +
-      '<p data-knight-age role="status">' + h(knightAgeText(age)) + '</p></div>'
+    record:recordObj, year:yearObj, group:'aging', action:'Roll aging',
+    hideButton:age === undefined || age < 35 || hasResult,
+    fields: !hasResult ? '<div class="phase-instructions">' +
+      '<p data-knight-age role="status">' + h(knightAgeText(age)) + '</p></div>' : ''
   }) + '<div class="phase-activity" data-aging-scores>' + agingScoreForm(recordObj, yearObj) + '</div>';
 }
 
 export function knightAgeText(age) {
   if (age === undefined) return 'Enter your knight’s birth year to calculate their age.';
-  return 'Age ' + age + (age < 35 ? ' · No aging roll is needed.' : '');
+  return `The knight’s age is ${age}${age < 35 ? '· No aging roll is needed.' : ', and attributes might be reduced.'}`;
 }
 
 export function agingScoreForm(recordObj, yearObj) {
@@ -67,12 +69,15 @@ export function agingScoreForm(recordObj, yearObj) {
 }
 
 function householdForm(recordObj, yearObj) {
+  const results = phaseRollResults(recordObj, yearObj, 'household');
+  if (results.length && results.length === householdPeople(householdFields(recordObj, yearObj)).length) {
+    return '<div class="phase-activity phase-roll-output" tabindex="-1">' + rollOutput(recordObj, yearObj, 'household') + '</div>';
+  }
   return rollForm({
     record:recordObj, year:yearObj, group:'household', action:'Roll survival',
     secondaryAction:addHouseholdButton,
     fields:'<p>Enter each household member’s birth year and gender. Include employees outside the knight’s family.</p>' +
-      accordion('Household members', '<div class="phase-person-list" data-household-list>' + householdList(recordObj, yearObj) + '</div>',
-        '', !phaseRollResults(recordObj, yearObj, 'household').length)
+      '<div class="phase-person-list" data-household-list>' + householdList(recordObj, yearObj) + '</div>'
   });
 }
 
@@ -121,8 +126,6 @@ export function rollOutput(recordObj, yearObj, groupStr) {
 }
 
 function economyMarkup(recordObj, yearObj) {
-  const years = Object.values(recordObj.years || {}).filter((year) => year.year < yearObj.year)
-    .sort((first, second) => second.year - first.year);
   const current = economicChanges(recordObj, yearObj);
   const cash = new Map();
   for (const { kind, amount, unit } of current) {
@@ -132,13 +135,10 @@ function economyMarkup(recordObj, yearObj) {
     const value = unit === 'd' ? Math.abs(amount) + 'd' : '£' + Math.abs(amount);
     return (amount < 0 ? '−' : amount > 0 ? '+' : '') + value;
   });
-  const previous = years.map((year) => [year.year, economicChanges(recordObj, year)]).filter(([, changes]) => changes.length);
   return '<div class="phase-activity phase-economy">' +
     (current.length ? accordion('This year’s equipment and money',
       (net.length ? '<p class="caption">Net cash change ' + h(net.join(' · ')) + '</p>' : '') + changeList(current), '', true) :
-      '<p>No equipment or money changes recorded this year.</p>') +
-    (previous.length ? accordion('Earlier equipment and money', previous.map(([year, changes]) =>
-      '<h3>' + year + '</h3>' + changeList(changes)).join('')) : '') + '</div>';
+      '<p>No equipment or money changes recorded this year.</p>') + '</div>';
 }
 
 function economicChanges(recordObj, yearObj) {

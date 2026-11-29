@@ -237,7 +237,7 @@ test('Play follows the nine reference steps and ends with the year recap', () =>
   assert.equal(currentPhaseStep(loadedYear).id,'family');
   assert.equal(phaseProgress(loadedYear),1);
   const guide = phaseLayout(loadedYear,guideStepMarkup(loadedYear,stepById('family')));
-  assert.match(guide,/data-form="phase-entry" data-step="family"/);
+  assert.match(guide,/data-form="phase-entry" data-step="family" hidden/);
   assert.match(guide,/data-action="add-phase-note" aria-haspopup="dialog">Add note/);
   assert.match(guide,/data-form="phase-note" data-step="family"/);
   assert.match(guide,/data-phase-notes hidden><h2>Notes<\/h2><p contenteditable="plaintext-only"/);
@@ -255,6 +255,71 @@ test('Play follows the nine reference steps and ends with the year recap', () =>
   assert.match(yearRecap(record,loadedYear),/data-action="copy-year"/);
   assert.match(guideStepMarkup(loadedYear,stepById('economy')),/data-phase-note>Updated the treasury\.<\/p>/);
   assert.match(discordMessages(record.knight,year,[],true).join(''),/Updated the treasury/);
+});
+
+test('Play Economy only shows changes for the displayed year', () => {
+  const { record, year } = campaign();
+  const nextYear = beginYear(record,486,'yearly');
+  saveRollFields(year,'marriage',{ status:'Unwed', courtesy:'1' });
+  rollPhase(record,year,'marriage',(sides) => sides === 20 ? 10 : 4);
+  const economy = stepById('economy');
+  assert.match(guideStepMarkup(year,economy,record),/Net cash change \+£4/);
+  const empty = guideStepMarkup(nextYear,economy,record);
+  assert.match(empty,/No equipment or money changes recorded this year/);
+  assert.doesNotMatch(empty,/£4|Earlier equipment and money/);
+
+  saveRollFields(nextYear,'marriage',{ status:'Unwed', courtesy:'1' });
+  rollPhase(record,nextYear,'marriage',(sides) => sides === 20 ? 10 : 2);
+  const current = guideStepMarkup(nextYear,economy,record);
+  assert.match(current,/Net cash change \+£2/);
+  assert.doesNotMatch(current,/£4|Earlier equipment and money/);
+});
+
+test('Play hides step actions until the applicable rolls are resolved', () => {
+  const { record, year, resolve } = campaign();
+  const actionsHidden = (step) => new RegExp('data-form="phase-entry" data-step="' + step + '" hidden')
+    .test(guideStepMarkup(year,stepById(step),record));
+
+  assert.equal(actionsHidden('training'),false);
+  assert.equal(actionsHidden('household'),false);
+  assert.equal(actionsHidden('experience'),false);
+  assert.equal(actionsHidden('aging'),true);
+  const agingMarkup = () => guideStepMarkup(year,stepById('aging'),record);
+  assert.match(agingMarkup(),/data-roll-actions hidden/);
+  record.knight.birthYear = 451;
+  assert.equal(actionsHidden('aging'),false);
+  assert.match(agingMarkup(),/data-roll-actions hidden/);
+  record.knight.birthYear = 450;
+  assert.equal(actionsHidden('aging'),true);
+  assert.match(agingMarkup(),/data-roll-actions><button[^>]*>Roll aging/);
+  assert.doesNotMatch(agingMarkup(),/class="phase-results"/);
+  rollPhase(record,year,'aging',() => 3);
+  assert.equal(actionsHidden('aging'),false);
+  assert.match(agingMarkup(),/data-roll-actions hidden><button[^>]*disabled>Roll aging/);
+  assert.match(agingMarkup(),/2d6 rolled 3 \+ 3 = 6/);
+
+  openYearlyBranch(year,record.knight,() => 1);
+  resolve(0,1,{faces:[17]},{checks:['Awareness']});
+  const [check] = experienceChecks(year);
+  assert.equal(actionsHidden('experience'),true);
+  saveRollFields(year,'experience',{ [check.id]:'10' });
+  rollPhase(record,year,'experience',() => 3);
+  assert.equal(actionsHidden('experience'),false);
+  saveRollFields(year,'experience',{ [check.id]:'12' });
+  assert.equal(actionsHidden('experience'),true);
+
+  const household = { 'a:name':'Elain', 'a:birth':'465', 'a:gender':'Female' };
+  saveHouseholdFields(record,year,household);
+  assert.equal(actionsHidden('household'),true);
+  rollPhase(record,year,'household',() => 20);
+  assert.equal(actionsHidden('household'),false);
+  assert.equal(actionsHidden('family'),true);
+  saveRollFields(year,'marriage',{ status:'Unwed', courtesy:'15' });
+  rollPhase(record,year,'marriage',() => 3);
+  assert.equal(actionsHidden('family'),true);
+  saveRollFields(year,'advancement',{ 'a:skill':'Hunting', 'a:score':'12' });
+  rollPhase(record,year,'advancement',() => assert.fail('Automatic advancement'));
+  assert.equal(actionsHidden('family'),false);
 });
 
 test('experience validates the whole batch and applies each event ability once', () => {
@@ -314,6 +379,12 @@ test('birth years drive aging and household rolls, and the next year carries sur
     'a:name':'Gareth','a:birth':'485','a:gender':'Male',
     'b:name':'Elain','b:birth':'465','b:gender':'Female'
   });
+  const householdStep = stepById('household');
+  const roster = guideStepMarkup(year,householdStep,record);
+  assert.deepEqual([...roster.matchAll(/<details[^>]*name="household-people" data-person="([^"]+)"/g)].map(([, id]) => id), ['a','b']);
+  assert.equal((roster.match(/<details\b/g) || []).length, 2);
+  assert.match(roster,/data-household-add>Add household member/);
+  assert.match(roster,/>Roll survival<\/button>/);
   const fate = [1,20];
   rollPhase(record,year,'household',() => fate.shift());
   assert.deepEqual(phaseRollResults(record,year,'household').map(({ died }) => died), [true,false]);
@@ -333,6 +404,13 @@ test('birth years drive aging and household rolls, and the next year carries sur
   const restored = loadRecord({ getItem:() => JSON.stringify(record) });
   assert.equal(totals(restored).abilities.SIZ,10);
   assert.equal(phaseRollResults(restored,restored.years[485],'household').length,2);
+  const results = guideStepMarkup(restored.years[485],householdStep,restored);
+  assert.match(results,/Gareth · Dies/);
+  assert.match(results,/Elain · Survives/);
+  assert.doesNotMatch(results,/data-household-add|data-household-list|Roll survival<\/button>/);
+  const nextRoster = guideStepMarkup(restored.years[486],householdStep,restored);
+  assert.match(nextRoster,/value="Elain"/);
+  assert.doesNotMatch(nextRoster,/Gareth/);
 });
 
 test('the Knight Sheet shows the starting household and a saved empty year stops carryover', () => {

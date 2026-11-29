@@ -108,6 +108,15 @@ export function phaseRollResults(recordObj, yearObj, groupStr) {
   });
 }
 
+export function hasPendingPhaseRoll(recordObj, yearObj, stepStr) {
+  return (rollGroups[stepStr] || []).some((group) => {
+    if (group === 'aging' && ageInYear(recordObj.knight?.birthYear, yearObj.year) < 35) return false;
+    const rows = rollRows(recordObj, yearObj, group);
+    if (group === 'experience' && !rows.length) return experienceChecks(yearObj).length > 0;
+    return rows.length > phaseRollResults(recordObj, yearObj, group).length;
+  });
+}
+
 export function rollPhase(recordObj, yearObj, groupStr, roll = rollDie) {
   const rows = rollRows(recordObj, yearObj, groupStr);
   if (!rows.length) throw new Error('Enter at least one ' + (groupStr === 'household' ? 'household member.' : 'current score.'));

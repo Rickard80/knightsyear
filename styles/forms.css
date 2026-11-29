@@ -64,9 +64,10 @@ input[type=checkbox], input[type=radio] {
   align-items: flex-start;
   gap: var(--space-sm);
 
-  &.space-between {
-    justify-content: space-between;
-  }
+}
+
+.space-between {
+  justify-content: space-between;
 }
 
 .option {
@@ -121,6 +122,11 @@ input[type=checkbox], input[type=radio] {
   background: var(--accent);
   color: white;
   text-decoration: none;
+  flex: 1 1 0;
+
+  &:only-child {
+    flex: none;
+  }
 
   &:hover {
     background: var(--accent-hover);

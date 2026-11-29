@@ -1,7 +1,7 @@
 import { rollFields, rollPhase, saveRollFields } from '../domain/phase-rolls.mjs';
 import { ageInYear, agingChanges } from '../domain/phase-changes.mjs';
 import { setScore, totals } from '../domain/playbook.mjs';
-import { agingScoreForm, knightAgeText, rollOutput } from '../views/phase-roll-views.mjs';
+import { agingScoreForm, knightAgeText, phaseActivity, rollOutput } from '../views/phase-roll-views.mjs';
 import { updateHouseholdField } from './household-actions.mjs';
 
 export function submitPhaseRoll(recordObj, yearObj, form) {
@@ -21,7 +21,19 @@ export function submitPhaseRoll(recordObj, yearObj, form) {
     saveRollFields(yearObj, group, fields);
   }
   rollPhase(recordObj, yearObj, group);
+  if (group === 'household') {
+    form.insertAdjacentHTML('afterend', phaseActivity(recordObj, yearObj, group));
+    const results = form.nextElementSibling;
+    form.remove();
+    results.focus();
+    return true;
+  }
   updateRollOutput(recordObj, yearObj, form);
+  if (group === 'aging') {
+    const output = form.querySelector('[data-roll-output]');
+    output.tabIndex = -1;
+    output.focus();
+  }
   const openInputs = form.querySelector('details[open]');
   if (openInputs) openInputs.open = false;
   return true;
@@ -35,8 +47,6 @@ export function updatePhaseRollField(recordObj, yearObj, field) {
     if (age !== undefined) recordObj.knight.birthYear = field.valueAsNumber;
     else if (!field.value && !field.validity.badInput) delete recordObj.knight.birthYear;
     form.querySelector('[data-knight-age]').textContent = knightAgeText(age);
-    form.querySelector('[data-roll-actions]').hidden = age < 35;
-    form.querySelector('[data-roll-actions] button').disabled = age < 35;
     updateRollOutput(recordObj, yearObj, form);
     return;
   }
@@ -79,6 +89,11 @@ export function updateRollOutput(recordObj, yearObj, form) {
   const markup = canShow ? rollOutput(recordObj, yearObj, form.dataset.roll) : '';
   if (markup !== output.innerHTML) output.innerHTML = markup;
   if (isAging) {
+    const age = ageInYear(form.elements.birth.valueAsNumber, yearObj.year);
+    const hideButton = !canShow || age < 35 || Boolean(markup);
+    const actions = form.querySelector('[data-roll-actions]');
+    actions.hidden = hideButton;
+    actions.querySelector('button').disabled = hideButton;
     const scores = form.nextElementSibling;
     const scoreMarkup = canShow ? agingScoreForm(recordObj, yearObj) : '';
     if (scoreMarkup !== scores.innerHTML) scores.innerHTML = scoreMarkup;

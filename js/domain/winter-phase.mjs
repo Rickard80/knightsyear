@@ -39,7 +39,7 @@ export const phaseSteps = [
     ]
   },
   {
-    id:'bonuses', number:6, title:'Apply Bonuses from Glory', short:'Glory bonuses', pages:'3',
+    id:'bonuses', number:6, title:'Glory bonuses', short:'Glory bonuses', pages:'3',
     sections:[
       { text:'If your Glory passed a 1,000-point threshold this year, immediately add 1 to an Attribute, Trait, Passion, or Skill of your choice.' },
       { text: 'This point ignores any of the caps in step 4.'}
@@ -63,7 +63,7 @@ export const phaseSteps = [
     ]
   },
   {
-    id:'economy', number:9, title:'Economic Circumstances', short:'Economy', pages:'2',
+    id:'economy', number:9, title:'Economy', short:'Economy', pages:'2',
     sections:[
       { text:'Total the year’s income and losses and update your Roll20 character sheet. Tell the GM if you want to build something or hire someone.' }
     ]

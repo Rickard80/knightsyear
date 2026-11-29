@@ -32,17 +32,17 @@ export function knightSheet(recordObj, openSectionStr = '') {
 function householdEditor(recordObj) {
   const year = recordObj.years[recordObj.activeYear];
   return '<form class="form-stack" data-form="edit-household"><div class="household-list" data-household-list>' +
-    householdList(recordObj, year, true) + '</div><div class="actions compact">' + addHouseholdButton + '</div></form>';
+    householdList(recordObj, year, true) + '</div><div class="actions">' + addHouseholdButton + '</div></form>';
 }
 
 function identityForm(knightObj, year) {
   const age = ageInYear(knightObj.birthYear, year);
-  const birth = age && '<span class="hint">Age ' + age + ' in ' + year + '</span>'
+  const birth = age && '<span>Age ' + age + ' in ' + year + '</span>'
   const roundTableButton = '<div class="tick"><input id="roundTable" type="checkbox" name="roundTable"' + (knightObj.roundTable ? ' checked' : '') + '><label for="roundTable">Round Table member</label></div>'
 
   return '<form class="form-stack" data-form="edit-knight">' + identityFields(knightObj) + '<div class="tick space-between">' + roundTableButton + birth + '</div>' + statusFields(knightObj.status) + '<div class="form-pair">' +
     selectField('Marital status','marriage',['Unwed','Married'],knightObj.marriage) + selectField('Courtship','courtship',['Not courting','Courting'],knightObj.courtship) +
-    '</div>' + '<div class="actions"><button class="button" type="submit">Save identity</button>' + button('Delete knight','delete-knight','danger') + '</div></form>';
+    `</div><div class="actions">${button('Delete knight','delete-knight','danger')}</div></form>`;
 }
 
 function treasuryForm({ glory, pounds, denarii }) {

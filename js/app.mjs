@@ -7,6 +7,7 @@ import { registerKnight, updateAbility, updateIdentity, updatePendingCheck, upda
 import { saveAgingScores, submitPhaseRoll, updatePhaseRollField, updateRollOutput } from './controllers/phase-actions.mjs';
 import { tables } from './domain/tables.mjs';
 import { beginYear, blankRecord, heirScores, knightName, nextCursor, openYearlyBranch, totals } from './domain/playbook.mjs';
+import { hasPendingPhaseRoll } from './domain/phase-rolls.mjs';
 import { EVENT_STEP, RECAP_STEP, currentPhaseStep, followingPhaseStep, phaseEntry, savePhaseEntry, selectPhaseStep } from './domain/winter-phase.mjs';
 import { loadRecord, saveRecord, storageKey } from './platform/record-storage.mjs';
 import { trace } from './platform/trace.mjs';
@@ -158,13 +159,17 @@ function onForm(eventObj) {
   const form = eventObj.target;
   if (form.closest('book-chapter')) return;
   eventObj.preventDefault();
+  if (form.dataset.form === 'edit-knight') return;
   try {
     if (form.dataset.form === 'phase-roll') {
-      if (submitPhaseRoll(record, activeYear(), form)) save();
+      const year = activeYear();
+      if (submitPhaseRoll(record, year, form)) {
+        updatePhaseEntryActions(year);
+        save();
+      }
       return;
     }
-    const values = new FormData(form);
-    const data = Object.fromEntries(values);
+    const data = Object.fromEntries(new FormData(form));
     if (form.matches('[data-form="phase-entry"], [data-form="phase-note"]')) {
       const operation = eventObj.submitter?.value || (form.dataset.form === 'phase-note' ? 'save' : 'complete');
       submitPhaseEntry(form, operation, data.note);
@@ -172,7 +177,7 @@ function onForm(eventObj) {
       saveAgingScores(record, activeYear(), form, data);
       save();
     } else {
-      submitRecordForm(form.dataset.form, data, values.has('roundTable'));
+      submitRecordForm(form.dataset.form, data);
     }
   } catch (error) {
     trace('form error', { form:form.dataset.form, error:error.message });
@@ -180,11 +185,10 @@ function onForm(eventObj) {
   }
 }
 
-function submitRecordForm(formStr, dataObj, isRoundTable) {
+function submitRecordForm(formStr, dataObj) {
   switch (formStr) {
     case 'create-knight': registerKnight(record, dataObj); break;
     case 'begin-year': startYear(dataObj); break;
-    case 'edit-knight': updateIdentity(record, dataObj, isRoundTable); break;
     case 'edit-totals': updateTotals(record, dataObj); break;
     default: return;
   }
@@ -224,6 +228,11 @@ function submitPhaseEntry(form, operationStr, noteStr) {
   if (operationStr !== 'save') render({ focus:true });
 }
 
+function updatePhaseEntryActions(yearObj) {
+  const actions = main.querySelector('[data-form="phase-entry"]');
+  if (actions) actions.hidden = hasPendingPhaseRoll(record, yearObj, actions.dataset.step);
+}
+
 function formFeedback({ form, selector:selectorStr, role:roleStr, message:messageStr }) {
   let feedback = form.querySelector(selectorStr);
   if (!feedback) {
@@ -241,11 +250,22 @@ function onChange(eventObj) {
   const field = eventObj.target;
   if (field.matches('[data-phase-jump]')) openPhaseStep(field.value);
   else if (field.id === 'saved-years' && field.value) resumeSavedYear(field.value);
-  else if (field.matches('[data-household-skill] input[type="number"]')) field.reportValidity();
+  else if (field.form?.dataset.form === 'edit-knight') {
+    if (field.reportValidity()) saveIdentityField(field);
+  } else if (field.matches('[data-household-skill] input[type="number"]')) field.reportValidity();
   else if (field.dataset.pending) {
     updatePendingCheck(record, field.dataset.pending, field.checked);
     save();
   }
+}
+
+function saveIdentityField(field) {
+  const value = field.type === 'checkbox' ? field.checked : field.value;
+  if (!updateIdentity(record, field.name, value)) return;
+  if (field.name === 'firstName' || field.name === 'title') {
+    main.querySelector('.year-cover-heading h1').textContent = knightName(record.knight);
+  }
+  save();
 }
 
 function savePhaseNote(field) {
@@ -286,7 +306,10 @@ function onMainClick(eventObj) {
     const year = activeYear();
     const form = control.form;
     editHousehold(record, year, control);
-    if (form.dataset.roll === 'household') updateRollOutput(record, year, form);
+    if (form.dataset.roll === 'household') {
+      updateRollOutput(record, year, form);
+      updatePhaseEntryActions(year);
+    }
     save();
   } else if (control.matches('[data-household-skill-add], [data-household-skill-remove]')) {
     editHouseholdSkills(record, activeYear(), control);
@@ -405,10 +428,15 @@ function bindEvents() {
       const exists = field.validity.valid && Object.hasOwn(record.years, Number(field.value));
       warning.textContent = exists ? 'This year already exists. Opening it will resume your saved progress.' : '';
     } else if (field.form?.dataset.form === 'phase-roll' && field.name) {
-      updatePhaseRollField(record, activeYear(), field);
+      const year = activeYear();
+      updatePhaseRollField(record, year, field);
+      updatePhaseEntryActions(year);
       save();
     } else if (field.form?.dataset.form === 'edit-household' && field.name) {
       if (updateHouseholdField(record, activeYear(), field)) save();
+    } else if (field.form?.dataset.form === 'edit-knight' && field.name) {
+      const isReady = !eventObj.isComposing && field.validity.valid;
+      if (isReady) saveIdentityField(field);
     } else if (field.matches('[data-phase-note]')) {
       if (!eventObj.isComposing) savePhaseNote(field);
     } else if (field.dataset.sheetScore && field.validity.valid && field.value !== '') {

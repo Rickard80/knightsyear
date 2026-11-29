@@ -33,7 +33,7 @@ export function eventRecap(yearObj) {
   const complete = yearIsFinished(yearObj);
   return '<section class="phase-view">' +
     yearCoverMarkup({ title:'Event results', page:'events', year:yearObj.year }) +
-    '<p class="section-lead">' + (complete ? 'Report your event results to the GM.' : 'Some events are still open.') + '</p>' +
+    '<p class="section-lead">' + (complete ? 'You can find a summary of these events in the Year recap.' : 'Some events are still open.') + '</p>' +
     (complete ? phaseEntryForm(yearObj, stepById(EVENT_STEP)) : '') +
     '<details class="event-log"><summary>Event chapters</summary><div class="details-body">' + eventJournal(yearObj) + '</div></details></section>';
 }

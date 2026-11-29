@@ -309,7 +309,7 @@
 }
 
 .phase-activity, .phase-activities, .discord-recap {
-  width: min(100%, 38rem);
+  width: min(100%, 37rem);
   margin-inline: auto;
   text-align: start;
 }
@@ -318,7 +318,7 @@
   display: grid;
   gap: var(--space-sm);
 
-  & > p, & fieldset p {
+  & fieldset p {
     margin: 0;
   }
 }
@@ -333,7 +333,7 @@
     padding-block-end: var(--space-md);
   }
 
-  .phase-person-list, .phase-score-list, .phase-roll-output, .phase-economy .phase-accordion-body {
+  .phase-score-list, .phase-roll-output, .phase-economy .phase-accordion-body {
     max-block-size: 13rem;
     overflow: auto;
     scrollbar-width: thin;
@@ -437,6 +437,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-sm);
+  margin-top: var(--space-md);
 }
 
 .phase-roll-output:empty {

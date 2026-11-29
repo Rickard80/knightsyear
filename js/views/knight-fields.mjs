@@ -2,7 +2,7 @@ import { escape as h, option } from './markup.mjs';
 
 export function identityFields(knightObj) {
   return '<div class="form-pair"><label class="field"><span>Title</span><select name="title">' + ['Sir','Lady'].map((name) => option(name, knightObj.title)).join('') +
-    '</select></label><label class="field"><span>First name</span><input class="input" name="firstName" maxlength="60" required value="' + h(knightObj.firstName) + '" placeholder="e.g. Gawain"></label></div>';
+    `</select></label><label class="field"><span>First name</span><input class="input" name="firstName" maxlength="60" pattern=".*\\S.*" required value="${h(knightObj.firstName)}" placeholder="e.g. Gawain"></label></div>`;
 }
 
 export function statusFields(statusStr) {

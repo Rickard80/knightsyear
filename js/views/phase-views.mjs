@@ -1,5 +1,6 @@
 import { yearCoverMarkup, switchYearLink, escape as h, option } from './markup.mjs';
 import { currentPhaseStep, followingPhaseStep, phaseEntry, phaseProgress, phaseSteps, phaseTables, playSteps, RECAP_STEP } from '../domain/winter-phase.mjs';
+import { hasPendingPhaseRoll } from '../domain/phase-rolls.mjs';
 import { phaseActivity } from './phase-roll-views.mjs';
 
 const padded = (number) => String(number).padStart(2,'0');
@@ -43,7 +44,7 @@ export function guideStepMarkup(yearObj, stepObj, recordObj = {}) {
     yearCoverMarkup({ title:stepObj.title, page:'events', motif:stepMotifs[stepObj.id], year:yearObj.year }) +
     (showInstructions ? '<div class="phase-instructions">' + sectionsMarkup(stepObj) + '</div>' : '') +
     activity +
-    phaseEntryForm(yearObj, stepObj) + '</section>';
+    phaseEntryForm(yearObj, stepObj, hasPendingPhaseRoll(recordObj, yearObj, stepObj.id)) + '</section>';
 }
 
 function sectionsMarkup(stepObj) {
@@ -62,13 +63,13 @@ function tableMarkup(tableObj) {
       cells.map((cell) => '<td>' + h(cell) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>';
 }
 
-export function phaseEntryForm(yearObj, stepObj) {
+export function phaseEntryForm(yearObj, stepObj, isRollPending = false) {
   const { note, complete } = phaseEntry(yearObj, stepObj.id);
   const isLast = followingPhaseStep(stepObj.id) === RECAP_STEP;
   return '<div class="phase-entry" data-phase-entry="' + stepObj.id + '">' +
     '<section class="phase-notes" data-phase-notes' + (note ? '' : ' hidden') + '><h2>Notes</h2>' +
     '<p contenteditable="plaintext-only" role="textbox" aria-label="Notes" aria-multiline="true" data-phase-note>' + h(note) + '</p></section>' +
-    '<form class="actions compact" data-form="phase-entry" data-step="' + stepObj.id + '">' +
+    '<form class="actions compact" data-form="phase-entry" data-step="' + stepObj.id + '"' + (isRollPending ? ' hidden' : '') + '>' +
     '<button class="button secondary" type="button" data-action="add-phase-note" aria-haspopup="dialog">Add note</button>' +
     '<button class="button" name="operation" value="complete" type="submit">' +
     (complete ? (isLast ? 'View recap' : 'Continue') : 'Complete &amp; Continue') + '</button>' +

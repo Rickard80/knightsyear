@@ -7,11 +7,13 @@ export function registerKnight(recordObj, dataObj) {
   trace('knight created', { knight:knightName(recordObj.knight), status:recordObj.knight.status });
 }
 
-export function updateIdentity(recordObj, dataObj, isRoundTable) {
-  const { firstName, title, status, marriage, courtship, notes } = dataObj;
-  requireFirstName(firstName);
-  Object.assign(recordObj.knight, { firstName:firstName.trim(), title, status, marriage, courtship, notes, roundTable:isRoundTable });
-  trace('knight identity updated', { knight:knightName(recordObj.knight), status });
+export function updateIdentity(recordObj, nameStr, value) {
+  const knight = recordObj.knight;
+  const updatedValue = nameStr === 'firstName' ? value.trim() : value;
+  if (knight[nameStr] === updatedValue) return false;
+  knight[nameStr] = updatedValue;
+  trace('knight identity updated', { knight:knightName(knight), status:knight.status });
+  return true;
 }
 
 export function updateTotals(recordObj, dataObj) {
