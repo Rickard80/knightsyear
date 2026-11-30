@@ -85,7 +85,6 @@ export function updatePhaseRollField(recordObj, yearObj, field) {
     for (const section of form.querySelectorAll('[data-marriage-fields]')) {
       section.hidden = section.disabled = section.dataset.marriageFields !== field.value;
     }
-    form.querySelector('[data-marriage-help]').hidden = field.value === 'Married';
     form.elements.namedItem('roll-marriage').textContent = marriageRollLabel(field.value);
   }
   updateRollOutput(recordObj, yearObj, form);
@@ -121,6 +120,10 @@ export function updateRollOutput(recordObj, yearObj, form) {
     familyButton.disabled = !isPending;
     if (group === 'advancement') {
       form.querySelector('.phase-person-list').hidden = !isPending && Boolean(markup);
+    } else if (group === 'marriage') {
+      const hasResult = Boolean(markup);
+      form.querySelector('.family-marriage-fields').hidden = hasResult;
+      form.querySelector('[data-marriage-help]').hidden = hasResult || form.elements.status.value === 'Married';
     }
   }
   if (isAging) {

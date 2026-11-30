@@ -7,7 +7,7 @@ export function identityFields(knightObj) {
 
 export function statusFields(statusStr) {
   return '<fieldset><div class="radio-pair">' +
-    [['Knight','An unlanded knight, such as a member of a lord’s household.'],['Landed','A knight who holds land, such as a manor, with its income and obligations.']].map(([value, text]) =>
+    [['Knight','A knight of a lord’s household.'],['Landed','A knight who holds land, such as a manor, with its income and obligations.']].map(([value, text]) =>
       '<label class="option"><input type="radio" name="status" value="' + value + '"' + (value === statusStr ? ' checked' : '') + '><span class="option-text">' +
       value + '<small>' + text + '</small></span></label>').join('') + '</div></fieldset>';
 }

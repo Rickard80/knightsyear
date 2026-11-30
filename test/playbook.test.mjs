@@ -336,6 +336,7 @@ test('Family Rolls uses the preceding year’s birth as a default and hides comp
   const skippedYear = beginYear(record,487,'yearly');
   const family = () => guideStepMarkup(next,stepById('family'),record);
   assert.match(family(),/name="birthLastYear" checked/);
+  assert.match(family(),/class="family-marriage-fields">/);
   assert.match(family(),/accordion-list family-sections"><li><details><summary><h2>Marriage details/);
   assert.equal(rollFields(record,skippedYear,'marriage').birthLastYear,undefined);
   assert.doesNotMatch(family(),/Marriage and children|id="roll-advancement"/);
@@ -345,8 +346,14 @@ test('Family Rolls uses the preceding year’s birth as a default and hides comp
   assert.doesNotMatch(family(),/name="birthLastYear" checked/);
   rollPhase(record,next,'marriage',() => 5);
   assert.match(family(),/id="roll-marriage" form="family-marriage" hidden disabled/);
+  assert.match(family(),/class="family-marriage-fields" hidden/);
   assert.match(family(),/No birth this year/);
   assert.match(family(),/data-form="phase-entry" data-step="family">/);
+
+  saveRollFields(skippedYear,'marriage',{ status:'Unwed', courtesy:'10' });
+  assert.match(guideStepMarkup(skippedYear,stepById('family'),record),/data-marriage-help>/);
+  rollPhase(record,skippedYear,'marriage',() => 5);
+  assert.match(guideStepMarkup(skippedYear,stepById('family'),record),/data-marriage-help hidden/);
 });
 
 test('each shared household skill advances independently and only once per year', () => {

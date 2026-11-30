@@ -42,7 +42,7 @@ export const phaseSteps = [
     id:'bonuses', number:6, title:'Glory bonuses', short:'Glory bonuses', pages:'3',
     sections:[
       { text:'If your Glory passed a 1,000-point threshold this year, immediately add 1 to an Attribute, Trait, Passion, or Skill of your choice.' },
-      { text: 'This point ignores any of the caps in step 4.'}
+      { text: 'This point ignores any of the caps described in step 4.'}
     ]
   },
   {

@@ -44,12 +44,12 @@ function agingForm(recordObj, yearObj) {
     record:recordObj, year:yearObj, group:'aging', action:'Roll aging',
     hideButton:age === undefined || age < 35 || hasResult,
     fields: !hasResult ? '<div class="phase-instructions">' +
-      '<p data-knight-age role="status">' + h(knightAgeText(age)) + '</p></div>' : ''
+      '<p data-knight-age role="status">' + h(knightAgeText(age)) + '</p></div><div class="phase-field-row">' + numberField('Birth year','birth',birth,birthRange(yearObj.year)) : ''
   }) + '<div class="phase-activity" data-aging-scores>' + agingScoreForm(recordObj, yearObj) + '</div>';
 }
 
 export function knightAgeText(age) {
-  if (age === undefined) return 'Enter your knight’s birth year to calculate their age.';
+  if (age === undefined) return 'Enter your knight’s birth year.';
   return `The knight’s age is ${age}${age < 35 ? '· No aging roll is needed.' : ', and attributes might be reduced.'}`;
 }
 
@@ -111,7 +111,9 @@ function familyRollButton(recordObj, yearObj, groupStr, labelStr) {
 
 function marriageForm(recordObj, yearObj, fields) {
   const isMarried = fields.status === 'Married';
-  const controls = '<div class="family-marriage-fields">' +
+  const hasResult = phaseRollResults(recordObj, yearObj, 'marriage').length > 0;
+  const controls = '<div class="family-marriage-fields"' + (hasResult ? ' hidden' : '') + '>' +
+    '<div class="family-marriage-row">' +
     selectField('Marital status', 'status', [['Unwed', 'Unwed'], ['Married', 'Married']], fields.status) +
     '<fieldset data-marriage-fields="Unwed"' + (isMarried ? ' hidden disabled' : '') + '>' +
     numberField('Courtesy score', 'courtesy', fields.courtesy, scoreRange + ' required') + '</fieldset>' +
@@ -119,8 +121,8 @@ function marriageForm(recordObj, yearObj, fields) {
     numberField('Spouse’s birth year', 'spouseBirth', fields.spouseBirth, birthRange(yearObj.year)) + '</fieldset></div>' +
     '<fieldset class="family-marriage-checks" data-marriage-fields="Married"' + (isMarried ? '' : ' hidden disabled') + '>' +
     checkbox('Gave birth last year', 'birthLastYear', fields.birthLastYear === 'on') +
-    checkbox('Would be the first child', 'firstChild', fields.firstChild === 'on') + '</fieldset>' +
-    '<div class="family-marriage-help" data-marriage-help' + (isMarried ? ' hidden' : '') + '>' +
+    checkbox('Would be the first child', 'firstChild', fields.firstChild === 'on') + '</fieldset></div>' +
+    '<div class="family-marriage-help" data-marriage-help' + (isMarried || hasResult ? ' hidden' : '') + '>' +
     '<p>On success, tell the GM.</p><p>On failure, may marry a commoner for 10 Glory and a £1d6 dowry.</p></div>';
   return rollForm({
     record:recordObj, year:yearObj, group:'marriage', formId:'family-marriage', fields:controls
