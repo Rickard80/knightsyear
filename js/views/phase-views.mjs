@@ -1,7 +1,7 @@
 import { yearCoverMarkup, switchYearLink, escape as h, option } from './markup.mjs';
 import { currentPhaseStep, followingPhaseStep, phaseEntry, phaseProgress, phaseSteps, phaseTables, playSteps, RECAP_STEP } from '../domain/winter-phase.mjs';
 import { hasPendingPhaseRoll } from '../domain/phase-rolls.mjs';
-import { phaseActivity } from './phase-roll-views.mjs';
+import { isHouseholdEditing, phaseActivity } from './phase-roll-views.mjs';
 
 const padded = (number) => String(number).padStart(2,'0');
 const stepMotifs = Object.freeze({
@@ -40,11 +40,13 @@ function phaseContents(yearObj) {
 export function guideStepMarkup(yearObj, stepObj, recordObj = {}) {
   const activity = phaseActivity(recordObj, yearObj, stepObj.id);
   const showInstructions = !activity || stepObj.id === 'economy';
+  const hideEntryActions = stepObj.id === 'household' ? isHouseholdEditing(recordObj, yearObj)
+    : hasPendingPhaseRoll(recordObj, yearObj, stepObj.id);
   return '<section class="phase-view phase-play">' +
     yearCoverMarkup({ title:stepObj.title, page:'events', motif:stepMotifs[stepObj.id], year:yearObj.year }) +
     (showInstructions ? '<div class="phase-instructions">' + sectionsMarkup(stepObj) + '</div>' : '') +
     activity +
-    phaseEntryForm(yearObj, stepObj, hasPendingPhaseRoll(recordObj, yearObj, stepObj.id)) + '</section>';
+    phaseEntryForm(yearObj, stepObj, hideEntryActions) + '</section>';
 }
 
 function sectionsMarkup(stepObj) {
@@ -63,24 +65,25 @@ function tableMarkup(tableObj) {
       cells.map((cell) => '<td>' + h(cell) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>';
 }
 
-export function phaseEntryForm(yearObj, stepObj, isRollPending = false) {
+export function phaseEntryForm(yearObj, stepObj, hideActions = false) {
   const { note, complete } = phaseEntry(yearObj, stepObj.id);
   const isLast = followingPhaseStep(stepObj.id) === RECAP_STEP;
   return '<div class="phase-entry" data-phase-entry="' + stepObj.id + '">' +
     '<section class="phase-notes" data-phase-notes' + (note ? '' : ' hidden') + '><h2>Notes</h2>' +
     '<p contenteditable="plaintext-only" role="textbox" aria-label="Notes" aria-multiline="true" data-phase-note>' + h(note) + '</p></section>' +
-    '<form class="actions compact" data-form="phase-entry" data-step="' + stepObj.id + '"' + (isRollPending ? ' hidden' : '') + '>' +
+    '<form class="actions compact"' + (stepObj.id === 'household' ? ' id="phase-entry-household"' : '') +
+    ' data-form="phase-entry" data-step="' + stepObj.id + '"' + (hideActions ? ' hidden' : '') + '>' +
     '<button class="button secondary" type="button" data-action="add-phase-note" aria-haspopup="dialog">Add note</button>' +
+    (complete ? '<button class="text-button" name="operation" value="reopen" type="submit">Mark incomplete</button>' : '') +
     '<button class="button" name="operation" value="complete" type="submit">' +
-    (complete ? (isLast ? 'View recap' : 'Continue') : 'Complete &amp; Continue') + '</button>' +
-    (complete ? '<button class="text-button" name="operation" value="reopen" type="submit">Mark incomplete</button>' : '') + '</form>' +
+    (complete ? (isLast ? 'View recap' : 'Continue') : 'Complete &amp; Continue') + '</button></form>' +
     '<dialog class="phase-note-dialog" aria-labelledby="phase-note-title"><h2 id="phase-note-title">Add note</h2>' +
     '<form class="form-stack" data-form="phase-note" data-step="' + stepObj.id + '">' +
-    '<small>Write notes to report results to game master.</small>' +
+    '<small>Write notes to give extra details to game master.</small>' +
     '<textarea aria-label="Note" name="note" rows="5" maxlength="3000" autofocus></textarea>' +
     '<div class="actions compact"><button class="text-button" type="button" data-action="cancel-phase-note">Cancel</button>' +
-    '<button class="button" name="operation" value="complete" type="submit">Complete &amp; Continue</button>' +
-    '<button class="button secondary" name="operation" value="save" type="submit">Save</button></div>' +
+    '<button class="button secondary" name="operation" value="save" type="submit">Save</button>' +
+    '<button class="button" name="operation" value="complete" type="submit">Complete &amp; Continue</button></div>' +
     '</form></dialog></div>';
 }
 

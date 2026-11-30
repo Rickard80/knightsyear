@@ -1,7 +1,7 @@
 import { householdFields, isPhaseRollPending, rollFields, rollPhase, saveHouseholdFields, saveRollFields } from '../domain/phase-rolls.mjs';
 import { ageInYear, agingChanges } from '../domain/phase-changes.mjs';
 import { setScore, totals } from '../domain/playbook.mjs';
-import { agingScoreForm, knightAgeText, marriageRollLabel, phaseActivity, rollOutput } from '../views/phase-roll-views.mjs';
+import { agingScoreForm, isHouseholdEditing, marriageRollLabel, phaseActivity, rollOutput } from '../views/phase-roll-views.mjs';
 import { updateHouseholdField } from './household-actions.mjs';
 
 export function submitPhaseRoll(recordObj, yearObj, form) {
@@ -11,8 +11,7 @@ export function submitPhaseRoll(recordObj, yearObj, form) {
     return false;
   }
   const group = form.dataset.roll;
-  if (group === 'aging') recordObj.knight.birthYear = form.elements.birth.valueAsNumber;
-  else {
+  if (group !== 'aging') {
     const source = group === 'advancement' ? householdFields(recordObj, yearObj) : rollFields(recordObj, yearObj, group);
     const fields = { ...source };
     for (const field of form.elements) {
@@ -66,14 +65,6 @@ function revealInAccordion(element, onReveal) {
 export function updatePhaseRollField(recordObj, yearObj, field) {
   const form = field.form;
   const group = form.dataset.roll;
-  if (group === 'aging') {
-    const age = field.validity.valid ? ageInYear(field.valueAsNumber, yearObj.year) : undefined;
-    if (age !== undefined) recordObj.knight.birthYear = field.valueAsNumber;
-    else if (!field.value && !field.validity.badInput) delete recordObj.knight.birthYear;
-    form.querySelector('[data-knight-age]').textContent = knightAgeText(age);
-    updateRollOutput(recordObj, yearObj, form);
-    return;
-  }
   if (group === 'household' || group === 'advancement') {
     updateHouseholdField(recordObj, yearObj, field);
     updateRollOutput(recordObj, yearObj, form);
@@ -96,7 +87,7 @@ export function saveAgingScores(recordObj, yearObj, form, valuesObj) {
   if (!changes.length) throw new Error('Enter at least one attribute score.');
   for (const { id, label } of changes) setScore(recordObj, label, Number(valuesObj[label]), id);
   const target = form.closest('[data-aging-scores]');
-  target.innerHTML = agingScoreForm(recordObj, yearObj);
+  updateRollOutput(recordObj, yearObj, target.previousElementSibling);
   target.querySelector('input')?.focus();
   if (!target.innerHTML) {
     target.innerHTML = '<p class="status" role="status">Attribute scores saved.</p>';
@@ -109,10 +100,23 @@ export function updateRollOutput(recordObj, yearObj, form) {
   form.querySelector('[data-form-error]').hidden = true;
   const output = form.querySelector('[data-roll-output]');
   const group = form.dataset.roll;
-  const isAging = group === 'aging';
-  const canShow = !isAging || form.elements.birth.validity.valid;
-  const markup = canShow ? rollOutput(recordObj, yearObj, group) : '';
+  const markup = rollOutput(recordObj, yearObj, group);
   if (markup !== output.innerHTML) output.innerHTML = markup;
+  if (group === 'household') {
+    const isEditing = isHouseholdEditing(recordObj, yearObj);
+    const isPending = isPhaseRollPending(recordObj, yearObj, group);
+    const actions = form.querySelector('[data-roll-actions]');
+    const roll = actions.querySelector('[data-household-roll]');
+    const moveFocus = !isEditing && form.contains(form.ownerDocument.activeElement);
+    actions.hidden = !isEditing;
+    form.querySelector('[data-household-fields]').hidden = !isEditing;
+    roll.hidden = roll.disabled = !isPending;
+    actions.querySelector('[data-household-continue]').hidden = isPending;
+    if (moveFocus) {
+      output.tabIndex = -1;
+      output.focus();
+    }
+  }
   const familyButton = form.elements.namedItem('roll-' + group);
   if (familyButton) {
     const isPending = isPhaseRollPending(recordObj, yearObj, group);
@@ -126,14 +130,14 @@ export function updateRollOutput(recordObj, yearObj, form) {
       form.querySelector('[data-marriage-help]').hidden = hasResult || form.elements.status.value === 'Married';
     }
   }
-  if (isAging) {
-    const age = ageInYear(form.elements.birth.valueAsNumber, yearObj.year);
-    const hideButton = !canShow || age < 35 || Boolean(markup);
+  if (group === 'aging') {
+    const age = ageInYear(recordObj.knight?.birthYear, yearObj.year);
+    const hideButton = age < 35 || Boolean(markup);
     const actions = form.querySelector('[data-roll-actions]');
     actions.hidden = hideButton;
     actions.querySelector('button').disabled = hideButton;
     const scores = form.nextElementSibling;
-    const scoreMarkup = canShow ? agingScoreForm(recordObj, yearObj) : '';
+    const scoreMarkup = agingScoreForm(recordObj, yearObj);
     if (scoreMarkup !== scores.innerHTML) scores.innerHTML = scoreMarkup;
   }
 }

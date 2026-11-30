@@ -43,7 +43,8 @@ body {
     width: 100%;
     max-width: 1500px;
     background: linear-gradient(to right, transparent, var(--canvas-wash) 30%, var(--canvas-wash) 60%, transparent),
-      var(--tab-art, url("../assets/background-play.jpg")) var(--tab-art-position, center bottom);
+      var(--death-art, var(--tab-art, url("../assets/background-play.jpg")))
+      var(--death-art-position, var(--tab-art-position, center bottom));
     background-repeat: no-repeat;
     background-size: cover;
 
@@ -56,6 +57,11 @@ body {
       --tab-art: url("../assets/background-knight.png");
       --tab-art-position: center center;
     }
+  }
+
+  &[data-knight-deceased]:has(.site-nav :is([data-view="knight"], [data-view="play"], [data-view="reference"])[aria-current="page"]) {
+    --death-art: url("../assets/background-death-2.png");
+    --death-art-position: center bottom;
   }
 }
 

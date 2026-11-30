@@ -19,6 +19,7 @@ export const phaseSteps = [
     sections:[
       { text:'At age 35 or older, roll 2d6 to find how many attribute rolls to make, if any. Roll 1d6 for each, and subtract 1 for every attribute rolled, including repeated hits.' },
       { tables:['agingCount','agingLoss'] },
+      { text:'The knight dies if any attribute reaches 0.' },
     ]
   },
   {

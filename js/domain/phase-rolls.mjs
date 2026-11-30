@@ -1,11 +1,13 @@
-import { abilityRoll, rollDie, setHeirScore, setScore, yearRecords } from './playbook.mjs';
+import { abilityRoll, rollDie, setHeirScore, setScore, totals, yearRecords } from './playbook.mjs';
 import { ageInYear, experienceCheckId } from './phase-changes.mjs';
 import { householdSkills } from './household-skills.mjs';
+import { knightAttributes } from './tables.mjs';
 
 export const rollGroups = {
   experience:['experience'], aging:['aging'], household:['household'], family:['marriage', 'advancement']
 };
 export const householdGenders = ['Female', 'Male'];
+const marriageMatchTitle = 'You have a bride! Tell the GM about the match.';
 
 export function experienceChecks(yearObj) {
   const checks = new Map();
@@ -113,7 +115,18 @@ export function phaseRollResults(recordObj, yearObj, groupStr) {
     if (person && !validPerson(person, yearObj.year)) return [];
     const result = saved.get(id);
     const matches = result && (groupStr === 'advancement' || result.signature === JSON.stringify(values));
-    return matches ? [{ ...result, name:beneficiary ? beneficiary + ' · ' + name : name }] : [];
+    if (!matches) return [];
+    if (groupStr === 'aging' && result.losses && Object.keys(result.losses).length) {
+      const record = recordObj.years ? recordObj : { ...recordObj, years:{ [yearObj.year]:yearObj } };
+      const { death } = totals(record);
+      if (death && death.source === 'aging:' + yearObj.year + ':' + death.attribute) {
+        return [{ ...result, title:'The knight dies · ' + result.title,
+          detail:result.detail + ' · ' + death.attribute + ' reached 0.' }];
+      }
+    }
+    const title = groupStr === 'marriage' && result.title === 'You have a bride! Tell GM about the match'
+      ? marriageMatchTitle : result.title;
+    return [{ ...result, title, name:beneficiary ? beneficiary + ' · ' + name : name }];
   });
 }
 
@@ -194,7 +207,7 @@ const procedures = {
       const faces = Array.from({ length:count }, () => roll(6));
       const losses = new Map();
       for (const face of faces) {
-        const attribute = ['SIZ', 'DEX', 'STR', 'CON', 'APP'][face - 1];
+        const attribute = knightAttributes[face - 1];
         if (attribute) losses.set(attribute, (losses.get(attribute) || 0) + 1);
       }
       return {
@@ -238,10 +251,10 @@ const procedures = {
       const { outcome } = abilityRoll(courtesy, 0, face);
       const detail = 'Courtesy ' + courtesy + ' · d20 rolled ' + face + ' · ' + outcome;
       if (outcome === 'Success' || outcome === 'Critical') {
-        return { title:'You have a bridge! Tell GM about the match', detail, tone:'success', score:courtesy };
+        return { title:marriageMatchTitle, detail, tone:'success', score:courtesy };
       }
       const dowry = roll(6);
-      return { title:'Marry a commoner · +10 Glory · £' + dowry + ' dowry', detail:detail + ' · Dowry d6 rolled ' + dowry, dowry, score:courtesy };
+      return { title:'May marry a commoner · +10 Glory · £' + dowry + ' dowry', detail:detail + ' · Dowry d6 rolled ' + dowry, dowry, score:courtesy };
     };
   },
 

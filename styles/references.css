@@ -11,6 +11,7 @@
 }
 
 .reference-button {
+  position: relative;
   display: flex;
   align-items: center;
   gap: var(--space-sm);
@@ -24,11 +25,20 @@
   font-weight: 650;
   line-height: 1.22;
   text-align: left;
+  overflow: hidden;
 
   &:hover {
     border-color: var(--accent);
-    background: var(--highlight);
     color: var(--accent-hover);
+  }
+
+  &:hover::after {
+    content: '';
+    inset: 0;
+    position: absolute;
+    background: var(--highlight);
+    z-index: 1;
+
   }
 
   @media (max-width: 29rem) {

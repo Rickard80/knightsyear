@@ -12,8 +12,9 @@ import { EVENT_STEP, RECAP_STEP, currentPhaseStep, followingPhaseStep, phaseEntr
 import { loadRecord, saveRecord, storageKey } from './platform/record-storage.mjs';
 import { trace } from './platform/trace.mjs';
 import { chapterHistory, eventRecap, yearRecap } from './views/event-views.mjs';
-import { knightSheet } from './views/knight-sheet-view.mjs';
+import { knightDeathText, knightSheet } from './views/knight-sheet-view.mjs';
 import { guideStepMarkup, phaseLayout, phaseReference } from './views/phase-views.mjs';
+import { isHouseholdEditing } from './views/phase-roll-views.mjs';
 import { abilityDatalist } from './views/record-markup.mjs';
 import { branchOverview, referenceView } from './views/reference-views.mjs';
 import { setupView } from './views/setup-view.mjs';
@@ -40,6 +41,7 @@ function start() {
 }
 
 function render({ focus = false } = {}) {
+  updateKnightBackground();
   const { page, detail } = currentRoute();
   for (const link of navLinks) {
     if (link.dataset.view === page) link.setAttribute('aria-current', 'page');
@@ -55,6 +57,10 @@ function render({ focus = false } = {}) {
   else renderPlay(detail);
   if (focus) focusHeadline();
   if (page === 'reference' && detail) document.getElementById('phase-' + detail)?.scrollIntoView({ block:'start' });
+}
+
+function updateKnightBackground() {
+  document.body.toggleAttribute('data-knight-deceased', Boolean(record.knight && totals(record).death));
 }
 
 function renderPlay(detailStr) {
@@ -169,6 +175,15 @@ function onForm(eventObj) {
       }
       return;
     }
+    if (form.dataset.form === 'aging-birth-year') {
+      const birth = form.elements.birth;
+      if (birth.reportValidity()) {
+        record.knight.birthYear = birth.valueAsNumber;
+        save();
+        render({ focus:true });
+      }
+      return;
+    }
     const data = Object.fromEntries(new FormData(form));
     if (form.matches('[data-form="phase-entry"], [data-form="phase-note"]')) {
       const operation = eventObj.submitter?.value || (form.dataset.form === 'phase-note' ? 'save' : 'complete');
@@ -230,7 +245,8 @@ function submitPhaseEntry(form, operationStr, noteStr) {
 
 function updatePhaseEntryActions(yearObj) {
   const actions = main.querySelector('[data-form="phase-entry"]');
-  if (actions) actions.hidden = hasPendingPhaseRoll(record, yearObj, actions.dataset.step);
+  if (actions) actions.hidden = actions.dataset.step === 'household' ? isHouseholdEditing(record, yearObj)
+    : hasPendingPhaseRoll(record, yearObj, actions.dataset.step);
 }
 
 function formFeedback({ form, selector:selectorStr, role:roleStr, message:messageStr }) {
@@ -372,6 +388,7 @@ function restoreRecord() {
 }
 
 function save() {
+  updateKnightBackground();
   if (!canSave) return;
   try {
     saveRecord(localStorage, record);
@@ -447,6 +464,10 @@ function bindEvents() {
       if (!eventObj.isComposing) savePhaseNote(field);
     } else if (field.dataset.sheetScore && field.validity.valid && field.value !== '') {
       updateAbility(record, field.dataset.sheetScore, field.valueAsNumber);
+      const status = main.querySelector('[data-knight-death]');
+      const { death } = totals(record);
+      status.textContent = knightDeathText(death);
+      status.hidden = !death;
       save();
     }
   });

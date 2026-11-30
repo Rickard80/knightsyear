@@ -1,4 +1,4 @@
-import { ability, abilityKind, tables } from './tables.mjs';
+import { ability, abilityKind, knightAttributes, tables } from './tables.mjs';
 import { agingChanges, experienceChanges } from './phase-changes.mjs';
 
 export function blankRecord() {
@@ -364,10 +364,15 @@ export function totals(recordObj) {
     if (effect.kind === 'Ability') {
       const baseline = abilities[effect.label];
       if (baseline !== undefined || effect.amount >= 0) abilities[effect.label] = (baseline || 0) + effect.amount;
+      if (!sums.death && baseline > 0 && abilities[effect.label] <= 0 && knightAttributes.includes(effect.label)) {
+        sums.death = { attribute:effect.label, year:effect.year, source:effect.id };
+      }
     }
     if (effect.kind === 'Glory') sums.glory += effect.amount;
     if (effect.kind === 'Money') sums[effect.unit === 'd' ? 'denarii' : 'pounds'] += effect.amount;
   }
+  const fatalAttribute = knightAttributes.find((name) => abilities[name] <= 0);
+  if (!sums.death && fatalAttribute) sums.death = { attribute:fatalAttribute };
   return sums;
 }
 

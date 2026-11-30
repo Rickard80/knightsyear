@@ -281,14 +281,21 @@ test('Play hides step actions until the applicable rolls are resolved', () => {
     .test(guideStepMarkup(year,stepById(step),record));
 
   assert.equal(actionsHidden('training'),false);
-  assert.equal(actionsHidden('household'),false);
+  const householdMarkup = () => guideStepMarkup(year,stepById('household'),record);
+  assert.equal(actionsHidden('household'),true);
+  assert.match(householdMarkup(), /data-household-roll hidden disabled/);
+  assert.match(householdMarkup(), /data-household-add>Add household member<\/button>.*data-household-continue>Complete &amp; Continue/);
   assert.equal(actionsHidden('experience'),false);
   assert.equal(actionsHidden('aging'),true);
   const agingMarkup = () => guideStepMarkup(year,stepById('aging'),record);
-  assert.match(agingMarkup(),/data-roll-actions hidden/);
+  assert.match(agingMarkup(),/Enter your knight’s birth year\.<\/p><\/div><div class="aging-birth-row">/);
+  assert.match(agingMarkup(),/name="birth"[^>]+max="485"[^>]+required/);
+  assert.match(agingMarkup(),/>Update<\/button>/);
+  assert.doesNotMatch(agingMarkup(),/Roll aging/);
   record.knight.birthYear = 451;
   assert.equal(actionsHidden('aging'),false);
   assert.match(agingMarkup(),/data-roll-actions hidden/);
+  assert.doesNotMatch(agingMarkup(),/name="birth"/);
   record.knight.birthYear = 450;
   assert.equal(actionsHidden('aging'),true);
   assert.match(agingMarkup(),/data-roll-actions><button[^>]*>Roll aging/);
@@ -314,8 +321,12 @@ test('Play hides step actions until the applicable rolls are resolved', () => {
   };
   saveHouseholdFields(record,year,household);
   assert.equal(actionsHidden('household'),true);
+  assert.match(householdMarkup(), /data-household-add>Add household member<\/button>.*data-household-roll>Roll survival/);
+  assert.match(householdMarkup(), /data-household-continue hidden/);
   rollPhase(record,year,'household',() => 20);
   assert.equal(actionsHidden('household'),false);
+  assert.doesNotMatch(householdMarkup(), /data-household-(add|roll|continue)/);
+  assert.match(householdMarkup(), /Add note<\/button>.*>Complete &amp; Continue/);
   assert.equal(actionsHidden('family'),true);
   saveRollFields(year,'marriage',{ status:'Unwed', courtesy:'15' });
   rollPhase(record,year,'marriage',() => 3);
@@ -354,6 +365,9 @@ test('Family Rolls uses the preceding year’s birth as a default and hides comp
   assert.match(guideStepMarkup(skippedYear,stepById('family'),record),/data-marriage-help>/);
   rollPhase(record,skippedYear,'marriage',() => 5);
   assert.match(guideStepMarkup(skippedYear,stepById('family'),record),/data-marriage-help hidden/);
+  assert.match(skippedYear.phase.rolls.marriage.results[0].title,/You have a bride!/);
+  skippedYear.phase.rolls.marriage.results[0].title = 'You have a bride! Tell GM about the match';
+  assert.match(guideStepMarkup(skippedYear,stepById('family'),record),/You have a bride!/);
 });
 
 test('each shared household skill advances independently and only once per year', () => {
@@ -427,6 +441,32 @@ test('recording a previously unknown attribute alongside a table consequence app
   applyChapterAction(action);
   assert.equal(totals(record).abilities.DEX,12);
   assert.equal(records(record).filter(({ label }) => label === 'DEX').length,1);
+});
+
+test('a fatal aging roll updates the knight sheet and recap once the affected score is known', () => {
+  const { record, year } = campaign();
+  record.knight.birthYear = 450;
+  setScore(record, 'Awareness', 0);
+  setScore(record, 'HP', 0);
+  assert.equal(totals(record).death, undefined);
+
+  const dice = [2, 2, 2, 2];
+  rollPhase(record, year, 'aging', () => dice.shift());
+  assert.equal(totals(record).death, undefined);
+  assert.match(guideStepMarkup(year, stepById('aging'), record), /DEX before aging/);
+
+  setScore(record, 'DEX', 1, 'aging:485:DEX');
+  const restored = loadRecord({ getItem:() => JSON.stringify(record) });
+  const restoredYear = restored.years[485];
+  assert.equal(totals(restored).death.year, 485);
+  assert.match(guideStepMarkup(restoredYear, stepById('aging'), restored), /The knight dies/);
+  assert.match(knightSheet(restored), /Deceased · DEX reached 0 in 485/);
+  assert.match(knightSheet(restored), /data-sheet-score="DEX" value="0"/);
+  assert.match(discordMessages(restored.knight, restoredYear, [], true, restored).join(''), /The knight dies/);
+
+  setScore(restored, 'DEX', 1);
+  assert.equal(totals(restored).death, undefined);
+  assert.doesNotMatch(phaseRollResults(restored, restoredYear, 'aging')[0].title, /The knight dies/);
 });
 
 test('birth years drive aging and household rolls, and the next year carries survivors', () => {

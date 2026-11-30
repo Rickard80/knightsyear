@@ -11,7 +11,8 @@ const aliases = {
   Hunt: 'Hunting', Dance: 'Dancing', Fairy: 'Faerie Lore', Worldly: 'Worldly',
   Tourney: 'Tourney', 'First aid': 'First Aid', 'Hit Points': 'HP'
 };
-const attributes = ['APP', 'CON', 'DEX', 'SIZ', 'STR', 'HP'];
+export const knightAttributes = ['SIZ', 'DEX', 'STR', 'CON', 'APP'];
+const attributes = [...knightAttributes, 'HP'];
 const traits = 'Chaste Energetic Valorous Lustful Temperate Proud Humble Just Prudent Forgiving Merciful Indulgent Trusting Selfish Suspicious Pious Generous Modest Vengeful Arbitrary Lazy Cruel Worldly Deceitful Honest'.split(' ');
 const canonicalNames = new Map([...attributes, ...traits, ...Object.values(aliases)].map((name) => [name.toLowerCase(), name]));
 for (const [alias, name] of Object.entries(aliases)) canonicalNames.set(alias.toLowerCase(), name);

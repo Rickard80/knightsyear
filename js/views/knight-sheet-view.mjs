@@ -1,4 +1,4 @@
-import { abilityKind } from '../domain/tables.mjs';
+import { abilityKind, knightAttributes } from '../domain/tables.mjs';
 import { knightName, records, totals } from '../domain/playbook.mjs';
 import { ageInYear, usedExperienceCheck } from '../domain/phase-changes.mjs';
 import { button, yearCoverMarkup, switchYearLink, escape as h, numberField, option } from './markup.mjs';
@@ -22,11 +22,18 @@ export function knightSheet(recordObj, openSectionStr = '') {
     ['history', 'Campaign history', historyMarkup(history)]
   ];
   return yearCoverMarkup({ page:'knight', year:recordObj.activeYear, title:knightName(knight) }) +
+    '<p class="error center" data-knight-death role="status"' + (summary.death ? '' : ' hidden') + '>' +
+    h(knightDeathText(summary.death)) + '</p>' +
     '<ul class="accordion-list sheet-accordion">' + sections.map(([id, title, body]) => {
       const sectionId = 'knight-' + id;
       return '<li><details id="' + sectionId + '" name="knight-sheet-sections"' + (sectionId === openSectionStr ? ' open' : '') +
         '><summary><h2>' + h(title) + '</h2></summary><div class="sheet-section-body">' + body + '</div></details></li>';
     }).join('') + '</ul><div class="center" style="margin: var(--space-md);">' + switchYearLink(recordObj.activeYear, 'Switch year') + '</div>';
+}
+
+export function knightDeathText(death) {
+  if (!death) return '';
+  return 'Deceased · ' + death.attribute + ' reached 0' + (death.year ? ' in ' + death.year : '') + '.';
 }
 
 function householdEditor(recordObj) {
@@ -62,7 +69,8 @@ function abilitySheet(recordObj, scoresObj, historyArr) {
     const sources = checksArr.filter(({ label }) => label === name);
     const unrolled = sources.filter((entry) => !usedExperienceCheck(recordObj.years[entry.year], entry));
     const kind = sources[0]?.abilityKind || abilityKind(name);
-    byKind[kind].push(abilityRow({ name, score:scoresObj[name], unrolled, sources, cleared }));
+    const score = scoresObj[name];
+    byKind[kind].push(abilityRow({ name, score:score < 0 && knightAttributes.includes(name) ? 0 : score, unrolled, sources, cleared }));
   }
   if (!labels.length) return '<p class="caption">Ability scores and earned checks appear here as you play.</p>';
   return Object.entries(byKind).filter(([, rows]) => rows.length).map(([kind, rows]) =>

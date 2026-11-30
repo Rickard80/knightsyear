@@ -341,6 +341,14 @@
   }
 }
 
+.aging-birth-row {
+  display: grid;
+  grid-template-columns: minmax(0, 9rem) auto;
+  gap: var(--space-sm);
+  align-items: end;
+  justify-content: start;
+}
+
 .family-marriage-fields {
   display: grid;
   gap: var(--space-sm);

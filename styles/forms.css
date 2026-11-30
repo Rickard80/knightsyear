@@ -50,6 +50,8 @@ legend {
 textarea {
   min-height: 5rem;
   resize: vertical;
+  margin-top: var(--space-xm);
+  margin-bottom: var(--space-md);
 }
 
 input[type=checkbox], input[type=radio] {
@@ -114,6 +116,11 @@ input[type=checkbox], input[type=radio] {
   border: 1px solid transparent;
   font: 670 .88rem/1.28 var(--sans);
   text-align: center;
+  flex: 1 1 0;
+
+  &:only-child {
+    flex: none;
+  }
 }
 
 .button {
@@ -122,11 +129,6 @@ input[type=checkbox], input[type=radio] {
   background: var(--accent);
   color: white;
   text-decoration: none;
-  flex: 1 1 0;
-
-  &:only-child {
-    flex: none;
-  }
 
   &:hover {
     background: var(--accent-hover);
