@@ -33,7 +33,7 @@ export function eventRecap(yearObj) {
   const complete = yearIsFinished(yearObj);
   return '<section class="phase-view">' +
     yearCoverMarkup({ title:'Event results', page:'events', year:yearObj.year }) +
-    '<p>' + (complete ? 'You can find a summary of these events in the Year recap.' : 'Some events are still open.') + '</p>' +
+    '<p>' + (complete ? 'You can find a summary of these events in the Year Recap.' : 'Some events are still open.') + '</p>' +
     '<details class="event-log"><summary>Event chapters</summary><div class="details-body">' + eventJournal(yearObj) + '</div></details></section>' +
     (complete ? phaseEntryForm(yearObj, stepById(EVENT_STEP)) : '')
 }
@@ -41,11 +41,11 @@ export function eventRecap(yearObj) {
 export function yearRecap(recordObj, yearObj) {
   const chapters = yearObj.groups.flatMap(({ chapters }) => chapters.filter((chapter) => chapter.resolved && visibleChapter(chapter)));
   const messages = discordMessages(recordObj.knight, yearObj, chapters, true, recordObj);
-  return '<section class="phase-view phase-play">' + yearCoverMarkup({ title:'Year recap', page:'events', motif:'goblet', year:yearObj.year }) +
+  return '<section class="phase-view phase-play">' + yearCoverMarkup({ title:'Year Recap', page:'events', motif:'goblet', year:yearObj.year }) +
     '<div class="discord-recap">' +
     (messages.length > 1 ? '<p class="caption">Copy and paste each message into Discord separately.</p>' : '') +
     messages.map((message, index) => {
-      if (messages.length === 1) return discordMessage(message, index, 'Discord recap');
+      if (messages.length === 1) return discordMessage(message, index, 'Discord Recap');
       const label = 'Message ' + (index + 1) + ' of ' + messages.length;
       return '<details class="phase-accordion" name="discord-messages"' + (index === 0 ? ' open' : '') + '><summary>' + label +
         '</summary>' + discordMessage(message, index, label) + '</details>';

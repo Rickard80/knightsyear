@@ -8,7 +8,6 @@
   <title>The Knight’s Year · Pendragon Playbook</title>
   <link rel="icon" type="image/png" sizes="64x64" href="./assets/favicon.png">
   <link rel="stylesheet" href="./styles.css">
-  <script type="module" src="./js/app.mjs"></script>
 </head>
 <body>
   <section>
@@ -32,22 +31,17 @@
     </form>
   </dialog>
   <noscript><p class="storage-error">Enable JavaScript to open the playbook.</p></noscript>
+  <script type="module">
+    import { isLocalhost } from './js/platform/location.mjs';
+
+    const showLocalNavigation = isLocalhost() || location.hostname === '127.0.0.1';
+    document.getElementById('site-nav').innerHTML = `
+      ${showLocalNavigation ? '<a href="#tables" data-view="tables">Table Index</a>' : ''}
+      <a href="#knight" data-view="knight">Knight Sheet</a>
+      <a href="#play" data-view="play">Play</a>
+      <a href="#reference" data-view="reference">Reference</a>
+      ${showLocalNavigation ? '<a href="#branches" data-view="branches">Branches</a>' : ''}`;
+  </script>
+  <script type="module" src="./js/app.mjs"></script>
 </body>
-<script>
-  const isLocalhost = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
-  const siteNav = document.getElementById('site-nav');
-  let mainNav = `
-        <a href="#knight" data-view="knight">Knight Sheet</a>
-        <a href="#play" data-view="play">Play</a>
-        <a href="#reference" data-view="reference">Reference</a>`
-
-  if (isLocalhost) {
-    mainNav = `
-    <a href="#tables" data-view="tables">Table Index</a>
-    ${mainNav}
-    <a href="#branches" data-view="branches">Branches</a>`
-  }
-
-  siteNav.innerHTML = mainNav;
-</script>
 </html>

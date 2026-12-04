@@ -74,33 +74,52 @@
   }
 }
 
+.reference-header {
+  position: relative;
+}
+
 .reference-heading {
+  perspective: clamp(15rem, 30vw, 24rem);
+  perspective-origin: center clamp(2.5rem, 5vw, 4rem);
+
   & h1 {
     font-size: clamp(2rem, 5vw, 3.5rem);
   }
 }
 
-.reference-navigation {
-  position: sticky;
-  z-index: 1;
-  top: 0;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: center;
-  gap: var(--space-md);
-  margin: var(--space-md) 0;
-  padding: var(--space-sm) 0;
-  background: var(--surface);
+.reference-back {
+  position: absolute;
+  inset: 0 auto auto 0;
+}
 
-  & .text-button {
-    padding-inline: var(--space-sm);
+.reference-paging {
+  display: flex;
+  align-items: center;
+
+  & .kicker {
+    margin: 0;
+  }
+}
+
+.reference-control {
+  display: grid;
+  place-items: center;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--space-sm);
+  background: transparent;
+  color: var(--muted);
+
+  &:hover, &:focus-visible {
+    color: var(--accent-hover);
+    background: var(--highlight);
   }
 
-  & button:disabled {
-    color: var(--muted);
-    background: var(--canvas);
-    cursor: default;
+  & svg {
+    width: 1.25rem;
+    height: 1.25rem;
   }
 }
 

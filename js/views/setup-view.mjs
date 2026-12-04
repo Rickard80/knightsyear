@@ -4,7 +4,7 @@ import { knightForm } from './knight-fields.mjs';
 
 export function setupView(recordObj, pageStr = 'play') {
   const isKnightSheet = pageStr === 'knight';
-  const title = isKnightSheet ? 'Knight Sheet' : recordObj.knight ? 'Open a campaign year' : 'Winter Phase';
+  const title = isKnightSheet ? 'Knight Sheet' : recordObj.knight ? 'Open a Campaign Year' : 'Winter Phase';
   return '<div class="home-spread">' + yearCoverMarkup({ title, page:pageStr, variant:'setup-cover' }) +
     '<section class="setup">' + (recordObj.knight ? yearForm(recordObj) : knightForm()) + '</section></div>';
 }

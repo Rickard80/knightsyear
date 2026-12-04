@@ -1,8 +1,10 @@
 import { tables } from '../domain/tables.mjs';
-import { escape as h, folioOrnament, folioSource, coverMarkup, tableLink } from './markup.mjs';
+import { escape as h, folioOrnament, coverMarkup, tableLink } from './markup.mjs';
 import { outcomeMarkup, variantSteps } from './outcome-markup.mjs';
 
 const tableNumber = (idStr) => /^\d+$/.test(idStr) ? Number(idStr) : undefined;
+const DEFAULT_TABLE_LABEL = 'Reference';
+const tableLabel = (idStr) => tableNumber(idStr) === undefined ? DEFAULT_TABLE_LABEL : 'Table ' + idStr;
 
 const references = Object.values(tables).filter((table) => !table.helper).sort((first, second) => {
   const firstNumber = tableNumber(first.id) ?? Infinity;
@@ -11,8 +13,8 @@ const references = Object.values(tables).filter((table) => !table.helper).sort((
   return firstNumber - secondNumber;
 });
 
-export function referenceView(idStr = '') {
-  if (Object.hasOwn(tables, idStr)) return referenceDetails(tables[idStr]);
+export function referenceView(idStr = '', { showPaging = false } = {}) {
+  if (Object.hasOwn(tables, idStr)) return referenceDetails(tables[idStr], showPaging);
   return coverMarkup({ page:'tables', title:'Table Index' }) +
     '<div class="reference-grid" id="reference-grid">' + references.map(referenceButton).join('') + '</div>';
 }
@@ -23,25 +25,29 @@ export function branchOverview() {
 }
 
 function referenceButton(tableObj) {
-  const number = tableNumber(tableObj.id);
+  const label = tableLabel(tableObj.id);
   return '<button type="button" class="reference-button" id="reference-button-' + h(tableObj.id) +
     '" data-reference="' + h(tableObj.id) + '">' + folioOrnament(tableObj.id, 'mini') +
     '<span class="reference-label"><span>' + h(tableObj.title) + '</span>' +
-    (number === undefined ? '' : '<span class="reference-number">Table ' + number + '</span>') +
-    '</span></button>';
+    '<span class="reference-number">' + label + '</span></span></button>';
 }
 
-function referenceNavigation(indexIdStr) {
+const navigationIcon = (pathStr) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" ' +
+  'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + pathStr + '"/></svg>';
+
+function referencePaging(indexIdStr, labelStr) {
   const index = references.findIndex((table) => table.id === indexIdStr);
-  function link(labelStr, tableObj) {
-    return tableObj ?
-      '<a class="button secondary" href="#tables/' + encodeURIComponent(tableObj.id) +
-        '" aria-label="' + h(labelStr + ' table, ' + tableObj.title) + '">' + labelStr + '</a>' :
-      '<button type="button" class="button secondary" disabled>' + labelStr + '</button>';
-  }
-  return '<nav class="reference-navigation" aria-label="Reference navigation">' +
-    link('Previous', references[index - 1]) + '<a class="text-button" href="#tables">Close</a>' +
-    link('Next', references[index + 1]) + '</nav>';
+  if (index < 0) return undefined;
+  const count = references.length;
+  const link = (labelStr, tableObj, pathStr) => {
+    const label = h(labelStr + ' table, ' + tableObj.title);
+    return '<a class="reference-control" data-reference-page href="#tables/' + encodeURIComponent(tableObj.id) +
+      '" aria-label="' + label + '" title="' + label + '">' + navigationIcon(pathStr) + '</a>';
+  };
+  return '<nav class="reference-paging" aria-label="Table paging">' +
+    link('Previous', references[(index + count - 1) % count], 'm15 6-6 6 6 6') +
+    '<p class="kicker">' + h(labelStr) + '</p>' +
+    link('Next', references[(index + 1) % count], 'm9 6 6 6-6 6') + '</nav>';
 }
 
 function tableSteps(tableObj) {
@@ -50,12 +56,16 @@ function tableSteps(tableObj) {
   )];
 }
 
-function referenceDetails(tableObj) {
+function referenceDetails(tableObj, showPaging) {
   const source = tables[tableObj.sourceId] || tableObj;
+  const label = tableLabel(source.id);
+  const kickerMarkup = showPaging ? referencePaging(source.id, label) : undefined;
+  const back = '<button type="button" class="reference-control reference-back" data-action="back-from-reference" aria-label="Back" title="Back">' +
+    navigationIcon('M19 12H5m7-7-7 7 7 7') + '</button>';
   return '<section class="reference-detail" id="reference-detail" data-reference="' + h(tableObj.id) +
-    '" data-index-reference="' + h(source.id) + '" aria-labelledby="reference-title">' +
-    coverMarkup({ title:tableObj.title, table:tableObj.id, label:folioSource(source), headingId:'reference-title', variant:'reference-heading' }) +
-    referenceNavigation(source.id) + (tableObj.note ? '<p class="notice">' + h(tableObj.note) + '</p>' : '') +
+    '" data-index-reference="' + h(source.id) + '" aria-labelledby="reference-title"><header class="reference-header">' +
+    coverMarkup({ title:tableObj.title, table:tableObj.id, label, kickerMarkup, headingId:'reference-title', variant:'reference-heading' }) +
+    back + '</header>' + (tableObj.note ? '<p class="notice">' + h(tableObj.note) + '</p>' : '') +
     '<div class="index-steps">' + tableSteps(tableObj).map(([name, step]) =>
       referenceStep({ name, step, tableId:tableObj.id })).join('') + '</div></section>';
 }

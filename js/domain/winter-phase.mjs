@@ -40,14 +40,14 @@ export const phaseSteps = [
     ]
   },
   {
-    id:'bonuses', number:6, title:'Glory bonuses', short:'Glory bonuses', pages:'3',
+    id:'bonuses', number:6, title:'Glory Bonuses', short:'Glory bonuses', pages:'3',
     sections:[
       { text:'If your Glory passed a 1,000-point threshold this year, immediately add 1 to an Attribute, Trait, Passion, or Skill of your choice.' },
       { text: 'This point ignores any of the caps described in step 4.'}
     ]
   },
   {
-    id:'household', number:7, title:'Household survival', short:'Household survival', pages:'1–2',
+    id:'household', number:7, title:'Household Survival', short:'Household survival', pages:'1–2',
     sections:[
       { title:'Household survival', text: 'Tell the GM if your squire is 21 or older.' },
       { text: 'Roll 1d20 for each employee outside the family. Use the Women column only for married women aged 15–40 who are not player-knights’ wives.' },
@@ -95,7 +95,7 @@ export const phaseTables = {
   }
 };
 
-export const playSteps = [...phaseSteps, { id:RECAP_STEP, title:'Year recap', short:'Year recap' }];
+export const playSteps = [...phaseSteps, { id:RECAP_STEP, title:'Year Recap', short:'Year recap' }];
 
 export function stepById(idStr) {
   return playSteps.find(({ id }) => id === idStr);

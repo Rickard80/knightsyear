@@ -67,14 +67,15 @@ const pageMotifs = Object.freeze({
 export const yearCoverMarkup = (optionsObj) => coverMarkup({ ...optionsObj, yearOnly:true });
 
 export function coverMarkup({ title: titleStr, page: pageStr, motif: motifStr, table: tableStr,
-  label: labelStr = '', headingId: idStr = '', variant: variantStr = '', year, yearOnly = false }) {
+  label: labelStr = '', kickerMarkup: kickerStr, headingId: idStr = '', variant: variantStr = '', year, yearOnly = false }) {
   const artwork = tableStr ? tableArtwork(tableStr) : motifStr || pageMotifs[pageStr];
   const variant = variantStr ? ' ' + escape(variantStr) : '';
   const label = yearOnly ? (year == null ? '' : switchYearLink(year)) : escape(labelStr);
+  const kicker = kickerStr ?? (label ? '<p class="kicker">' + label + '</p>' : '');
   const heading = '<h1' + (idStr ? ' id="' + escape(idStr) + '"' : '') + ' tabindex="-1">' + escape(titleStr) + '</h1>';
   const cover = '<page-cover class="cover' + (yearOnly ? '' : variant) +
     '" data-ornaments="' + escape(artwork) + '">' +
-    (label ? '<p class="kicker">' + label + '</p>' : '') + (yearOnly ? '' : heading) + '</page-cover>';
+    kicker + (yearOnly ? '' : heading) + '</page-cover>';
   return yearOnly ? '<header class="year-cover-heading' + variant + '">' + cover + heading + '</header>' : cover;
 }
 

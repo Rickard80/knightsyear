@@ -478,9 +478,6 @@
 
   .discord-recap > & {
     padding: var(--space-md);
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: var(--space-md);
   }
 
   & textarea {

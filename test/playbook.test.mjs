@@ -552,7 +552,7 @@ test('the reference grid shows illustrated buttons in numeric then alphabetical 
   const labels = new Map(buttons.map(([,id,label]) => [id,label]));
   assert.equal(labels.size,references.length);
   assert.match(labels.get('34'),/data-motif="wheel"[^>]*><\/span><span class="reference-label"><span>Good Fortune<\/span><span class="reference-number">Table 34/);
-  assert.match(labels.get('yearly'),/data-motif="wheel"[^>]*><\/span><span class="reference-label"><span>Yearly Events<\/span><\/span>$/);
+  assert.match(labels.get('yearly'),/data-motif="wheel"[^>]*><\/span><span class="reference-label"><span>Yearly Events<\/span><span class="reference-number">Reference<\/span><\/span>$/);
 
   const ordered = [...labels.keys()];
   const numbered = references.filter(({id}) => /^\d+$/.test(id)).map(({id}) => id).sort((a,b) => Number(a) - Number(b));
@@ -563,15 +563,22 @@ test('the reference grid shows illustrated buttons in numeric then alphabetical 
 });
 
 test('opening a reference shows its details and navigates in the same order as the grid', () => {
-  const detail = referenceView('34');
+  const paging = { showPaging:true };
+  const detail = referenceView('34', paging);
   assert.doesNotMatch(detail,/id="reference-grid"/);
   assert.match(detail,/id="reference-title" tabindex="-1">Good Fortune/);
+  assert.match(referenceView('3'),/<p class="kicker">Table 3<\/p>/);
   assert.match(detail,/href="#tables\/32" aria-label="Previous table, Victory"/);
   assert.match(detail,/href="#tables\/35" aria-label="Next table, Friend"/);
-  assert.match(detail,/href="#tables">Close/);
+  assert.match(detail,/<nav class="reference-paging"[^>]*><a[^>]*>[\s\S]*?<\/a><p class="kicker">Table 34<\/p><a/);
+  assert.match(detail,/data-action="back-from-reference" aria-label="Back" title="Back"><svg/);
   assert.match(detail,/href="#tables\/luck"/);
-  assert.match(referenceView('1'),/disabled>Previous/);
-  assert.match(referenceView('yearly'),/disabled>Next/);
+  assert.match(referenceView('1', paging),/href="#tables\/yearly" aria-label="Previous table, Yearly Events"/);
+  assert.match(referenceView('yearly', paging),/href="#tables\/1" aria-label="Next table, /);
+  assert.match(referenceView('yearly'),/<p class="kicker">Reference<\/p>/);
+  assert.match(referenceView('yearly', paging),/<\/a><p class="kicker">Reference<\/p><a/);
+  assert.doesNotMatch(referenceView('34'),/data-reference-page/);
+  assert.match(referenceView('34'),/data-action="back-from-reference" aria-label="Back" title="Back"><svg/);
   assert.match(referenceView('manor'),/data-index-reference="22"/);
 });
 

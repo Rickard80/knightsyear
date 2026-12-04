@@ -9,6 +9,7 @@ import { tables } from './domain/tables.mjs';
 import { beginYear, blankRecord, heirScores, knightName, nextCursor, openYearlyBranch, totals } from './domain/playbook.mjs';
 import { hasPendingPhaseRoll } from './domain/phase-rolls.mjs';
 import { EVENT_STEP, RECAP_STEP, currentPhaseStep, followingPhaseStep, phaseEntry, savePhaseEntry, selectPhaseStep } from './domain/winter-phase.mjs';
+import { isLocalhost } from './platform/location.mjs';
 import { loadRecord, saveRecord, storageKey } from './platform/record-storage.mjs';
 import { trace } from './platform/trace.mjs';
 import { chapterHistory, eventRecap, yearRecap } from './views/event-views.mjs';
@@ -25,16 +26,22 @@ const storageError = document.querySelector('#storage-error');
 const confirmDialog = document.querySelector('#confirm-dialog');
 let record = blankRecord();
 let canSave = true;
+let tableBackSteps = history.state?.tableBackSteps ?? 0;
 
 const currentRoute = () => {
   const [pageStr = '', detailStr = ''] = location.hash.slice(1).split('/');
-  return navLinks.some((link) => link.dataset.view === pageStr) ? { page:pageStr, detail:detailStr } : { page:'play', detail:'' };
+  const isKnownPage = pageStr === 'tables' || navLinks.some((link) => link.dataset.view === pageStr);
+  return isKnownPage ? { page:pageStr, detail:detailStr } : { page:'play', detail:'' };
 };
 const activeYear = () => record.years[record.activeYear];
 
 start();
 
 function start() {
+  const { page, detail } = currentRoute();
+  if (page === 'tables' && detail && history.state?.tableBackSteps === undefined) {
+    history.replaceState({ ...history.state, tableBackSteps }, '');
+  }
   restoreRecord();
   bindEvents();
   render();
@@ -107,7 +114,7 @@ function mountChapter({ year:yearObj, group:groupObj, chapter:chapterObj }) {
 function renderReferences(idStr) {
   const previous = main.querySelector('#reference-detail');
   if (previous?.dataset.reference === idStr || (!idStr && main.querySelector('#reference-grid'))) return false;
-  main.innerHTML = referenceView(idStr);
+  main.innerHTML = referenceView(idStr, { showPaging:isLocalhost() });
   if (main.querySelector('#reference-title')) {
     focusHeadline();
     return true;
@@ -125,6 +132,30 @@ function focusHeadline() {
 function openPage(hashStr) {
   if (location.hash === '#' + hashStr) render({ focus:true });
   else location.hash = hashStr;
+}
+
+function onRouteChange(eventObj) {
+  if (eventObj.newURL !== location.href) return;
+  const { page, detail } = currentRoute();
+
+  // Store the distance on each entry so browser Back, Forward, and reload keep its return destination.
+  if (page === 'tables' && detail && history.state?.tableBackSteps === undefined) {
+    const fromNumberedTable = /^#tables\/\d+$/.test(new URL(eventObj.oldURL).hash);
+    const steps = fromNumberedTable ? (tableBackSteps ? tableBackSteps + 1 : 0) : 1;
+    history.replaceState({ ...history.state, tableBackSteps:steps }, '');
+  }
+  tableBackSteps = history.state?.tableBackSteps ?? 0;
+  renderRoute();
+}
+
+function renderRoute() {
+  trace('view opened', { view:currentRoute().page, location:location.hash, year:record.activeYear });
+  render({ focus:true });
+}
+
+function backFromReference() {
+  if (tableBackSteps) history.go(-tableBackSteps);
+  else location.replace('#tables');
 }
 
 function onChapter(eventObj) {
@@ -309,9 +340,17 @@ function resumeSavedYear(yearStr) {
 }
 
 function onMainClick(eventObj) {
+  const pagingLink = eventObj.target.closest('[data-reference-page]');
+  if (pagingLink && eventObj.button === 0 && !eventObj.metaKey && !eventObj.ctrlKey && !eventObj.shiftKey && !eventObj.altKey) {
+    eventObj.preventDefault();
+    history.replaceState({ ...history.state, tableBackSteps }, '', pagingLink.hash);
+    renderRoute();
+    return;
+  }
   const control = eventObj.target.closest('button');
   if (!control || control.closest('book-chapter')) return;
   if (control.dataset.reference) openPage('tables/' + encodeURIComponent(control.dataset.reference));
+  else if (control.dataset.action === 'back-from-reference') backFromReference();
   else if (control.dataset.group !== undefined) jumpToChapter([Number(control.dataset.group), Number(control.dataset.chapter)]);
   else if (control.getAttribute('aria-current') === 'step') focusHeadline();
   else if (control.dataset.phaseStep) openPhaseStep(control.dataset.phaseStep);
@@ -476,10 +515,7 @@ function bindEvents() {
     main.focus();
   });
   confirmDialog.addEventListener('close', deleteKnight);
-  window.addEventListener('hashchange', () => {
-    trace('view opened', { view:currentRoute().page, location:location.hash, year:record.activeYear });
-    render({ focus:true });
-  });
+  window.addEventListener('hashchange', onRouteChange);
   window.addEventListener('error', (eventObj) => {
     trace('browser error', { year:record.activeYear, error:eventObj.message, file:eventObj.filename, line:eventObj.lineno });
   });
