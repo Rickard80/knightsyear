@@ -20,6 +20,13 @@
   --space-md: 1rem;
   --space-lg: 2rem;
   --space-xl: 4rem;
+  --background-start-percentage: 30%;
+  --background-end-percentage: 60%;
+
+  @media (max-width: 700px) {
+    --background-start-percentage: 0%;
+    --background-end-percentage: 100%;
+  }
 }
 
 * {
@@ -42,7 +49,7 @@ body {
     min-height: min(100vh, 1000px);
     width: 100%;
     max-width: 1500px;
-    background: linear-gradient(to right, transparent, var(--canvas-wash) 30%, var(--canvas-wash) 60%, transparent),
+    background: linear-gradient(to right, transparent, var(--canvas-wash) var(--background-start-percentage), var(--canvas-wash) var(--background-end-percentage), transparent),
       var(--death-art, var(--tab-art, url("../assets/background-play.jpg")))
       var(--death-art-position, var(--tab-art-position, center bottom));
     background-repeat: no-repeat;
@@ -65,7 +72,7 @@ body {
   }
 
   &[data-knight-deceased]:has(.site-nav :is([data-view="knight"], [data-view="play"], [data-view="reference"])[aria-current="page"]) {
-    --death-art: url("../assets/background-death-2.png");
+    --death-art: url("../assets/background-death-procession.webp");
     --death-art-position: center bottom;
   }
 }

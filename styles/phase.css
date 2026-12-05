@@ -147,14 +147,6 @@
   margin-inline: auto;
   isolation: isolate;
 
-  &::before {
-    position: absolute;
-    z-index: -1;
-    inset: calc(-1 * var(--space-lg)) calc(-1 * var(--space-md));
-    background: radial-gradient(ellipse at center, var(--canvas-wash) 30%, #f3e7d6b3 67%, transparent 91%);
-    pointer-events: none;
-    content: "";
-  }
 }
 
 .phase-instructions {
