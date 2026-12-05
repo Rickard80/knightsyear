@@ -68,8 +68,8 @@ function tableMarkup(tableObj) {
 export function phaseEntryForm(yearObj, stepObj, hideActions = false) {
   const { note, complete } = phaseEntry(yearObj, stepObj.id);
   const isLast = followingPhaseStep(stepObj.id) === RECAP_STEP;
-  return '<div class="phase-entry" data-phase-entry="' + stepObj.id + '">' +
-    '<section class="phase-notes" data-phase-notes' + (note ? '' : ' hidden') + '><h2>Notes</h2>' +
+  return '<section class="phase-instructions phase-notes" data-phase-notes' + (note ? '' : ' hidden') + '><h3>Notes</h3>' +
+    '<div data-phase-entry="' + stepObj.id + '">' +
     '<p contenteditable="plaintext-only" role="textbox" aria-label="Notes" aria-multiline="true" data-phase-note>' + h(note) + '</p></section>' +
     '<form class="actions compact"' + (stepObj.id === 'household' ? ' id="phase-entry-household"' : '') +
     ' data-form="phase-entry" data-step="' + stepObj.id + '"' + (hideActions ? ' hidden' : '') + '>' +

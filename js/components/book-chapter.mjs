@@ -1,5 +1,6 @@
 import { ability, abilityKind, tables } from '../domain/tables.mjs';
-import { abilityRoll, describeEffect, preview, statusModifier, stepFor } from '../domain/playbook.mjs';
+import { abilityRoll, preview, statusModifier, stepFor } from '../domain/playbook.mjs';
+import { eventResultMarkup, eventRollText, eventTitle } from '../views/event-result.mjs';
 import { button, escape as h, numberField, option, yearCoverMarkup } from '../views/markup.mjs';
 import { trace } from '../platform/trace.mjs';
 import { diceEntryMarkup, rollText } from './dice-entry.mjs';
@@ -35,7 +36,7 @@ export class BookChapter extends HTMLElement {
 
   render() {
     const { chapter, year } = this.model;
-    this.innerHTML = yearCoverMarkup({ title:tables[chapter.id].title, table:chapter.id, year }) +
+    this.innerHTML = yearCoverMarkup({ title:eventTitle(chapter, this.submission || chapter.resolved?.submission), table:chapter.id, year }) +
       (chapter.context.instruction ? '<p class="notice">' + h(chapter.context.instruction) + '</p>' : '') +
       this.chapterBody() + '<p class="error" data-error role="alert" hidden></p><div data-resolution></div>';
     if (this.submission) this.showResultDetails();
@@ -55,16 +56,9 @@ export class BookChapter extends HTMLElement {
   }
 
   resolvedMarkup(resolvedObj) {
-    return '<section class="result-box" aria-label="Resolved result"><h2>Result</h2><p class="quiet">' +
-      h(resolvedObj.rollDescription) + '</p><p class="break-text">' + h(resolvedObj.text) + '</p>' +
-      this.consequences(resolvedObj) + '</section><div class="actions">' + button('Continue', 'next') +
+    return '<section class="result-box" aria-label="Result">' + eventResultMarkup(resolvedObj) +
+      '</section><div class="actions">' + button('Continue', 'next') +
       button('Change result', 'edit', secondary) + '</div>';
-  }
-
-  consequences(resolvedObj) {
-    const list = resolvedObj.effects.map((effect) => '<li>' + h(describeEffect(effect)) + '</li>');
-    list.push(...resolvedObj.checks.map(({ name, beneficiary }) => '<li>Experience check · ' + h(beneficiary ? beneficiary + ' · ' + name : name) + '</li>'));
-    return list.length ? '<ul class="result-list">' + list.join('') + '</ul>' : '';
   }
 
   entryMarkup({ original, step, variant, snapshot }) {
@@ -74,7 +68,7 @@ export class BookChapter extends HTMLElement {
       (original.type === 'context' ? '<label class="field"><span>Situation</span><select name="variant">' + Object.keys(original.variants).map((name) => option(name, variant)).join('') + '</select></label>' : '') +
       '<div data-controls>' + this.controls(step, snapshot) + '</div>' +
       '<div class="actions compact"><button class="button' + (canChoose ? '' : ' secondary') + '" data-submit-roll type="submit">' +
-      actionLabel(step) + '</button>' +
+      h(actionLabel(step)) + '</button>' +
       (this.editing ? button('Cancel change', 'cancel', secondary) : '') + '</div>' +
       (table.note ? '<details><summary>Table notes</summary><div class="details-body">' + h(table.note) + '</div></details>' : '') +
       '</form>';
@@ -110,7 +104,8 @@ export class BookChapter extends HTMLElement {
     const { rows } = stepObj;
     const selected = snapshotObj?.key || (rows.length === 1 ? rows[0][0] : '');
     const showTable = stepObj.type === 'choice' && rows.length > 1;
-    return choiceControl(rows, selected, 'Choice') +
+    const control = rows.length === 1 ? '<input type="hidden" name="choice" value="' + h(selected) + '">' : choiceControl(rows, selected, 'Choice');
+    return control +
       (this.alternative ? '<div class="actions">' + button('Use dice instead', 'normal', secondary) + '</div>' : '') +
       (showTable ? choicePreview(rows) : '');
   }
@@ -266,7 +261,8 @@ export class BookChapter extends HTMLElement {
   }
 
   focusEntry() {
-    this.querySelector('[data-controls] input:not([type=hidden]), [data-controls] select')?.focus();
+    const field = this.querySelector('[data-controls] input:not([type=hidden]), [data-controls] select');
+    (field || this.querySelector('[data-submit-roll]'))?.focus();
   }
 
   rollDigitally(control) {
@@ -379,9 +375,11 @@ export class BookChapter extends HTMLElement {
     const step = stepFor(chapter, this.submission.variant, this.submission.alternative);
     const previous = this.editing && chapter.resolved?.label === resultObj.label ? chapter.resolved.resolution : null;
     const candidates = candidateSelect(resultObj.choices, this.submission.candidate ?? 0, step.type === 'sample');
+    const roll = eventRollText(resultObj, this.submission);
     this.candidate = resultObj;
     this.querySelector('[data-resolution]').innerHTML = '<section class="result-box" aria-label="Result"><h2 tabindex="-1">Result</h2>' +
-      '<p class="quiet">' + h(resultObj.rollDescription) + '</p>' + candidates + '<p>' + h(resultObj.entry.text) + '</p>' +
+      (roll ? '<p class="quiet">' + h(roll) + '</p>' : '') + candidates +
+      (resultObj.entry.text === 'Gamemaster ruling recorded.' ? '' : '<p>' + h(resultObj.entry.text) + '</p>') +
       this.resolutionForm({ entry:resultObj.entry, previous, needsRuling:resultObj.entry.ruling || step.type === 'manual' }) + '</section>';
   }
 
@@ -495,7 +493,9 @@ function choicePreview(rowsArr) {
 }
 
 function actionLabel(stepObj) {
-  if (stepObj.type === 'choice' || stepObj.type === 'manual') return 'Choose result';
+  if (stepObj.type === 'choice' || stepObj.type === 'manual') {
+    return stepObj.rows.length === 1 ? stepObj.rows[0][0] : 'Choose result';
+  }
   return stepObj.type === 'pool' || stepObj.count > 1 ? 'Use entered rolls' : 'Use entered roll';
 }
 

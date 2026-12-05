@@ -131,7 +131,7 @@ function marriageForm(recordObj, yearObj, fields) {
     '<fieldset data-marriage-fields="Unwed"' + (isMarried ? ' hidden disabled' : '') + '>' +
     numberField('Courtesy score', 'courtesy', fields.courtesy, scoreRange + ' required') + '</fieldset>' +
     '<fieldset data-marriage-fields="Married"' + (isMarried ? '' : ' hidden disabled') + '>' +
-    numberField('Spouse’s birth year', 'spouseBirth', fields.spouseBirth, birthRange(yearObj.year)) + '</fieldset></div>' +
+    numberField(spouseBirthLabel(fields.spouseBirth, yearObj.year), 'spouseBirth', fields.spouseBirth, birthRange(yearObj.year)) + '</fieldset></div>' +
     '<fieldset class="family-marriage-checks" data-marriage-fields="Married"' + (isMarried ? '' : ' hidden disabled') + '>' +
     checkbox('Gave birth last year', 'birthLastYear', fields.birthLastYear === 'on') +
     checkbox('Would be the first child', 'firstChild', fields.firstChild === 'on') + '</fieldset></div>' +
@@ -140,6 +140,13 @@ function marriageForm(recordObj, yearObj, fields) {
   return rollForm({
     record:recordObj, year:yearObj, group:'marriage', formId:'family-marriage', fields:controls
   });
+}
+
+export function spouseBirthLabel(birthYear, year) {
+  const age = ageInYear(birthYear, year);
+  const label = 'Spouse’s birth year';
+  if (age === undefined || age >= 100) return label;
+  return label + ' (' + age + (age === 1 ? ' year old)' : ' years old)');
 }
 
 function advancementForm(recordObj, yearObj, people) {

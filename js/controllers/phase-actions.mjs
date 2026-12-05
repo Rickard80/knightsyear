@@ -1,7 +1,7 @@
 import { householdFields, isPhaseRollPending, rollFields, rollPhase, saveHouseholdFields, saveRollFields } from '../domain/phase-rolls.mjs';
 import { ageInYear, agingChanges } from '../domain/phase-changes.mjs';
 import { setScore, totals } from '../domain/playbook.mjs';
-import { agingScoreForm, isHouseholdEditing, marriageRollLabel, phaseActivity, rollOutput } from '../views/phase-roll-views.mjs';
+import { agingScoreForm, isHouseholdEditing, marriageRollLabel, phaseActivity, rollOutput, spouseBirthLabel } from '../views/phase-roll-views.mjs';
 import { updateHouseholdField } from './household-actions.mjs';
 
 export function submitPhaseRoll(recordObj, yearObj, form) {
@@ -77,6 +77,11 @@ export function updatePhaseRollField(recordObj, yearObj, field) {
       section.hidden = section.disabled = section.dataset.marriageFields !== field.value;
     }
     form.elements.namedItem('roll-marriage').textContent = marriageRollLabel(field.value);
+  }
+  if (group === 'marriage' && field.name === 'spouseBirth') {
+    const label = field.labels[0].querySelector('span');
+    const text = spouseBirthLabel(field.value, yearObj.year);
+    if (label.textContent !== text) label.textContent = text;
   }
   updateRollOutput(recordObj, yearObj, form);
 }

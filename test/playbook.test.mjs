@@ -17,6 +17,7 @@ import { householdSkills } from '../js/domain/household-skills.mjs';
 import { ageInYear } from '../js/domain/phase-changes.mjs';
 import { experienceChecks, householdFields, phaseRollResults, rollFields, rollPhase, saveHouseholdFields, saveRollFields } from '../js/domain/phase-rolls.mjs';
 import { applyChapterAction } from '../js/controllers/chapter-actions.mjs';
+import { updatePhaseRollField } from '../js/controllers/phase-actions.mjs';
 
 globalThis.crypto ??= webcrypto;
 
@@ -127,6 +128,9 @@ test('a missed year starts with Summer Solo and reaches Yearly Events when it en
   const history = records(record).filter(({ kind }) => kind === 'Check');
   assert.equal(history.length,2);
   assert.notEqual(history[0].id,history[1].id);
+  const [recap] = discordMessages(record,year);
+  assert.match(recap,/### Summer Solo\n\nA Generic solo at home\.\n\n\*\*Generic\*\*\n1d6 = 1/);
+  assert.match(recap,/### Solo Scenarios\n\n\*\*Saga Event\*\*/);
 });
 
 test('d20 outcomes keep the score, modifier, face, and critical or fumble separate', () => {
@@ -172,11 +176,37 @@ test('the omitted Luck procedure requires a GM ruling and Discord splits long en
   resolve(0,1,{faces:[10]});
   assert.throws(() => resolve(0,2,{key:'Record ruling'}),/Gamemaster/);
   resolve(0,2,{key:'Record ruling'},{note:'A long ruling. '.repeat(225)});
-  const messages = discordMessages(record.knight,year,year.groups[0].chapters.slice(1),true);
+  const messages = discordMessages(record,year);
   assert(messages.length > 1);
-  assert(messages.every((message) => message.length <= 2000 && message.startsWith('**Sir Gawain · 485 · Year recap**')));
+  assert(messages.every((message) => message.length <= 2000 && message.startsWith('## Year 485')));
   assert(messages.some((message) => message.includes('**Luck**')));
   assert(messages.every((message) => !message.includes('**Yearly Events**')));
+});
+
+test('recorded events and the Discord recap show each consequence once', () => {
+  const { record, year, resolve } = campaign();
+  record.knight.status = 'Landed';
+  openYearlyBranch(year,record.knight,() => 16);
+  resolve(0,1,{faces:[1]});
+  resolve(0,2,{variant:'Unwed',key:'Record loss'});
+  savePhaseEntry(year,{id:'experience',note:'',complete:true});
+  savePhaseEntry(year,{id:'family',note:'',complete:true});
+  savePhaseEntry(year,{id:'economy',note:'I bought a moat.',complete:true});
+  saveRollFields(year,'marriage',{status:'Unwed',courtesy:'13'});
+  rollPhase(record,year,'marriage',() => 1);
+  const [recap] = discordMessages(record,year);
+  assert.equal(recap,[
+    '## Year 485',
+    '### 1. Solo Scenarios & Yearly Events\n\n**Bad Fortune**\n1d20+10 = 11\nResolve the result for your marital status.',
+    '**Bad Fortune**\n• Lose a Love or Amor.',
+    '### 2. Experience Rolls · Complete',
+    '### 8. Family Rolls\nCourtesy 13 · 1d20 = 1 · Success\n• You have a bride! Tell the GM about the match.',
+    '### 9. Economy\nI bought a moat.'
+  ].join('\n\n'));
+  const journal = eventRecap(year);
+  assert.equal(journal.match(/Lose a Love or Amor\./g).length,1);
+  assert.match(journal,/<li>Lose a Love or Amor\.<\/li>/);
+  assert.doesNotMatch(journal,/Record loss/);
 });
 
 test('Bliss sends Good Fortune to the heir and keeps the award out of the knight’s totals', () => {
@@ -250,11 +280,11 @@ test('Play follows the nine reference steps and ends with the year recap', () =>
   assert.match(reference,/<li id="phase-economy"><details name="winter-phase-steps" open>/);
   assert.match(reference,/data-phase-step="family">Open step/);
   assert.match(reference,/05<\/span><span>Calculate Glory/);
-  assert.match(reference,/07<\/span><span>Household survival/);
+  assert.match(reference,/07<\/span><span>Household Survival/);
   assert.doesNotMatch(reference,/phase-rail|Blank in the handout|Updated the treasury|copy-year/);
   assert.match(yearRecap(record,loadedYear),/data-action="copy-year"/);
   assert.match(guideStepMarkup(loadedYear,stepById('economy')),/data-phase-note>Updated the treasury\.<\/p>/);
-  assert.match(discordMessages(record.knight,year,[],true).join(''),/Updated the treasury/);
+  assert.match(discordMessages(record,year).join(''),/Updated the treasury/);
 });
 
 test('Play Economy only shows changes for the displayed year', () => {
@@ -361,13 +391,43 @@ test('Family Rolls uses the preceding year’s birth as a default and hides comp
   assert.match(family(),/No birth this year/);
   assert.match(family(),/data-form="phase-entry" data-step="family">/);
 
-  saveRollFields(skippedYear,'marriage',{ status:'Unwed', courtesy:'10' });
-  assert.match(guideStepMarkup(skippedYear,stepById('family'),record),/data-marriage-help>/);
+  const unwedFamily = () => guideStepMarkup(skippedYear,stepById('family'),record);
+  saveRollFields(skippedYear,'marriage',{ status:'Unwed' });
+  assert.match(unwedFamily(),/name="courtesy" value=""/);
+  setScore(record,'Courtesy',0);
+  assert.match(unwedFamily(),/name="courtesy" value="0"/);
+  setScore(record,'Courtesy',10);
+  assert.match(unwedFamily(),/name="courtesy" value="10"/);
+  assert.match(unwedFamily(),/data-marriage-help>/);
   rollPhase(record,skippedYear,'marriage',() => 5);
-  assert.match(guideStepMarkup(skippedYear,stepById('family'),record),/data-marriage-help hidden/);
+  setScore(record,'Courtesy',12);
+  assert.match(unwedFamily(),/name="courtesy" value="10"/);
+  assert.match(unwedFamily(),/data-marriage-help hidden/);
   assert.match(skippedYear.phase.rolls.marriage.results[0].title,/You have a bride!/);
   skippedYear.phase.rolls.marriage.results[0].title = 'You have a bride! Tell GM about the match';
-  assert.match(guideStepMarkup(skippedYear,stepById('family'),record),/You have a bride!/);
+  assert.match(unwedFamily(),/You have a bride!/);
+});
+
+test('Family Rolls updates the spouse’s age in the birth-year label while editing', () => {
+  const { record, year } = campaign();
+  saveRollFields(year,'marriage',{ status:'Married', spouseBirth:'441' });
+  assert.match(guideStepMarkup(year,stepById('family'),record), /Spouse’s birth year \(44 years old\)<\/span>/);
+
+  const label = { textContent:'Spouse’s birth year (44 years old)' };
+  const error = { hidden:true };
+  const output = { innerHTML:'' };
+  const field = {
+    name:'spouseBirth', type:'number', labels:[{ querySelector:() => label }],
+    form:{
+      dataset:{ roll:'marriage' }, elements:{ namedItem:() => null },
+      querySelector:(selector) => selector === '[data-form-error]' ? error : output
+    }
+  };
+  for (const [value, suffix] of [['386',' (99 years old)'], ['385',''], ['484',' (1 year old)'], ['486',''], ['','']]) {
+    field.value = value;
+    updatePhaseRollField(record,year,field);
+    assert.equal(label.textContent,'Spouse’s birth year' + suffix);
+  }
 });
 
 test('each shared household skill advances independently and only once per year', () => {
@@ -411,15 +471,28 @@ test('experience validates the whole batch and applies each event ability once',
   const [skill, trait, passion] = experienceChecks(year);
   assert.deepEqual([skill.kind, trait.kind, passion.kind], ['Skill','Trait','Passion']);
   assert.equal(skill.sources.length, 2);
+  setScore(record,'Awareness',10);
+  setScore(record,'Merciful',0);
+  const experienceMarkup = () => guideStepMarkup(year,stepById('experience'),record);
+  assert.match(experienceMarkup(), /aria-label="Current score for Awareness"[^>]*value="10"/);
+  assert.match(experienceMarkup(), /aria-label="Current score for Merciful"[^>]*value="0"/);
+  assert.match(experienceMarkup(), /aria-label="Current score for Honor"[^>]*value=""/);
   saveRollFields(year,'experience',{ [skill.id]:'10', [trait.id]:'20', [passion.id]:'-1' });
   assert.throws(() => rollPhase(record,year,'experience',() => assert.fail('Unexpected die')), /Honor/);
   assert.deepEqual(phaseRollResults(record,year,'experience'),[]);
 
-  saveRollFields(year,'experience',{ [skill.id]:'10', [trait.id]:'20', [passion.id]:'12' });
+  saveRollFields(year,'experience',{ [trait.id]:'20', [passion.id]:'12' });
   const faces = [11,20,12];
   rollPhase(record,year,'experience',() => faces.shift());
   assert.deepEqual({ ...totals(record).abilities }, { Awareness:11, Merciful:21, Honor:12 });
+  assert.match(experienceMarkup(), /aria-label="Current score for Awareness"[^>]*value="10"/);
   assert.deepEqual(phaseRollResults(record,year,'experience').map(({ increase }) => increase), [1,1,0]);
+  assert.equal(discordMessages(record,year)[0].split('\n\n').at(-1), [
+    '### 2. Experience Rolls',
+    '• Awareness 10, 1d20 = 11 · **Success**',
+    '• Merciful 20, 1d20 = 20 · **Success**',
+    '• Honor 12, 1d20 = 12 · No improvement'
+  ].join('\n'));
   rollPhase(record,year,'experience',() => assert.fail('Unexpected repeat die'));
   assert.equal(totals(record).abilities.Awareness,11);
 
@@ -462,7 +535,7 @@ test('a fatal aging roll updates the knight sheet and recap once the affected sc
   assert.match(guideStepMarkup(restoredYear, stepById('aging'), restored), /The knight dies/);
   assert.match(knightSheet(restored), /Deceased · DEX reached 0 in 485/);
   assert.match(knightSheet(restored), /data-sheet-score="DEX" value="0"/);
-  assert.match(discordMessages(restored.knight, restoredYear, [], true, restored).join(''), /The knight dies/);
+  assert.match(discordMessages(restored, restoredYear).join(''), /The knight dies/);
 
   setScore(restored, 'DEX', 1);
   assert.equal(totals(restored).death, undefined);

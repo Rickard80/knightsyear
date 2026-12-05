@@ -1,19 +1,17 @@
-import { tables } from '../domain/tables.mjs';
 import { yearIsFinished } from '../domain/playbook.mjs';
 import { EVENT_STEP, stepById } from '../domain/winter-phase.mjs';
 import { button, yearCoverMarkup, escape as h, folioOrnament } from './markup.mjs';
 import { discordMessages } from './discord-messages.mjs';
+import { eventResultMarkup, eventTitle } from './event-result.mjs';
 import { phaseEntryForm } from './phase-views.mjs';
-
-export const visibleChapter = (chapterObj) => chapterObj.id !== 'yearly';
 
 export function chapterHistory(yearObj) {
   const [currentGroup, currentChapter] = yearObj.cursor;
   const links = yearObj.groups.flatMap((group, groupIndex) => group.chapters.map((chapter, chapterIndex) => {
-    if (!visibleChapter(chapter) || !chapter.resolved || (groupIndex === currentGroup && chapterIndex === currentChapter)) return '';
+    if (chapter.id === 'yearly' || !chapter.resolved || (groupIndex === currentGroup && chapterIndex === currentChapter)) return '';
     const stage = chapter.step ? ' · ' + h(chapter.step.replaceAll('-', ' ')) : '';
     return '<li><button class="text-button" type="button" data-group="' + groupIndex +
-      '" data-chapter="' + chapterIndex + '">' + h(tables[chapter.id].title) + stage + '</button></li>';
+      '" data-chapter="' + chapterIndex + '">' + h(eventTitle(chapter)) + stage + '</button></li>';
   })).join('');
   if (!links || yearIsFinished(yearObj)) return '';
   return '<details class="chapter-history"><summary>Previous event chapters</summary><ul>' + links + '</ul></details>';
@@ -21,9 +19,9 @@ export function chapterHistory(yearObj) {
 
 function eventJournal(yearObj) {
   const chapters = yearObj.groups.flatMap((group, groupIndex) => group.chapters.map((chapter, chapterIndex) => {
-    if (!chapter.resolved || !visibleChapter(chapter)) return '';
-    return '<details><summary><span class="folio-summary">' + folioOrnament(chapter.id,'mini') + h(tables[chapter.id].title) +
-      '</span></summary><div class="details-body"><p>' + h(chapter.resolved.text) + '</p><button type="button" class="text-button" data-group="' +
+    if (!chapter.resolved || chapter.id === 'yearly') return '';
+    return '<details><summary><span class="folio-summary">' + folioOrnament(chapter.id,'mini') + h(eventTitle(chapter)) +
+      '</span></summary><div class="details-body">' + eventResultMarkup(chapter.resolved) + '<button type="button" class="text-button" data-group="' +
       groupIndex + '" data-chapter="' + chapterIndex + '">Open chapter</button></div></details>';
   })).join('');
   return chapters || '<p class="caption">No event results recorded yet.</p>';
@@ -33,14 +31,13 @@ export function eventRecap(yearObj) {
   const complete = yearIsFinished(yearObj);
   return '<section class="phase-view">' +
     yearCoverMarkup({ title:'Event results', page:'events', year:yearObj.year }) +
-    '<p>' + (complete ? 'You can find a summary of these events in the Year Recap.' : 'Some events are still open.') + '</p>' +
-    '<details class="event-log"><summary>Event chapters</summary><div class="details-body">' + eventJournal(yearObj) + '</div></details></section>' +
+    '<p class="phase-activity">' + (complete ? 'You can find a summary of these events in the Year Recap.' : 'Some events are still open.') + '</p>' +
+    '<details class="event-log phase-activity"><summary>Event chapters</summary><div class="details-body">' + eventJournal(yearObj) + '</div></details></section>' +
     (complete ? phaseEntryForm(yearObj, stepById(EVENT_STEP)) : '')
 }
 
 export function yearRecap(recordObj, yearObj) {
-  const chapters = yearObj.groups.flatMap(({ chapters }) => chapters.filter((chapter) => chapter.resolved && visibleChapter(chapter)));
-  const messages = discordMessages(recordObj.knight, yearObj, chapters, true, recordObj);
+  const messages = discordMessages(recordObj, yearObj);
   return '<section class="phase-view phase-play">' + yearCoverMarkup({ title:'Year Recap', page:'events', motif:'goblet', year:yearObj.year }) +
     '<div class="discord-recap">' +
     (messages.length > 1 ? '<p class="caption">Copy and paste each message into Discord separately.</p>' : '') +

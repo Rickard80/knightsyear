@@ -175,8 +175,8 @@ table(39, roll(20, rows(
   moneyRoll('Fire in the demesne costs 1d6£.', 1, -1), rel('A neighbor starts a blood feud.')
 ), 'fortune'), null, {
   sword: gate('Energetic', result('You avoid insult.'), route(13, 'You are insulted.')),
-  marriage: status(choose('Follow the rumor.', [['Continue to Lover', route(50, 'Rumors of a lover.')]]),
-    choose('Record the loss.', [['Record loss', rel('Lose a Love or Amor.')]])),
+  marriage: status(choose('Rumors of a lover.', [['Continue to Lover', route(50, 'Rumors of a lover.')]]),
+    choose('Lose a Love or Amor.', [['Record loss', rel('Lose a Love or Amor.')]])),
   armor: choose('Pay to retain your armor?', [['Pay', moneyRoll('Pay 1d6£.', 1, -1)], ['Lose armor', i('Lose your armor.', 'Armor', -1)]]),
   horse: choose('Pay to retain your horse?', [['Pay', moneyRoll('Pay 1d6£.', 1, -1)], ['Lose horse', i('Lose your horse.', 'Horse', -1)]]),
   fight: choose('Fight or accept the loss.', [['Fight', route(19, 'Fight.')], ['Take the loss', moneyRoll('Lose 2d6£.', 2, -1)]])

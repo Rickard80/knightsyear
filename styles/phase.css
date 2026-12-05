@@ -194,7 +194,6 @@
   }
 
   & p {
-    padding: var(--space-xs);
     border-radius: var(--space-xs);
     cursor: text;
     overflow-wrap: anywhere;
@@ -283,7 +282,6 @@
 
 .event-log, .chapter-history {
   width: min(100%, 35rem);
-  margin: var(--space-md) auto 0;
 }
 
 .event-log {

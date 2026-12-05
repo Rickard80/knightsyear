@@ -1,4 +1,4 @@
-import { abilityRoll, rollDie, setHeirScore, setScore, totals, yearRecords } from './playbook.mjs';
+import { abilityRoll, heirScores, rollDie, setHeirScore, setScore, totals, yearRecords } from './playbook.mjs';
 import { ageInYear, experienceCheckId } from './phase-changes.mjs';
 import { householdSkills } from './household-skills.mjs';
 import { knightAttributes } from './tables.mjs';
@@ -24,12 +24,29 @@ export function rollFields(recordObj, yearObj, groupStr) {
   if (groupStr === 'aging' || groupStr === 'advancement') return {};
   if (groupStr === 'household') return householdFields(recordObj, yearObj);
   const saved = yearObj.phase?.rolls?.[groupStr];
+  if (groupStr === 'experience' && recordObj.knight) return experienceFields(recordObj, yearObj, saved?.fields);
   if (groupStr !== 'marriage') return saved?.fields || {};
   const fields = { status:recordObj.knight?.marriage || 'Unwed', ...saved?.fields };
+  if (fields.courtesy === undefined && recordObj.knight) {
+    const courtesy = totals(recordObj).abilities.Courtesy;
+    if (courtesy !== undefined) fields.courtesy = String(courtesy);
+  }
   if (fields.birthLastYear !== undefined || (fields.status === 'Married' && saved?.results?.length)) return fields;
   const previous = recordObj.years?.[yearObj.year - 1];
   if (previous && phaseRollResults(recordObj, previous, 'marriage').some(({ hasBirth, title }) =>
     hasBirth ?? (title === 'Birth' || title === 'Birth · Tell the GM the result'))) fields.birthLastYear = 'on';
+  return fields;
+}
+
+function experienceFields(recordObj, yearObj, savedFields) {
+  const fields = { ...savedFields };
+  let knight;
+  let heir;
+  for (const { id, name, beneficiary } of experienceChecks(yearObj)) {
+    if (fields[id] !== undefined) continue;
+    const scores = beneficiary === 'Heir' ? (heir ??= heirScores(recordObj)) : (knight ??= totals(recordObj).abilities);
+    if (scores[name] !== undefined) fields[id] = String(scores[name]);
+  }
   return fields;
 }
 
@@ -126,7 +143,8 @@ export function phaseRollResults(recordObj, yearObj, groupStr) {
     }
     const title = groupStr === 'marriage' && result.title === 'You have a bride! Tell GM about the match'
       ? marriageMatchTitle : result.title;
-    return [{ ...result, title, name:beneficiary ? beneficiary + ' · ' + name : name }];
+    const detail = groupStr === 'marriage' ? result.detail.replace(/\bd(6|20) rolled (?=\d)/g, '1d$1 = ') : result.detail;
+    return [{ ...result, title, detail, name:beneficiary ? beneficiary + ' · ' + name : name }];
   });
 }
 

@@ -1,0 +1,42 @@
+import { describeEffect } from '../domain/playbook.mjs';
+import { tables } from '../domain/tables.mjs';
+import { escape as h } from './markup.mjs';
+
+export function eventTitle(chapterObj, submissionObj = chapterObj.resolved?.submission) {
+  if (chapterObj.id === '39' && chapterObj.step === 'marriage' && submissionObj?.variant === 'Married') return 'Lover';
+  return tables[chapterObj.id].title;
+}
+
+export function eventRollText(resultObj, submissionObj = resultObj.submission) {
+  if (resultObj.rolls?.length) return resultObj.rolls.map(abilityRollText).join('\n');
+  if (submissionObj?.key && !['Won', 'Lost', 'Other'].includes(submissionObj.key)) return '';
+  return (resultObj.rollDescription || '').replace(/(^|, )d(\d+) (\d+)(?: ([+−-]\d+) = (-?\d+))?(?=, |$)/g,
+    (_, prefix, die, face, modifier, total) =>
+      prefix + '1d' + die + (modifier?.replace('-', '−') || '') + ' = ' + (total ?? face));
+}
+
+function abilityRollText({ name, value, modifier, target, die, adjusted, outcome }) {
+  const score = modifier
+    ? value + (modifier > 0 ? ' + ' : ' − ') + Math.abs(modifier) + ' (target ' + target + ')'
+    : value;
+  return name + ' ' + score + ', 1d20 = ' + die +
+    (adjusted === die ? '' : ', adjusted roll ' + adjusted) + ' · ' + outcome;
+}
+
+export function eventResult(resolvedObj) {
+  const effects = resolvedObj.effects.map(describeEffect);
+  const checks = resolvedObj.checks.map(({ name, beneficiary }) => 'Experience check: ' + [beneficiary, name].filter(Boolean).join(' · '));
+  const hasRuling = resolvedObj.resolution?.note && resolvedObj.text === 'Gamemaster ruling recorded.';
+  return {
+    roll: eventRollText(resolvedObj),
+    text: effects.includes(resolvedObj.text) || hasRuling ? '' : resolvedObj.text,
+    entries: [...effects, ...checks]
+  };
+}
+
+export function eventResultMarkup(resolvedObj) {
+  const { roll, text, entries } = eventResult(resolvedObj);
+  return (roll ? '<p class="quiet">' + h(roll) + '</p>' : '') +
+    (text ? '<p class="break-text">' + h(text) + '</p>' : '') +
+    (entries.length ? '<ul class="result-list">' + entries.map((entry) => '<li>' + h(entry) + '</li>').join('') + '</ul>' : '');
+}

@@ -21,7 +21,8 @@ export function outcomeMarkup(entryObj, followFn = (id) => tableLink(id)) {
     return [rules.onWin.length && 'On a win, ' + rules.onWin.map((id) => followFn(id, id)).join(', '),
       rules.onLoss.length && 'On a loss, ' + rules.onLoss.map((id) => followFn(id, id)).join(', ')].filter(Boolean);
   });
-  return h(entryObj.text) + (entryObj.effects.length ? '<small class="hint">' + entryObj.effects.map((effect) => h(describeEffect(effect))).join(' · ') + '</small>' : '') +
+  const effects = entryObj.effects.map(describeEffect).filter((effect) => effect !== entryObj.text);
+  return h(entryObj.text) + (effects.length ? '<small class="hint">' + h(effects.join(' · ')) + '</small>' : '') +
     (checkText.length ? '<small class="hint">Experience checks · ' + h(checkText.join(' · ')) + '</small>' : '') +
     (follow.length ? '<small class="hint">Follow ' + follow.join(', ') + '</small>' : '') +
     (conditions.length ? '<small class="hint">' + conditions.join('. ') + '</small>' : '');
