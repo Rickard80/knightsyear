@@ -17,8 +17,6 @@ export function checkbox(labelStr, nameStr, checked) {
 export const tableLink = (idStr, textStr) => '<a href="#tables/' + encodeURIComponent(idStr) + '">' + escape(textStr || tables[idStr].title) + '</a>';
 export const switchYearLink = (year, labelStr = 'Campaign year ' + year) =>
   '<a class="year-link" href="#play/new" aria-label="Switch year, campaign year ' + escape(year) + '">' + escape(labelStr) + '</a>';
-export const folioSource = (tableObj) => tableObj.external ? (tableObj.page ? 'Reference · PDF p. ' + tableObj.page : 'GM reference') :
-  'PDF p. ' + tableObj.page + (/^\d+$/.test(tableObj.id) ? ' · Table ' + tableObj.id : '');
 export const targetId = (spec) => typeof spec === 'object' ? spec.id : String(spec);
 
 const motifs = Object.freeze({
@@ -60,7 +58,6 @@ const pageMotifs = Object.freeze({
   reference: 'scroll',
   knight: 'rider',
   tables: 'arch',
-  branches: 'birds',
   events: 'wheel'
 });
 

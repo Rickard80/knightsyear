@@ -19,11 +19,6 @@ export function referenceView(idStr = '', { showPaging = false } = {}) {
     '<div class="reference-grid" id="reference-grid">' + references.map(referenceButton).join('') + '</div>';
 }
 
-export function branchOverview() {
-  return coverMarkup({ page:'branches', title:'Branch Overview', lead:'Open an event and explore its possible results, follow-up tables, and endings.' }) +
-    '<branch-tree class="overview-list"></branch-tree>';
-}
-
 function referenceButton(tableObj) {
   const label = tableLabel(tableObj.id);
   return '<button type="button" class="reference-button" id="reference-button-' + h(tableObj.id) +

@@ -7,7 +7,7 @@ export function variantSteps(stepObj, prefixStr) {
   return Object.entries(stepObj.variants).flatMap(([name, step]) => variantSteps(step, [prefixStr, name].filter(Boolean).join(' · ')));
 }
 
-export function onward(entryObj) {
+function onward(entryObj) {
   return [...entryObj.next, ...(entryObj.repeat ? [entryObj.repeat] : [])].filter((spec) => tables[targetId(spec)]);
 }
 

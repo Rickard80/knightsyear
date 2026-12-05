@@ -34,20 +34,6 @@ export function beginYear(recordObj, year, modeStr) {
   return recordObj.years[key];
 }
 
-export function openYearlyBranch(yearObj, knightObj, roll = rollDie) {
-  const [groupIndex, index] = yearObj.cursor;
-  const group = yearObj.groups[groupIndex];
-  const opening = group?.chapters[index];
-  if (opening?.id !== 'yearly') return null;
-  const needsRoll = !opening.resolved;
-  if (needsRoll) {
-    resolveChapter({ group, index, knight:knightObj, submission:{ faces:[roll(20)] }, resolution:{} });
-  }
-  yearObj.cursor = nextCursor(yearObj, groupIndex, index);
-  const [nextGroup, nextChapter] = yearObj.cursor;
-  return { rolled: needsRoll, result: opening.resolved, next: yearObj.groups[nextGroup]?.chapters[nextChapter]?.id };
-}
-
 export function abilityRoll(value, modifier, die) {
   const target = value + modifier;
   const adjusted = target > 20 ? Math.min(20, die + target - 20) : die;

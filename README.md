@@ -12,7 +12,7 @@ Use the same address in the same browser profile to reopen a saved knight and ye
 
 ## Campaign rulings
 
-- A knight who missed the year starts with Summer Solo. Every knight then gets a Yearly Event, rolled on an unmodified d20 in the background. A 7 leads to Friend. The +2 Knight and +4 Landed modifiers on page 1 belong to Friend.
+- A knight who missed the year starts with Summer Solo. Roll an unmodified d20 for the Yearly Event using the app or enter a die result. A 7 leads to Friend. The +2 Knight and +4 Landed modifiers on page 1 belong to Friend.
 - Roll one d20 per listed ability. Each success or critical contributes one to the numbered result. Printed critical and fumble consequences apply separately. Basic d20 outcomes use the supplied 5.2 rulebook, printed pages 112–116.
 - Treat a trailing plus in `1d6+` or `2d6+` as an ordinary roll. Explicit amounts such as `2d6+6` still apply.
 - Each ability has one pending experience check. The sheet lists every source separately. Clear the checkbox when the check has been used at the table.
@@ -32,7 +32,7 @@ Run the rule and persistence tests with `node --test test/playbook.test.mjs`.
 
 ## Code layout
 
-The page controller in [app.mjs](js/app.mjs) connects browser events to the campaign record. Campaign rules and table data live in [domain](js/domain/), and [controllers](js/controllers/) handle knight, chapter, and Winter Phase actions. Browser storage and logging live in [platform](js/platform/), and page markup lives in [views](js/views/). Native [components](js/components/) handle the page covers, branch disclosure, and dice controls. [styles.css](styles.css) imports the shared and feature stylesheets, which use native CSS nesting.
+The page controller in [app.mjs](js/app.mjs) connects browser events to the campaign record. Campaign rules and table data live in [domain](js/domain/), and [controllers](js/controllers/) handle knight, chapter, and Winter Phase actions. Browser storage and logging live in [platform](js/platform/), and page markup lives in [views](js/views/). Native [components](js/components/) handle the page covers, event chapters, and dice controls. [styles.css](styles.css) imports the shared and feature stylesheets, which use native CSS nesting.
 
 ## Illustration
 

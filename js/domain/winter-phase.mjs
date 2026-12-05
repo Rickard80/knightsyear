@@ -5,7 +5,7 @@ export const phaseSteps = [
   {
     id:EVENT_STEP, number:1, title:'Solo Scenarios & Yearly Events', short:'Events & solos', pages:'1',
     sections:[
-      { text:'If you missed the year’s adventures, roll 1d6 on Summer Solo and follow the result. Ask the GM when a result needs a ruling, and report what happened.' },
+      { text:'If you missed the year’s adventures, roll 1d6 on Summer Solo and follow the result. Then roll 1d20 for your Yearly Event. If you attended, start with the Yearly Event. Ask the GM when a result needs a ruling, and report what happened.' },
     ]
   },
   {

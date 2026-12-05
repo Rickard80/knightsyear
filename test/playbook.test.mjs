@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { webcrypto } from 'node:crypto';
-import { abilityRoll, beginYear, blankRecord, createKnight, nextCursor, openYearlyBranch, preview, records,
+import { abilityRoll, beginYear, blankRecord, createKnight, nextCursor, preview, records,
   resolveChapter, setScore, totals, yearIsFinished } from '../js/domain/playbook.mjs';
 import { discordMessages } from '../js/views/discord-messages.mjs';
 import { loadRecord, saveRecord, storageKey } from '../js/platform/record-storage.mjs';
 import { tables } from '../js/domain/tables.mjs';
 import { folioOrnament } from '../js/views/markup.mjs';
-import { branchOverview, referenceView } from '../js/views/reference-views.mjs';
+import { referenceView } from '../js/views/reference-views.mjs';
 import { phaseLayout, phaseReference, guideStepMarkup } from '../js/views/phase-views.mjs';
 import { eventRecap, yearRecap } from '../js/views/event-views.mjs';
 import { knightSheet } from '../js/views/knight-sheet-view.mjs';
@@ -73,17 +73,19 @@ test('table references and continuations point to existing sources', () => {
   }
 });
 
-test('Yearly Events opens its branch once with an unmodified d20', () => {
-  const { record, year } = campaign();
+test('Yearly Events waits for a player roll and opens its branch with an unmodified d20', () => {
+  const { record, year, resolve } = campaign();
   record.knight.status = 'Landed';
-  const opening = openYearlyBranch(year, record.knight, (die) => {
-    assert.equal(die,20);
-    return 13;
-  });
-  assert.equal(opening.next,'37');
-  assert.equal(opening.result.rollDescription,'d20 13');
-  assert.deepEqual(year.cursor,[0,1]);
-  assert.equal(openYearlyBranch(year,record.knight,() => assert.fail('Unexpected reroll')),null);
+  const [{ chapters }] = year.groups;
+  assert.equal(chapters.length,1);
+  assert.equal(chapters[0].resolved,undefined);
+  assert.deepEqual(year.cursor,[0,0]);
+  const opening = resolve(0,0,{faces:[13]});
+  assert.equal(chapters[1].id,'37');
+  assert.equal(opening.rollDescription,'d20 13');
+  assert.deepEqual(nextCursor(year,0,0),[0,1]);
+  const reopened = loadRecord({getItem:() => JSON.stringify(record)});
+  assert.equal(beginYear(reopened,485,'yearly').groups[0].chapters[0].resolved.rollDescription,'d20 13');
   assert.deepEqual(year.groups.map(({id}) => id),['yearly']);
   const friend = preview({ id:'35',context:{} },record.knight,{faces:[2]});
   assert.equal(friend.rollDescription,'d6 2 +4 = 6');
@@ -91,7 +93,8 @@ test('Yearly Events opens its branch once with an unmodified d20', () => {
 
 test('a terminal reward resolves once, resumes, and reverses when its earlier result changes', () => {
   const { record, year, resolve } = campaign();
-  openYearlyBranch(year,record.knight,() => 1);
+  resolve(0,0,{faces:[1]});
+  year.cursor = nextCursor(year,0,0);
   const [{ chapters }] = year.groups;
   assert.equal(chapters[1].id,'34');
   resolve(0,1,{faces:[17]});
@@ -113,7 +116,7 @@ test('a terminal reward resolves once, resumes, and reverses when its earlier re
 test('a missed year starts with Summer Solo and reaches Yearly Events when it ends', () => {
   const { record, year, resolve } = campaign('missed');
   assert.deepEqual(year.groups.map(({id}) => id),['summer','yearly']);
-  assert.equal(openYearlyBranch(year,record.knight,() => assert.fail('Yearly Events rolled early')),null);
+  assert.equal(year.groups[1].chapters[0].resolved,undefined);
   const action = { alternative:true, key:'Generic at home' };
   const before = JSON.stringify(record);
   assert.equal(preview(year.groups[0].chapters[0],record.knight,action).entry.next[0],'5');
@@ -122,7 +125,9 @@ test('a missed year starts with Summer Solo and reaches Yearly Events when it en
   resolve(0,1,{faces:[1]},{checks:['Awareness','Awareness']});
   year.cursor = nextCursor(year,0,1);
   assert.deepEqual(year.cursor,[1,0]);
-  assert.equal(openYearlyBranch(year,record.knight,() => 13).next,'37');
+  assert.equal(year.groups[1].chapters[0].resolved,undefined);
+  resolve(1,0,{faces:[13]});
+  assert.equal(year.groups[1].chapters[1].id,'37');
   resolve(1,1,{faces:[7]});
   assert.equal(yearIsFinished(year),true);
   const history = records(record).filter(({ kind }) => kind === 'Check');
@@ -158,7 +163,7 @@ test('the Fight pool counts successes and keeps printed critical and fumble cons
 
 test('a pending consequence keeps its original modifier across a reload', () => {
   const { record, year, resolve } = campaign();
-  openYearlyBranch(year,record.knight,() => 1);
+  resolve(0,0,{faces:[1]});
   record.knight.status = 'Landed';
   const goodFortune = year.groups[0].chapters[1];
   goodFortune.pending = { faces:[13], tableBonus:10 };
@@ -172,7 +177,7 @@ test('a pending consequence keeps its original modifier across a reload', () => 
 
 test('the omitted Luck procedure requires a GM ruling and Discord splits long entries', () => {
   const { record, year, resolve } = campaign();
-  openYearlyBranch(year,record.knight,() => 1);
+  resolve(0,0,{faces:[1]});
   resolve(0,1,{faces:[10]});
   assert.throws(() => resolve(0,2,{key:'Record ruling'}),/Gamemaster/);
   resolve(0,2,{key:'Record ruling'},{note:'A long ruling. '.repeat(225)});
@@ -186,7 +191,7 @@ test('the omitted Luck procedure requires a GM ruling and Discord splits long en
 test('recorded events and the Discord recap show each consequence once', () => {
   const { record, year, resolve } = campaign();
   record.knight.status = 'Landed';
-  openYearlyBranch(year,record.knight,() => 16);
+  resolve(0,0,{faces:[16]});
   resolve(0,1,{faces:[1]});
   resolve(0,2,{variant:'Unwed',key:'Record loss'});
   savePhaseEntry(year,{id:'experience',note:'',complete:true});
@@ -204,6 +209,7 @@ test('recorded events and the Discord recap show each consequence once', () => {
     '### 9. Economy\nI bought a moat.'
   ].join('\n\n'));
   const journal = eventRecap(year);
+  assert.match(journal,/Yearly Events<\/span><\/summary><div class="details-body"><p class="quiet">1d20 = 16/);
   assert.equal(journal.match(/Lose a Love or Amor\./g).length,1);
   assert.match(journal,/<li>Lose a Love or Amor\.<\/li>/);
   assert.doesNotMatch(journal,/Record loss/);
@@ -211,7 +217,7 @@ test('recorded events and the Discord recap show each consequence once', () => {
 
 test('Bliss sends Good Fortune to the heir and keeps the award out of the knight’s totals', () => {
   const { record, year, resolve } = campaign();
-  openYearlyBranch(year,record.knight,() => 8);
+  resolve(0,0,{faces:[8]});
   resolve(0,1,{variant:'Married',rolls:[{name:'Love (Wife)',value:12,modifier:0,die:12}]});
   resolve(0,2,{faces:[4],bliss:4});
   assert.equal(year.groups[0].chapters[3].context.beneficiary,'Heir');
@@ -221,7 +227,7 @@ test('Bliss sends Good Fortune to the heir and keeps the award out of the knight
     [{kind:'Glory',beneficiary:'Heir',amount:500}]);
 });
 
-test('Saga Event offers the modified roll and records the result directly', async () => {
+test('Play offers an unmodified Yearly Event roll before the modified Saga Event roll', async () => {
   const originalElement = globalThis.HTMLElement;
   const originalRegistry = globalThis.customElements;
   const originalFormData = globalThis.FormData;
@@ -233,12 +239,25 @@ test('Saga Event offers the modified roll and records the result directly', asyn
   };
   try {
     const { BookChapter } = await import('../js/components/book-chapter.mjs');
-    const { record, year } = campaign();
+    const { record, year, resolve } = campaign();
     record.knight.status = 'Landed';
-    openYearlyBranch(year,record.knight,() => 13);
-    const component = new BookChapter().configure({
-      chapter:year.groups[0].chapters[1], knight:record.knight, groupTitle:'Yearly Events', year:year.year
+    const chapter = (index) => new BookChapter().configure({
+      chapter:year.groups[0].chapters[index], knight:record.knight, groupTitle:'Yearly Events', year:year.year
     });
+    const yearly = chapter(0);
+    assert.match(yearly.innerHTML,/<page-cover[^>]*><p class="kicker">.*Campaign year 485<\/a> · <a href="#tables\/yearly">View table<\/a><\/p><\/page-cover>/);
+    assert.match(yearly.innerHTML,/data-action="roll" data-prefix="face">Roll 1d20<\/button>/);
+    assert.match(yearly.innerHTML,/name="face0" value=""/);
+    assert.match(yearly.innerHTML,/Use entered roll/);
+    yearly.emit = (action, { submission, resolution }) => {
+      assert.equal(action,'resolve');
+      assert.equal(submission.tableBonus,0);
+      resolve(0,0,submission,resolution);
+    };
+    yearly.submitAction({dataset:{variant:''},values:[['face0','13']]});
+    assert.match(chapter(0).innerHTML,/1d20 = 13/);
+    const component = chapter(1);
+    assert.match(component.innerHTML,/<page-cover[^>]*><p class="kicker">.*Campaign year 485<\/a> · <a href="#tables\/37">table 37<\/a><\/p><\/page-cover>/);
     assert.match(component.innerHTML,/Roll 1d20\+10/);
     assert.doesNotMatch(component.innerHTML,/Table modifier|Preview|Copy for Discord/);
     const actions = [];
@@ -335,7 +354,7 @@ test('Play hides step actions until the applicable rolls are resolved', () => {
   assert.match(agingMarkup(),/data-roll-actions hidden><button[^>]*disabled>Roll aging/);
   assert.match(agingMarkup(),/2d6 rolled 3 \+ 3 = 6/);
 
-  openYearlyBranch(year,record.knight,() => 1);
+  resolve(0,0,{faces:[1]});
   resolve(0,1,{faces:[17]},{checks:['Awareness']});
   const [check] = experienceChecks(year);
   assert.equal(actionsHidden('experience'),true);
@@ -466,7 +485,7 @@ test('each shared household skill advances independently and only once per year'
 
 test('experience validates the whole batch and applies each event ability once', () => {
   const { record, year, resolve } = campaign();
-  openYearlyBranch(year,record.knight,() => 1);
+  resolve(0,0,{faces:[1]});
   resolve(0,1,{faces:[17]},{checks:['Awareness','Awareness','Merciful','Honor']});
   const [skill, trait, passion] = experienceChecks(year);
   assert.deepEqual([skill.kind, trait.kind, passion.kind], ['Skill','Trait','Passion']);
@@ -658,7 +677,7 @@ test('opening a reference shows its details and navigates in the same order as t
 test('page covers use distinct folio artwork for navigation, phase steps, and table topics', () => {
   const { record, year } = campaign();
   const empty = blankRecord();
-  const pages = [setupView(empty), setupView(empty, 'knight'), phaseReference(year), referenceView(), branchOverview(),
+  const pages = [setupView(empty), setupView(empty, 'knight'), phaseReference(year), referenceView(),
     eventRecap(year), yearRecap(record,year), ...phaseSteps.slice(1).map((step) => guideStepMarkup(year, step)),
     ...Object.keys(tables).map((id) => referenceView(id))];
 

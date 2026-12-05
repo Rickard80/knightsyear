@@ -1,12 +1,11 @@
 import './components/page-cover.mjs';
 import './components/book-chapter.mjs';
-import './components/branch-tree.mjs';
 import { applyChapterAction } from './controllers/chapter-actions.mjs';
 import { editHousehold, editHouseholdSkills, updateHouseholdField } from './controllers/household-actions.mjs';
 import { registerKnight, updateAbility, updateIdentity, updatePendingCheck, updateTotals } from './controllers/knight-actions.mjs';
 import { saveAgingScores, submitPhaseRoll, updatePhaseRollField, updateRollOutput } from './controllers/phase-actions.mjs';
 import { tables } from './domain/tables.mjs';
-import { beginYear, blankRecord, heirScores, knightName, nextCursor, openYearlyBranch, totals } from './domain/playbook.mjs';
+import { beginYear, blankRecord, heirScores, knightName, nextCursor, totals } from './domain/playbook.mjs';
 import { hasPendingPhaseRoll } from './domain/phase-rolls.mjs';
 import { EVENT_STEP, RECAP_STEP, currentPhaseStep, followingPhaseStep, phaseEntry, savePhaseEntry, selectPhaseStep } from './domain/winter-phase.mjs';
 import { isLocalhost } from './platform/location.mjs';
@@ -17,7 +16,7 @@ import { knightDeathText, knightSheet } from './views/knight-sheet-view.mjs';
 import { guideStepMarkup, phaseLayout, phaseReference } from './views/phase-views.mjs';
 import { isHouseholdEditing } from './views/phase-roll-views.mjs';
 import { abilityDatalist } from './views/record-markup.mjs';
-import { branchOverview, referenceView } from './views/reference-views.mjs';
+import { referenceView } from './views/reference-views.mjs';
 import { setupView } from './views/setup-view.mjs';
 
 const main = document.querySelector('main');
@@ -27,6 +26,7 @@ const confirmDialog = document.querySelector('#confirm-dialog');
 let record = blankRecord();
 let canSave = true;
 let tableBackSteps = history.state?.tableBackSteps ?? 0;
+let chapterBeforeReference;
 
 const currentRoute = () => {
   const [pageStr = '', detailStr = ''] = location.hash.slice(1).split('/');
@@ -56,12 +56,12 @@ function render({ focus = false } = {}) {
   }
   if (page === 'tables') {
     if (renderReferences(detail)) return;
-  } else if (page === 'branches') main.innerHTML = branchOverview();
-  else if (page === 'knight') {
+  } else if (page === 'knight') {
     const openSection = main.querySelector('.sheet-accordion details[open]')?.id;
     main.innerHTML = record.knight ? knightSheet(record, openSection) : setupView(record, page);
   } else if (page === 'reference') main.innerHTML = phaseReference(activeYear(), detail);
   else renderPlay(detail);
+  if (page !== 'tables') chapterBeforeReference = undefined;
   if (focus) focusHeadline();
   if (page === 'reference' && detail) document.getElementById('phase-' + detail)?.scrollIntoView({ block:'start' });
 }
@@ -83,7 +83,6 @@ function renderPlay(detailStr) {
 }
 
 function renderEvents(yearObj) {
-  resumeYearlyBranch(yearObj);
   const [groupIndex, chapterIndex] = yearObj.cursor;
   const group = yearObj.groups[groupIndex];
   const chapter = group?.chapters[chapterIndex];
@@ -94,26 +93,23 @@ function renderEvents(yearObj) {
   if (chapter) mountChapter({ year:yearObj, group, chapter });
 }
 
-function resumeYearlyBranch(yearObj) {
-  const opening = openYearlyBranch(yearObj, record.knight);
-  if (!opening) return;
-  trace(opening.rolled ? 'yearly auto-roll' : 'yearly branch resumed', {
-    year:yearObj.year, roll:opening.result.rollDescription, result:opening.result.text, next:tables[opening.next]?.title
-  });
-  save();
-}
-
 function mountChapter({ year:yearObj, group:groupObj, chapter:chapterObj }) {
+  const slot = main.querySelector('[data-chapter-slot]');
+  if (chapterBeforeReference?.model.chapter === chapterObj && chapterBeforeReference.model.knight === record.knight) {
+    slot.append(chapterBeforeReference);
+    return;
+  }
   const content = document.createElement('book-chapter');
   content.className = 'book-chapter';
   content.configure({ chapter:chapterObj, groupTitle:tables[groupObj.id].title, year:yearObj.year, knight:record.knight,
     scores:() => chapterObj.context.beneficiary === 'Heir' ? heirScores(record) : totals(record).abilities });
-  main.querySelector('[data-chapter-slot]').append(content);
+  slot.append(content);
 }
 
 function renderReferences(idStr) {
   const previous = main.querySelector('#reference-detail');
   if (previous?.dataset.reference === idStr || (!idStr && main.querySelector('#reference-grid'))) return false;
+  chapterBeforeReference = main.querySelector('book-chapter') || chapterBeforeReference;
   main.innerHTML = referenceView(idStr, { showPaging:isLocalhost() });
   if (main.querySelector('#reference-title')) {
     focusHeadline();
@@ -140,8 +136,8 @@ function onRouteChange(eventObj) {
 
   // Store the distance on each entry so browser Back, Forward, and reload keep its return destination.
   if (page === 'tables' && detail && history.state?.tableBackSteps === undefined) {
-    const fromNumberedTable = /^#tables\/\d+$/.test(new URL(eventObj.oldURL).hash);
-    const steps = fromNumberedTable ? (tableBackSteps ? tableBackSteps + 1 : 0) : 1;
+    const fromTable = /^#tables\/[^/]+$/.test(new URL(eventObj.oldURL).hash);
+    const steps = fromTable ? (tableBackSteps ? tableBackSteps + 1 : 0) : 1;
     history.replaceState({ ...history.state, tableBackSteps:steps }, '');
   }
   tableBackSteps = history.state?.tableBackSteps ?? 0;

@@ -1,7 +1,7 @@
 import { ability, abilityKind, tables } from '../domain/tables.mjs';
 import { abilityRoll, preview, statusModifier, stepFor } from '../domain/playbook.mjs';
 import { eventResultMarkup, eventRollText, eventTitle } from '../views/event-result.mjs';
-import { button, escape as h, numberField, option, yearCoverMarkup } from '../views/markup.mjs';
+import { button, escape as h, numberField, option, switchYearLink, tableLink, yearCoverMarkup } from '../views/markup.mjs';
 import { trace } from '../platform/trace.mjs';
 import { diceEntryMarkup, rollText } from './dice-entry.mjs';
 
@@ -36,7 +36,13 @@ export class BookChapter extends HTMLElement {
 
   render() {
     const { chapter, year } = this.model;
-    this.innerHTML = yearCoverMarkup({ title:eventTitle(chapter, this.submission || chapter.resolved?.submission), table:chapter.id, year }) +
+    const tableId = tables[chapter.id].sourceId || chapter.id;
+    const tableLabel = /^\d+$/.test(tableId) ? 'table ' + tableId : 'View table';
+    const yearLink = year == null ? '' : switchYearLink(year) + ' · ';
+    const kickerMarkup = '<p class="kicker">' + yearLink + tableLink(tableId, tableLabel) + '</p>';
+    this.innerHTML = yearCoverMarkup({
+      title:eventTitle(chapter, this.submission || chapter.resolved?.submission), table:chapter.id, kickerMarkup
+    }) +
       (chapter.context.instruction ? '<p class="notice">' + h(chapter.context.instruction) + '</p>' : '') +
       this.chapterBody() + '<p class="error" data-error role="alert" hidden></p><div data-resolution></div>';
     if (this.submission) this.showResultDetails();

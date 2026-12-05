@@ -63,6 +63,7 @@
 .reference-detail {
   width: min(100%, var(--reading));
   margin: 0 auto;
+  transform: translateY(calc(-1 * var(--space-lg)));
   padding: var(--space-lg);
   border-radius: var(--space-sm);
   background: var(--surface);
@@ -123,22 +124,8 @@
   }
 }
 
-.overview-list, .index-steps {
-  display: grid;
-  gap: var(--space-sm);
-}
-
-.branch-card {
-  scroll-margin: var(--space-md);
-}
-
 .index-steps {
-  margin-top: var(--space-md);
-}
-
-.branch-nodes {
   display: grid;
   gap: var(--space-sm);
-  padding-left: var(--space-md);
-  border-left: 1px solid var(--line);
+  margin-top: var(--space-md);
 }

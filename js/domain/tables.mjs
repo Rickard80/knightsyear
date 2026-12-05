@@ -1,5 +1,4 @@
 export const tables = {};
-export const eventIds = ['summer', 'yearly'];
 
 const aliases = {
   Aware: 'Awareness', Horse: 'Riding', Valor: 'Valorous', Valour: 'Valorous',
@@ -84,7 +83,7 @@ const ranked = ({ names: namesArr, results: resultsArr, critical, fumble = '6', 
 table('yearly', roll(20, [
   ['1–5', route(34, 'Good Fortune')], ['6–7', route(35, 'Friend')], ['8–12', route(36, 'Relations')],
   ['13', route(37, 'Saga Event')], ['14–15', route(38, 'Enemy')], ['16–20', route(39, 'Bad Fortune')]
-], null, 'Roll 1d20.'), 'Campaign ruling: a roll of 7 goes to Friend.');
+], null, 'Roll 1d20.'));
 
 table(34, roll(20, rows(
   result('Test Valorous.', [sub(34, 'valorous')]),

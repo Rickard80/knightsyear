@@ -210,7 +210,7 @@ main {
   }
 }
 
-main > :is(.cover, .form-stack, .overview-list, .sheet-accordion) {
+main > :is(.cover, .form-stack, .sheet-accordion) {
   width: min(100%, var(--reading));
   margin-inline: auto;
 }
@@ -342,7 +342,7 @@ details > :is(.details-body, .phase-accordion-body),
   }
 }
 
-:is(.branch-card, .phase-accordion) {
+.phase-accordion {
   text-align: start;
 
   & > summary {

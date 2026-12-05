@@ -8,7 +8,7 @@ import { phaseEntryForm } from './phase-views.mjs';
 export function chapterHistory(yearObj) {
   const [currentGroup, currentChapter] = yearObj.cursor;
   const links = yearObj.groups.flatMap((group, groupIndex) => group.chapters.map((chapter, chapterIndex) => {
-    if (chapter.id === 'yearly' || !chapter.resolved || (groupIndex === currentGroup && chapterIndex === currentChapter)) return '';
+    if (!chapter.resolved || (groupIndex === currentGroup && chapterIndex === currentChapter)) return '';
     const stage = chapter.step ? ' · ' + h(chapter.step.replaceAll('-', ' ')) : '';
     return '<li><button class="text-button" type="button" data-group="' + groupIndex +
       '" data-chapter="' + chapterIndex + '">' + h(eventTitle(chapter)) + stage + '</button></li>';
@@ -19,7 +19,7 @@ export function chapterHistory(yearObj) {
 
 function eventJournal(yearObj) {
   const chapters = yearObj.groups.flatMap((group, groupIndex) => group.chapters.map((chapter, chapterIndex) => {
-    if (!chapter.resolved || chapter.id === 'yearly') return '';
+    if (!chapter.resolved) return '';
     return '<details><summary><span class="folio-summary">' + folioOrnament(chapter.id,'mini') + h(eventTitle(chapter)) +
       '</span></summary><div class="details-body">' + eventResultMarkup(chapter.resolved) + '<button type="button" class="text-button" data-group="' +
       groupIndex + '" data-chapter="' + chapterIndex + '">Open chapter</button></div></details>';
