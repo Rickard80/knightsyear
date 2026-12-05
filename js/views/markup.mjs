@@ -21,7 +21,9 @@ export function checkbox(labelStr, nameStr, checked) {
   return '<label class="tick"><input type="checkbox" name="' + escape(nameStr) + '"' + (checked ? ' checked' : '') +
     '><span>' + escape(labelStr) + '</span></label>';
 }
-export const tableLink = (idStr, textStr) => '<a href="#tables/' + encodeURIComponent(idStr) + '">' + escape(textStr || tables[idStr].title) + '</a>';
+export const tableRoute = (idStr, stepStr) => 'tables/' + encodeURIComponent(idStr) + (stepStr ? '/' + encodeURIComponent(stepStr) : '');
+export const tableLink = (idStr, textStr, stepStr) =>
+  '<a href="#' + tableRoute(idStr, stepStr) + '">' + escape(textStr || tables[idStr].title) + '</a>';
 const namedTables = { summer:'Solo', yearly:'Yearly' };
 export const tableLabel = (idStr) => 'Table ' + (namedTables[idStr] ?? idStr);
 export const switchYearLink = (year, labelStr = 'Campaign year ' + year) =>

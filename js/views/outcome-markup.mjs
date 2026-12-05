@@ -7,20 +7,22 @@ export function variantSteps(stepObj, prefixStr) {
   return Object.entries(stepObj.variants).flatMap(([name, step]) => variantSteps(step, [prefixStr, name].filter(Boolean).join(' · ')));
 }
 
-function onward(entryObj) {
-  return [...entryObj.next, ...(entryObj.repeat ? [entryObj.repeat] : [])].filter((spec) => tables[targetId(spec)]);
+function followLink(spec) {
+  const id = targetId(spec);
+  return tableLink(id, spec.step?.replaceAll('-', ' '), spec.step);
 }
 
-export function outcomeMarkup(entryObj, followFn = (id) => tableLink(id)) {
+export function outcomeMarkup(entryObj) {
   const checkText = entryObj.checks.map(({ name, count, kind, condition }) =>
     count + ' ' + (name || kind || 'GM-assigned') + ' check' + (count === 1 ? '' : 's') + (condition ? ' (' + condition + ')' : ''));
-  const follow = onward(entryObj).map((spec) => followFn(targetId(spec), spec));
+  const follow = [...entryObj.next, ...(entryObj.repeat ? [entryObj.repeat] : [])]
+    .filter((spec) => tables[targetId(spec)]).map(followLink);
   const conditions = entryObj.next.flatMap((spec) => {
     const rules = spec.context?.followOnResult;
     if (!rules) return [];
-    const wins = rules.onWin.map((id) => followFn(id, id));
+    const wins = rules.onWin.map(followLink);
     if (rules.onWinHandoff) wins.push(h(rules.onWinHandoff.replace(/^./, (letter) => letter.toLowerCase())));
-    const losses = [...rules.onLoss.map((id) => followFn(id, id)), ...(rules.onLossEffects || []).map((effect) =>
+    const losses = [...rules.onLoss.map(followLink), ...(rules.onLossEffects || []).map((effect) =>
       h(describeEffect(effect).replace(/^./, (letter) => letter.toLowerCase())))];
     return [wins.length && 'On a win, ' + wins.join(', '),
       losses.length && 'On a loss, ' + losses.join(', ')].filter(Boolean);

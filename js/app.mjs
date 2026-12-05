@@ -33,9 +33,9 @@ let tableBackSteps = history.state?.tableBackSteps ?? 0;
 let chapterBeforeReference;
 
 const currentRoute = () => {
-  const [pageStr = '', detailStr = ''] = location.hash.slice(1).split('/');
+  const [pageStr = '', detailStr = '', stepStr = ''] = location.hash.slice(1).split('/');
   const isKnownPage = pageStr === 'tables' || navLinks.some((link) => link.dataset.view === pageStr);
-  return isKnownPage ? { page:pageStr, detail:detailStr } : { page:'play', detail:'' };
+  return isKnownPage ? { page:pageStr, detail:detailStr, step:stepStr } : { page:'play', detail:'' };
 };
 const activeYear = (recordObj = record) => recordObj.years[recordObj.activeYear];
 const isTableRoute = ({ page, detail }) => detail && (page === 'tables' || page === 'sandbox');
@@ -53,14 +53,14 @@ function start() {
 
 function render({ focus = false } = {}) {
   updateKnightBackground();
-  const { page, detail } = currentRoute();
+  const { page, detail, step } = currentRoute();
   let didFocus = false;
   for (const link of navLinks) {
     if (link.dataset.view === page) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }
   if (page === 'tables') {
-    if (renderReferences(detail)) return;
+    if (renderReferences(detail, step)) return;
   } else if (page === 'sandbox') {
     didFocus = renderSandbox(detail);
   } else if (page === 'knight') {
@@ -118,8 +118,9 @@ function renderEvents(yearObj) {
   const chapter = group?.chapters[chapterIndex];
   trace('chapter displayed', { ...chapterScope(yearObj, chapter),
     state:chapter?.pending ? 'awaiting details' : chapter?.resolved ? 'resolved' : chapter ? 'awaiting entry' : 'recap' });
-  const body = chapter ? '<div data-chapter-slot></div>' : eventRecap(yearObj);
-  main.innerHTML = phaseLayout(yearObj, body + chapterHistory(yearObj)) + abilityDatalist(totals(record).abilities);
+  const body = chapter ? '<section class="play-event"><div data-chapter-slot></div>' + chapterHistory(yearObj) + '</section>' :
+    eventRecap(yearObj);
+  main.innerHTML = phaseLayout(yearObj, body) + abilityDatalist(totals(record).abilities);
   if (chapter) mountChapter({ year:yearObj, group, chapter });
 }
 
@@ -136,11 +137,21 @@ function mountChapter({ year:yearObj, group:groupObj, chapter:chapterObj, record
   slot.append(content);
 }
 
-function renderReferences(idStr) {
+function renderReferences(idStr, stepStr) {
   const previous = main.querySelector('#reference-detail[data-reference]');
-  if (previous?.dataset.reference === idStr || (!idStr && main.querySelector('#reference-grid[data-index-page="tables"]'))) return false;
-  chapterBeforeReference = main.querySelector('book-chapter') || chapterBeforeReference;
-  main.innerHTML = referenceView(idStr, { showPaging:isLocalhost() });
+  const alreadyRendered = previous?.dataset.reference === idStr ||
+    (!idStr && main.querySelector('#reference-grid[data-index-page="tables"]'));
+  if (!alreadyRendered) {
+    chapterBeforeReference = main.querySelector('book-chapter') || chapterBeforeReference;
+    main.innerHTML = referenceView(idStr, { showPaging:isLocalhost() });
+  }
+  const heading = stepStr && document.getElementById(location.hash.slice(1));
+  if (heading) {
+    heading.focus({ preventScroll:true });
+    heading.scrollIntoView({ block:'start' });
+    return true;
+  }
+  if (alreadyRendered) return false;
   if (main.querySelector('#reference-title')) {
     focusHeadline();
     return true;

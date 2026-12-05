@@ -13,7 +13,7 @@ export function chapterHistory(yearObj) {
     return '<li><button class="text-button" type="button" data-group="' + groupIndex +
       '" data-chapter="' + chapterIndex + '">' + h(eventTitle(chapter)) + stage + '</button></li>';
   })).join('');
-  if (!links || yearIsFinished(yearObj)) return '';
+  if (!links || currentGroup < 0) return '';
   return '<details class="chapter-history"><summary>Previous event chapters</summary><ul>' + links + '</ul></details>';
 }
 

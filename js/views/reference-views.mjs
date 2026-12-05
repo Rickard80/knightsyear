@@ -1,7 +1,7 @@
 import { SANDBOX_BIRTH_YEAR, SANDBOX_YEAR } from '../domain/playbook.mjs';
 import { tables } from '../domain/tables.mjs';
 import { statusFields } from './knight-fields.mjs';
-import { escape as h, folioOrnament, coverMarkup, tableLabel, tableLink } from './markup.mjs';
+import { escape as h, folioOrnament, coverMarkup, tableLabel, tableLink, tableRoute } from './markup.mjs';
 import { outcomeMarkup, variantSteps } from './outcome-markup.mjs';
 
 const tableNumber = (idStr) => /^\d+$/.test(idStr) ? Number(idStr) : undefined;
@@ -70,6 +70,7 @@ function referencePaging(indexIdStr, labelStr, pageStr) {
 function tableSteps(tableObj) {
   return [...variantSteps(tableObj, ''), ...Object.entries(tableObj.steps).flatMap(([name, step]) =>
     variantSteps(step, name.replaceAll('-', ' ').replace(/^./, (letter) => letter.toUpperCase()))
+      .map(([title, variant], index) => [title, variant, index === 0 ? tableRoute(tableObj.id, name) : undefined])
   )];
 }
 
@@ -82,8 +83,8 @@ function referenceDetails(tableObj, showPaging) {
 }
 
 function referenceSteps(tableObj) {
-  return '<div class="index-steps">' + tableSteps(tableObj).map(([name, step]) =>
-    referenceStep({ name, step, tableId:tableObj.id })).join('') + '</div>';
+  return '<div class="index-steps">' + tableSteps(tableObj).map(([name, step, anchor]) =>
+    referenceStep({ name, step, anchor })).join('') + '</div>';
 }
 
 export function referenceHeader({ title, tableId, showPaging = false, sandboxYear }) {
@@ -101,11 +102,12 @@ const modifierText = {
   bliss: '+2 Love, +4 mutual Love', plunder: '+1 per selected plunder Trait', carry: 'Carry the plunder bonus'
 };
 
-function referenceStep({ name:nameStr, step:stepObj, tableId:tableIdStr }) {
+function referenceStep({ name:nameStr, step:stepObj, anchor:anchorStr }) {
   const rows = [...(stepObj.rows || []), ...(stepObj.special || [])];
-  return '<div>' + (nameStr ? '<h3>' + h(nameStr) + '</h3>' : '') + rollNotes(stepObj) +
+  const headingAttributes = anchorStr ? ' id="' + h(anchorStr) + '" tabindex="-1"' : '';
+  return '<div>' + (nameStr ? '<h3' + headingAttributes + '>' + h(nameStr) + '</h3>' : '') + rollNotes(stepObj) +
     (stepObj.instruction ? '<p>' + h(stepObj.instruction) + '</p>' : '') + stepFollowups(stepObj) +
-    (rows.length ? referenceRows(rows, tableIdStr) : '') + '</div>';
+    (rows.length ? referenceRows(rows) : '') + '</div>';
 }
 
 function rollNotes(stepObj) {
@@ -124,9 +126,8 @@ function stepFollowups(stepObj) {
   return notes.length ? '<p class="caption">' + notes.join(' ') + '</p>' : '';
 }
 
-function referenceRows(rowsArr, tableIdStr) {
-  const follow = (idStr, spec) => spec.step && idStr === tableIdStr ? h(spec.step.replaceAll('-', ' ')) : tableLink(idStr);
+function referenceRows(rowsArr) {
   return '<div class="table-wrap"><table><thead><tr><th scope="col">Roll or choice</th><th scope="col">Result</th></tr></thead><tbody>' +
-    rowsArr.map(([label, entry]) => '<tr><td>' + h(label) + '</td><td>' + outcomeMarkup(entry, follow) +
+    rowsArr.map(([label, entry]) => '<tr><td>' + h(label) + '</td><td>' + outcomeMarkup(entry) +
       '</td></tr>').join('') + '</tbody></table></div>';
 }

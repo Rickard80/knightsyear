@@ -1,7 +1,7 @@
-import { ability, abilityKind, tables } from '../domain/tables.mjs';
-import { abilityRoll, preview, statusModifier, stepFor } from '../domain/playbook.mjs';
-import { eventResultMarkup, eventRollText, eventTitle } from '../views/event-result.mjs';
-import { button, escape as h, numberField, option, switchYearLink, tableLabel, tableLink, yearCoverMarkup } from '../views/markup.mjs';
+import { ability, tables } from '../domain/tables.mjs';
+import { abilityRoll, describeEffect, preview, rolledEffect, statusModifier, stepFor } from '../domain/playbook.mjs';
+import { eventResultMarkup, eventRollText, eventTitle, rollNotice } from '../views/event-result.mjs';
+import { button, coverMarkup, escape as h, numberField, option, switchYearLink, tableLabel, tableLink } from '../views/markup.mjs';
 import { trace } from '../platform/trace.mjs';
 import { diceEntryMarkup, rollText } from './dice-entry.mjs';
 
@@ -47,10 +47,10 @@ export class BookChapter extends HTMLElement {
     const { chapter, year } = this.model;
     const table = tables[chapter.id];
     const tableId = table.sourceId || chapter.id;
-    const yearLink = year == null ? '' : switchYearLink(year);
+    const yearLink = year == null ? '' : switchYearLink(year, 'Year ' + year);
     const reference = table.retired && !table.sourceId ? '' : tableLink(tableId, tableLabel(tableId));
-    const kickerMarkup = '<p class="kicker">' + [yearLink, reference].filter(Boolean).join(' · ') + '</p>';
-    return yearCoverMarkup({ title:titleStr, table:chapter.id, kickerMarkup });
+    const kickerMarkup = '<p class="kicker">' + [reference, yearLink].filter(Boolean).join(' · ') + '</p>';
+    return coverMarkup({ title:titleStr, table:chapter.id, kickerMarkup });
   }
 
   chapterBody() {
@@ -61,64 +61,74 @@ export class BookChapter extends HTMLElement {
     const snapshot = this.entrySnapshot || (this.editing ? chapter.resolved?.submission : null);
     const isAlternative = this.alternative || (!this.editing && chapter.resolved?.submission.alternative);
     const original = stepFor(chapter, undefined, isAlternative);
-    const variant = snapshot?.variant || chapter.resolved?.submission.variant || (original.type === 'context' ? knight[original.field] : '');
+    const savedVariant = snapshot?.variant || chapter.resolved?.submission.variant || knight[original.field];
+    const variant = original.type !== 'context' ? '' :
+      (Object.hasOwn(original.variants, savedVariant) ? savedVariant : Object.keys(original.variants)[0]);
     const step = stepFor(chapter, variant, isAlternative);
     return this.entryMarkup({ original, step, variant, snapshot });
   }
 
   resolvedMarkup(resolvedObj) {
     return '<section class="result-box" aria-label="Result">' + eventResultMarkup(resolvedObj) +
-      '</section><div class="actions">' + button('Continue', 'next') +
-      button('Change result', 'edit', secondary) + '</div>';
+      '<div class="actions chapter-actions">' + button('Change result', 'edit', secondary) +
+      button('Continue', 'next') + '</div></section>';
   }
 
   entryMarkup({ original, step, variant, snapshot }) {
     const table = tables[this.model.chapter.id];
-    const canChoose = step.type === 'manual' || step.type === 'choice';
     return '<form class="form-stack" data-form="action" data-variant="' + h(variant) + '">' +
       (original.type === 'context' ? '<label class="field"><span>Situation</span><select name="variant">' + Object.keys(original.variants).map((name) => option(name, variant)).join('') + '</select></label>' : '') +
       '<div data-controls>' + this.controls(step, snapshot) + '</div>' +
-      '<div class="actions compact"><button class="button' + (canChoose ? '' : ' secondary') + '" data-submit-roll type="submit">' +
-      h(actionLabel(step)) + '</button>' +
-      (this.editing ? button('Cancel change', 'cancel', secondary) : '') + '</div>' +
+      (this.editing ? '<div class="actions">' + button('Cancel change', 'cancel', secondary) + '</div>' : '') +
       (table.note ? '<details><summary>Table notes</summary><div class="details-body">' + h(table.note) + '</div></details>' : '') +
       '</form>';
   }
 
   controls(stepObj, snapshotObj) {
     const instruction = stepObj.instruction || (stepObj.type === 'ability' ? 'Use the saved ability score and roll a d20.' : '');
-    return (instruction ? '<p>' + h(instruction) + '</p>' : '') + this.entryFields(stepObj, snapshotObj);
+    const usesTableDice = stepObj.type === 'die' || stepObj.type === 'sample';
+    const usesAbilityDice = stepObj.type === 'ability' || stepObj.type === 'pool';
+    const submit = entrySubmit(stepObj);
+    const instructions = instruction ? '<p class="chapter-instruction">' + h(instruction) + '</p>' : '';
+    if (usesTableDice) return instructions + this.tableDiceFields(stepObj, snapshotObj, submit);
+    if (usesAbilityDice) return instructions + this.abilityFields(stepObj, snapshotObj, submit);
+    return instructions + this.choiceFields(stepObj, snapshotObj) +
+      '<div class="actions chapter-actions">' +
+      (this.alternative ? button('Use dice instead', 'normal', secondary) : '') + submit + '</div>';
   }
 
-  entryFields(stepObj, snapshotObj) {
-    if (stepObj.type === 'die' || stepObj.type === 'sample') return this.tableDiceFields(stepObj, snapshotObj);
-    if (stepObj.type === 'choice' || stepObj.type === 'manual') return this.choiceFields(stepObj, snapshotObj);
-    if (stepObj.type !== 'ability' && stepObj.type !== 'pool') return '';
-
-    const cards = Array.from({ length:stepObj.rollsAllowed || 1 }, (_, index) =>
-      this.abilityCard(stepObj, index, snapshotObj?.rolls?.[index])).join('');
-    const batch = stepObj.rollsAllowed > 1 ? button('Roll all abilities', 'roll-all') + '<p class="hint">' + this.scoreSaveHint() + '</p>' : '';
-    return cards + batch + (stepObj.type === 'pool' ?
-      '<p class="hint">Each success or critical adds 1 to the result row. Criticals and fumbles are recorded separately.</p>' : '');
+  abilityFields(stepObj, snapshotObj, submitMarkup) {
+    const count = stepObj.rollsAllowed || 1;
+    const indexes = Array.from({ length:count }, (_, index) => index);
+    const cards = indexes.map((index) => this.abilityCard(stepObj, index, snapshotObj?.rolls?.[index])).join('');
+    const dice = indexes.map((index) => diceEntryMarkup({
+      die:20, count:1, prefix:'abilityDie' + index + '-', values:[snapshotObj?.rolls?.[index]?.die],
+      showButton:false, manualLabel:count > 1 ? 'Ability ' + (index + 1) + ' · d20' : 'd20'
+    })).join('');
+    const hints = indexes.map((index) => '<p class="hint" data-roll-hint="' + index + '"></p>').join('');
+    return '<div class="roll-setup"><div class="ability-setup">' + cards + '</div><p class="hint">' + this.scoreSaveHint() + '</p></div>' +
+      '<div class="roll-controls">' + button(count > 1 ? 'Roll all abilities' : 'Roll 1d20', 'roll-all') +
+      '<div class="dice-entry">' + dice + submitMarkup + '</div><div class="ability-roll-hints">' + hints + '</div></div>' +
+      (stepObj.type === 'pool' ?
+        '<p class="hint">Each success or critical adds 1 to the result row. Criticals and fumbles are recorded separately.</p>' : '');
   }
 
-  tableDiceFields(stepObj, snapshotObj) {
+  tableDiceFields(stepObj, snapshotObj, submitMarkup) {
     const { chapter, knight } = this.model;
     const bonus = statusModifier(knight, chapter, stepObj, rollOptions(snapshotObj));
     const gmChoiceLabel = chapter.id === 'summer' ? 'GM chooses solo' : 'GM chooses result';
-    return modifierFields({ step:stepObj, chapter, snapshot:snapshotObj }) +
-      diceEntryMarkup({ die:stepObj.die, count:stepObj.count, prefix:'face', values:snapshotObj?.faces, bonus }) +
+    const setup = modifierFields({ step:stepObj, chapter, knight, snapshot:snapshotObj, bonus });
+    return (setup ? '<div class="roll-setup">' + setup + '</div>' : '') +
+      diceEntryMarkup({ die:stepObj.die, count:stepObj.count, prefix:'face', values:snapshotObj?.faces, bonus, submitMarkup }) +
       (stepObj.alternative ? '<div class="actions">' + button(gmChoiceLabel, 'alternative', secondary) + '</div>' : '');
   }
 
   choiceFields(stepObj, snapshotObj) {
     const { rows } = stepObj;
-    const selected = snapshotObj?.key || (rows.length === 1 ? rows[0][0] : '');
+    const selected = snapshotObj?.key || (stepObj.type === 'choice' || rows.length === 1 ? rows[0][0] : '');
     const showTable = stepObj.type === 'choice' && rows.length > 1;
     const control = rows.length === 1 ? '<input type="hidden" name="choice" value="' + h(selected) + '">' : choiceControl(rows, selected, 'Choice');
-    return control +
-      (this.alternative ? '<div class="actions">' + button('Use dice instead', 'normal', secondary) + '</div>' : '') +
-      (showTable ? choicePreview(rows) : '');
+    return control + (showTable ? choicePreview(rows) : '');
   }
 
   abilityCard(stepObj, index, previousObj) {
@@ -126,15 +136,14 @@ export class BookChapter extends HTMLElement {
     const choices = (stepObj.type === 'ability' || stepObj.rollsAllowed !== names.length) ? names : [names[index]];
     const pool = choices.flatMap((name) => specialAbilities[name]?.length ? specialAbilities[name] : [name]);
     const selected = pool.length === 1 ? pool[0] : (previousObj?.name || '');
-    const isBatch = stepObj.rollsAllowed > 1;
-    return '<fieldset class="ability-card' + (isBatch ? ' ability-card-batch' : '') + '" data-ability-card="' + index + '"><legend>' +
-      h(names.length > 1 && pool.length === 1 ? pool[0] : 'Ability ' + (index + 1)) + '</legend>' +
+    const slot = 'Ability ' + (index + 1);
+    const legend = selected && pool.length === 1 ? (stepObj.rollsAllowed > 1 ? slot + ' · ' + selected : selected) : slot;
+    return '<fieldset class="ability-card" data-ability-card="' + index + '"><legend>' + h(legend) + '</legend>' +
       (pool.length > 1 ? '<label class="field"><span>Ability to use</span><select name="ability' + index + '" required>' + option('', selected, 'Choose an ability') +
         pool.map((name) => option(name, selected)).join('') + '</select></label>' : '<input type="hidden" name="ability' + index + '" value="' + h(selected) + '">') +
       '<div class="ability-card-fields"><div data-score-fields>' + this.scoreFields(selected, index, previousObj?.value, previousObj?.name) + '</div>' +
-      '<div class="ability-meta"><div class="small-field">' + numberField('Modifier', 'modifier' + index, previousObj?.modifier ?? this.model.chapter.context.modifier ?? 0, 'required') +
-      '</div>' + diceEntryMarkup({ die:20, count:1, prefix:'abilityDie' + index + '-', values:[previousObj?.die], showButton:!isBatch }) +
-      '</div></div><p class="hint" data-roll-hint></p></fieldset>';
+      numberField('Modifier', 'modifier' + index, previousObj?.modifier ?? this.model.chapter.context.modifier ?? 0, 'required') +
+      '</div></fieldset>';
   }
 
   scoreFields(nameStr, index, value, previousNameStr) {
@@ -148,9 +157,8 @@ export class BookChapter extends HTMLElement {
 
   scoreInput(nameStr, index, value) {
     const saved = value ?? this.scoreFor(nameStr);
-    return '<div class="ability-meta">' + numberField('Saved ' + (nameStr ? abilityKind(nameStr) : 'ability') + ' score' + (nameStr ? ' · ' + nameStr : ''),
-      'score' + index, saved ?? '', 'min="0" max="9007199254740991" required data-score="' + index + '"') +
-      '<small class="hint">' + this.scoreSaveHint() + '</small></div>';
+    return numberField('Saved score', 'score' + index, saved ?? '',
+      'min="0" max="9007199254740991" required data-score="' + index + '"');
   }
 
   scoreSaveHint() {
@@ -175,13 +183,19 @@ export class BookChapter extends HTMLElement {
         const form = input.form;
         form.querySelector('[data-extra-score]').innerHTML = this.extraScoreField(form.elements.extraKind.value, form.elements.extraLabel.value);
       }
+      if (input.name === 'effectName' || input.name.startsWith('effectDie')) this.updateConsequence(input.form);
       return;
     }
     if (input.name === 'variant') return;
     this.error('');
     if (['bliss','plunder','beneficiaryStatus'].includes(input.name)) this.updateDiceLabel(input.form);
     const card = input.closest('[data-ability-card]');
-    if (!card) return;
+    if (!card) {
+      if (input.name.startsWith('abilityDie')) {
+        input.form.querySelectorAll('[data-ability-card]').forEach((card, index) => this.updateRollHint(card, index));
+      }
+      return;
+    }
     const index = Number(card.dataset.abilityCard);
     if (input.name === 'custom' + index) {
       card.querySelector('[data-named-score]').innerHTML = this.scoreInput(ability(input.value.trim()), index);
@@ -215,9 +229,6 @@ export class BookChapter extends HTMLElement {
     const step = stepFor(this.model.chapter, variantStr);
     this.log('situation selected', { situation:variantStr });
     form.querySelector('[data-controls]').innerHTML = this.controls(step);
-    const submit = form.querySelector('[data-submit-roll]');
-    submit.textContent = actionLabel(step);
-    submit.classList.toggle('secondary', step.type !== 'choice' && step.type !== 'manual');
     this.error('');
   }
 
@@ -227,10 +238,10 @@ export class BookChapter extends HTMLElement {
 
   updateRollHint(card, index) {
     const name = this.cardName(card, index);
-    const die = card.querySelector('[data-die]').valueAsNumber;
+    const die = card.form.elements['abilityDie' + index + '-0'].valueAsNumber;
     const modifier = card.querySelector('[name="modifier' + index + '"]').valueAsNumber;
     const value = card.querySelector('[data-score]')?.valueAsNumber;
-    const field = card.querySelector('[data-roll-hint]');
+    const field = card.form.querySelector('[data-roll-hint="' + index + '"]');
     field.textContent = name && Number.isInteger(die) && die >= 1 && die <= 20 && Number.isInteger(value) && Number.isInteger(modifier) ?
       'Target ' + (value + modifier) + ' · ' + abilityRoll(value, modifier, die).outcome : '';
   }
@@ -284,17 +295,17 @@ export class BookChapter extends HTMLElement {
 
   rollDigitally(control) {
     const form = control.form;
-    const isTableRoll = form.dataset.form === 'action';
-    const isBatch = control.dataset.action === 'roll-all';
-    if (isTableRoll && !this.canRoll(form)) return;
-    if (isBatch && !this.hasDistinctAbilities(form)) {
+    const isEntryRoll = form.dataset.form === 'action';
+    const rollsAbilities = control.dataset.action === 'roll-all';
+    if (isEntryRoll && !this.canRoll(form)) return;
+    if (rollsAbilities && !this.hasDistinctAbilities(form)) {
       this.error('Choose different abilities for the rolls.');
       return;
     }
-    const entries = isBatch ? [...form.querySelectorAll('dice-entry')] : [control.closest('dice-entry')];
+    const entries = rollsAbilities ? [...form.querySelectorAll('dice-entry')] : [control.closest('dice-entry')];
     const rolled = entries.flatMap((entry) => entry.roll());
     this.log('digital dice rolled', { fields:rolled.map(({ field }) => field), dice:rolled.map(({ sides, value }) => ({ sides, value })) });
-    if (isTableRoll && [...form.elements].every((field) => !field.validity || field.validity.valid)) form.requestSubmit();
+    if (isEntryRoll && [...form.elements].every((field) => !field.validity || field.validity.valid)) form.requestSubmit();
   }
 
   canRoll(scope) {
@@ -394,10 +405,23 @@ export class BookChapter extends HTMLElement {
     const candidates = candidateSelect(resultObj.choices, this.submission.candidate ?? 0, step.type === 'sample');
     const roll = eventRollText(resultObj, this.submission);
     this.candidate = resultObj;
-    this.querySelector('[data-resolution]').innerHTML = '<section class="result-box" aria-label="Result"><h2 tabindex="-1">Result</h2>' +
-      (roll ? '<p class="quiet">' + h(roll) + '</p>' : '') + candidates +
-      (resultObj.entry.text === 'Gamemaster ruling recorded.' ? '' : '<p>' + h(resultObj.entry.text) + '</p>') +
+    this.querySelector('[data-resolution]').innerHTML = '<section class="result-box" aria-labelledby="event-result-title">' +
+      '<h2 id="event-result-title" tabindex="-1">Result</h2>' + rollNotice(roll) + candidates +
+      (resultObj.entry.text === 'Gamemaster ruling recorded.' ? '' : '<p class="event-outcome">' + h(resultObj.entry.text) + '</p>') +
       this.resolutionForm({ entry:resultObj.entry, previous, needsRuling:resultObj.entry.ruling || step.type === 'manual' }) + '</section>';
+    if (resultObj.entry.dice) this.updateConsequence(this.querySelector('[data-form="resolution"]'));
+  }
+
+  updateConsequence(form) {
+    const { entry } = this.candidate;
+    const dice = [...form.querySelectorAll('input[data-die]')];
+    const name = form.elements.effectName?.value.trim();
+    const notice = form.querySelector('[data-consequence]');
+    const ready = dice.every((die) => die.validity.valid) && (!entry.nameEffect || name);
+    notice.hidden = !ready;
+    notice.textContent = ready ? describeEffect(rolledEffect(entry, {
+      effectFaces:dice.map((die) => die.valueAsNumber), effectName:name
+    })) : '';
   }
 
   selectCandidate(candidate) {
@@ -409,11 +433,12 @@ export class BookChapter extends HTMLElement {
   }
 
   resolutionForm({ entry:entryObj, previous:previousObj, needsRuling }) {
-    return '<form class="form-stack" data-form="resolution">' +
+    return '<form data-form="resolution"><div class="form-stack">' +
       effectFields(entryObj, previousObj, this.affectedScoreFields(entryObj, previousObj)) + awardFields(entryObj.checks, previousObj?.awardFields) +
       (needsRuling ? this.rulingFields(entryObj, previousObj) : '') +
-      '<div class="actions compact"><button class="button" type="submit">Record result</button>' +
-      button(this.editing ? 'Cancel change' : 'Change entry', 'reopen-result', secondary) + '</div></form>';
+      '</div><div class="actions chapter-actions">' +
+      button(this.editing ? 'Cancel change' : 'Change entry', 'reopen-result', secondary) +
+      '<button class="button" type="submit">Record result</button></div></form>';
   }
 
   missingAffectedScores(entryObj) {
@@ -515,18 +540,29 @@ function actionLabel(stepObj) {
   return stepObj.type === 'pool' || stepObj.count > 1 ? 'Use entered rolls' : 'Use entered roll';
 }
 
+function entrySubmit(stepObj) {
+  const isChoice = stepObj.type === 'choice' || stepObj.type === 'manual';
+  return '<button class="button' + (isChoice ? '' : ' secondary') + '" data-submit-roll type="submit">' +
+    h(actionLabel(stepObj)) + '</button>';
+}
+
 function choiceControl(rowsArr, selectedStr, headingStr) {
   return '<label class="field"><span>' + h(headingStr) + '</span><select name="choice" required>' + option('', selectedStr, 'Choose a result') +
     rowsArr.map(([label]) => option(label, selectedStr)).join('') + '</select></label>';
 }
 
-function modifierFields({ step:stepObj, chapter:chapterObj, snapshot:snapshotObj }) {
-  if (chapterObj.context.beneficiary && ['knightStatus','fortune','questing'].includes(stepObj.modifier)) {
+function modifierFields({ step:stepObj, chapter:chapterObj, knight:knightObj, snapshot:snapshotObj, bonus }) {
+  const usesStatus = ['knightStatus','fortune','questing'].includes(stepObj.modifier);
+  if (chapterObj.context.beneficiary && usesStatus) {
     const choices = stepObj.modifier === 'questing' ? [['Knight','Knight +2'],['Round Table','Round Table +4']] :
       stepObj.modifier === 'fortune' ? [['Knight','Knight +5'],['Landed','Landed +10']] : [['Knight','Knight +2'],['Landed','Landed +4']];
     return '<label class="field"><span>Heir’s status</span><select name="beneficiaryStatus" required>' +
       option('', snapshotObj?.beneficiaryStatus, 'Choose the heir’s status') +
       choices.map(([value,label]) => option(value, snapshotObj?.beneficiaryStatus, label)).join('') + '</select></label>';
+  }
+  if (usesStatus) {
+    const source = stepObj.modifier === 'questing' ? (knightObj.roundTable ? 'Round Table' : 'Quest bonus') : knightObj.status;
+    return '<p class="roll-modifier">+' + bonus + ' · ' + h(source) + '</p>';
   }
   if (stepObj.modifier === 'bliss') {
     return '<label class="field"><span>Love modifier</span><select name="bliss">' +
@@ -568,6 +604,7 @@ function effectFields(entryObj, previousObj, scoreFieldsStr) {
   if (!entryObj.dice) return nameField + scoreFieldsStr;
   return nameField + scoreFieldsStr + '<fieldset><legend>Consequence roll</legend>' +
     diceEntryMarkup({ die:entryObj.dice.die, count:entryObj.dice.count, prefix:'effectDie', values:previousObj?.effectFaces }) +
+    '<output class="notice roll-notice" data-consequence hidden></output>' +
     '</fieldset>';
 }
 

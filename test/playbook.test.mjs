@@ -191,7 +191,7 @@ test('a saved Luck chapter keeps its GM ruling and Discord splits long entries',
   assert(messages.every((message) => !message.includes('**Yearly Events**')));
 });
 
-test('a Conquest Fight hands Luck to the GM only on a win and keeps the Fight rewards', () => {
+test('a Conquest Fight hands Luck to the GM on a win and keeps the Fight rewards and queued follow-ups', () => {
   for (const wins of [true, false]) {
     const { year, resolve } = campaign();
     const [group] = year.groups;
@@ -204,12 +204,52 @@ test('a Conquest Fight hands Luck to the GM only on a win and keeps the Fight re
     if (wins) {
       assert.match(result.text, /Report to the GM for a Luck roll\./);
       assert.ok(result.effects.some(({ kind, amount }) => kind === 'Glory' && amount === 50));
-      assert.equal(group.chapters.length, 2);
+      assert.equal(group.chapters[2].id, '35');
+      assert.equal(group.chapters.length, 3);
     } else {
       assert.doesNotMatch(result.text, /Luck/);
       assert.equal(group.chapters[2].step, 'lose');
     }
   }
+});
+
+test('Loot resolves both bonus rolls with the plunder modifier even when the first reports Luck', () => {
+  const { record, year, resolve } = campaign();
+  const [{ chapters }] = year.groups;
+  resolve(0,0,{faces:[1]});
+  resolve(0,1,{faces:[1]});
+  resolve(0,2,{faces:[6],plunder:['Cruel','Selfish']});
+  resolve(0,3,{faces:[5]});
+  assert.deepEqual(nextCursor(year,0,3),[0,4]);
+  assert.match(resolve(0,4,{faces:[3]}).text,/Report to the GM for a Luck roll/);
+  year.cursor = nextCursor(year,0,4);
+  assert.deepEqual(year.cursor,[0,5]);
+  assert.equal(yearIsFinished(year),false);
+
+  const restored = loadRecord({ getItem:() => JSON.stringify(record) });
+  const restoredYear = restored.years[485];
+  const [group] = restoredYear.groups;
+  const secondRoll = group.chapters[5];
+  assert.equal(secondRoll.step,'bonus');
+  assert.notEqual(chapters[4].idempotencyKey,secondRoll.idempotencyKey);
+  const result = resolveChapter({ group, index:5, knight:restored.knight, submission:{ faces:[1] }, resolution:{} });
+  assert.equal(result.rollDescription,'d6 1 +2 = 3');
+  assert.ok(result.effects.some(({ label }) => label === 'Courser, tack and gear'));
+  assert.equal(yearIsFinished(restoredYear),true);
+});
+
+test('a follow-up resolves its own consequence before the next queued table', () => {
+  const { year, resolve } = campaign();
+  const [{ chapters }] = year.groups;
+  chapters[0].id = '10';
+  const roll = (name, die) => ({ name, die, value:10, modifier:0 });
+  resolve(0,0,{variant:'Courting',rolls:[roll('Devotion',20), roll('Chaste',15)]},{note:'GM resolved the negative shield.'});
+  assert.equal(chapters[1].id,'6');
+  resolve(0,1,{faces:[5]});
+  assert.equal(chapters[2].id,'13');
+  resolve(0,2,{rolls:['Honor','Temperate','Valorous'].map((name) => roll(name,15))});
+  assert.equal(chapters[3].id,'47');
+  assert.deepEqual(nextCursor(year,0,2),[0,3]);
 });
 
 test('recorded events and the Discord recap show each consequence once', () => {
@@ -233,7 +273,7 @@ test('recorded events and the Discord recap show each consequence once', () => {
     '### 9. Economy\nI bought a moat.'
   ].join('\n\n'));
   const journal = eventRecap(year);
-  assert.match(journal,/Yearly Events<\/span><\/summary><div class="details-body"><p class="quiet">1d20 = 16/);
+  assert.match(journal,/Yearly Events<\/span><\/summary><div class="details-body"><p class="notice roll-notice">1d20 = 16/);
   assert.equal(journal.match(/Lose a Love or Amor\./g).length,1);
   assert.match(journal,/<li>Lose a Love or Amor\.<\/li>/);
   assert.doesNotMatch(journal,/Record loss/);
@@ -269,23 +309,25 @@ test('Play offers an unmodified Yearly Event roll before the modified Saga Event
       chapter:year.groups[0].chapters[index], knight:record.knight, groupTitle:'Yearly Events', year:year.year
     });
     const yearly = chapter(0);
-    assert.match(yearly.innerHTML,/<page-cover[^>]*><p class="kicker">.*Campaign year 485<\/a> · <a href="#tables\/yearly">Table Yearly<\/a><\/p><\/page-cover>/);
+    assert.match(yearly.innerHTML,/<page-cover[^>]*><p class="kicker"><a href="#tables\/yearly">Table Yearly<\/a> · <a[^>]*>Year 485<\/a><\/p>/);
     const missed = campaign('missed');
     const solo = new BookChapter().configure({ chapter:missed.year.groups[0].chapters[0], knight:missed.record.knight, year:485 });
-    assert.match(solo.innerHTML,/<p class="kicker">.*<a href="#tables\/summer">Table Solo<\/a><\/p>/);
+    assert.match(solo.innerHTML,/<p class="kicker"><a href="#tables\/summer">Table Solo<\/a> · <a[^>]*>Year 485<\/a><\/p>/);
     assert.match(yearly.innerHTML,/data-action="roll" data-prefix="face">Roll 1d20<\/button>/);
     assert.match(yearly.innerHTML,/name="face0" value=""/);
-    assert.match(yearly.innerHTML,/Use entered roll/);
+    assert.match(yearly.innerHTML,/data-prefix="face">Roll 1d20<\/button><div class="dice-entry">.*data-submit-roll type="submit">Use entered roll/);
     yearly.emit = (action, { submission, resolution }) => {
       assert.equal(action,'resolve');
       assert.equal(submission.tableBonus,0);
       resolve(0,0,submission,resolution);
     };
     yearly.submitAction({dataset:{variant:''},values:[['face0','13']]});
-    assert.match(chapter(0).innerHTML,/1d20 = 13/);
+    assert.match(chapter(0).innerHTML,/<p class="notice roll-notice">1d20 = 13<\/p>/);
+    assert.match(chapter(0).innerHTML,/data-action="edit">Change result<\/button>.*data-action="next">Continue<\/button>/);
     const component = chapter(1);
-    assert.match(component.innerHTML,/<page-cover[^>]*><p class="kicker">.*Campaign year 485<\/a> · <a href="#tables\/37">Table 37<\/a><\/p><\/page-cover>/);
+    assert.match(component.innerHTML,/<page-cover[^>]*><p class="kicker"><a href="#tables\/37">Table 37<\/a> · <a[^>]*>Year 485<\/a><\/p>/);
     assert.match(component.innerHTML,/Roll 1d20\+10/);
+    assert.match(component.innerHTML,/<p class="roll-modifier">\+10 · Landed<\/p>/);
     assert.doesNotMatch(component.innerHTML,/Table modifier|Preview|Copy for Discord/);
     const actions = [];
     component.emit = (action, data) => actions.push({action,...data});
@@ -297,6 +339,30 @@ test('Play offers an unmodified Yearly Event roll before the modified Saga Event
     globalThis.HTMLElement = originalElement;
     globalThis.customElements = originalRegistry;
     globalThis.FormData = originalFormData;
+  }
+});
+
+test('a table choice preselects its first option and preserves a recorded selection when editing', async () => {
+  const originalElement = globalThis.HTMLElement;
+  const originalRegistry = globalThis.customElements;
+  globalThis.HTMLElement = class {};
+  globalThis.customElements = { define() {} };
+  try {
+    const { BookChapter } = await import('../js/components/book-chapter.mjs');
+    const { record, year, resolve } = campaign();
+    const [{ chapters }] = year.groups;
+    chapters[0].id = '2';
+    resolve(0,0,{faces:[5]});
+    const model = { chapter:chapters[1], knight:record.knight };
+    const component = new BookChapter().configure(model);
+    assert.match(component.innerHTML,/<option value="Amuse" selected>Amuse<\/option>/);
+    resolve(0,1,{key:'Garrison'});
+    component.editing = true;
+    component.render();
+    assert.match(component.innerHTML,/<option value="Garrison" selected>Garrison<\/option>/);
+  } finally {
+    globalThis.HTMLElement = originalElement;
+    globalThis.customElements = originalRegistry;
   }
 });
 
@@ -800,6 +866,13 @@ test('opening a reference shows its details and navigates in the same order as t
   assert.doesNotMatch(referenceView('34'),/data-reference-page/);
   assert.match(referenceView('34'),/data-action="back-from-reference" aria-label="Back" title="Back"><svg/);
   assert.match(referenceView('manor'),/data-index-reference="22"/);
+});
+
+test('references link each follow-up to its table or section', () => {
+  const loot = referenceView('9');
+  assert.match(loot,/id="tables\/9\/bonus" tabindex="-1">Bonus<\/h3>/);
+  assert.match(loot,/Follow <a href="#tables\/9\/bonus">bonus<\/a>, <a href="#tables\/9\/bonus">bonus<\/a>/);
+  assert.match(referenceView('10'),/Follow <a href="#tables\/5">Generic<\/a>, <a href="#tables\/43">Proposal<\/a>/);
 });
 
 test('page covers use distinct folio artwork for navigation, phase steps, and table topics', () => {

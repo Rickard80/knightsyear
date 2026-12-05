@@ -237,7 +237,7 @@ export function finalEffects(chapterObj, entryObj, resolutionObj, labelStr) {
   return beneficiary ? recorded.map((effect) => ({ ...effect, beneficiary })) : recorded;
 }
 
-function rolledEffect(entryObj, resolutionObj) {
+export function rolledEffect(entryObj, resolutionObj) {
   const { effect, die, count, multiplier = 1, add = 0 } = entryObj.dice;
   const faces = resolutionObj.effectFaces || [];
   if (faces.length !== count || faces.some((face) => !isDieFace(face, die))) {
@@ -318,7 +318,7 @@ export function resolveChapter({ group: groupObj, index, knight: knightObj, subm
   const forward = current.context.followOnResult;
   const handoff = forward?.wins.includes(picked.label) ? forward.onWinHandoff : undefined;
   const nextArr = handoff ? [] : nextSteps({ chapter:current, entry, preview:picked, resolution:resolutionObj });
-  const queue = [...nextArr, ...(entry.end || handoff ? [] : current.remaining)];
+  const queue = [...nextArr, ...current.remaining];
   if (queue.length > 250 || groupObj.chapters.length > 250) throw new Error('Use a Gamemaster ruling to close this unusually long event.');
   const signature = JSON.stringify({ submission: submissionObj, resolution: resolutionObj });
   delete current.pending;

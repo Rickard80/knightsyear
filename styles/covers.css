@@ -118,7 +118,7 @@
 }
 
 .setup-cover h1 {
-  font-size: clamp(3rem, 8.8vw, 6.5rem);
+  font-size: var(--font-size-display);
 }
 
 .folio-seal {

@@ -1,110 +1,221 @@
+.play-event {
+  padding: clamp(var(--space-md), 3vw, var(--space-lg));
+  border-radius: var(--space-sm);
+  background: var(--surface);
+}
+
 .book-chapter {
   display: block;
   text-align: center;
+
+  & .cover {
+    gap: var(--space-md);
+  }
+
+  & .cover > .folio-ornament {
+    width: clamp(5.5rem, 18vw, 8.5rem);
+    margin-bottom: var(--space-sm);
+  }
+
+  & .cover h1 {
+    font-size: var(--font-size-event-title);
+  }
 
   & .form-stack {
     width: min(100%, 33rem);
     margin-inline: auto;
   }
 
+  & .form-stack:empty {
+    display: none;
+  }
+
   & .field:has(select) {
     width: min(100%, 24rem);
     margin-inline: auto;
+    text-align: start;
   }
+
+  & details {
+    text-align: start;
+  }
+}
+
+.chapter-instruction {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto var(--space-md);
+  text-align: start;
+  text-wrap: pretty;
+}
+
+.roll-setup {
+  & .tick + .tick {
+    margin-top: var(--space-xs);
+  }
+}
+
+.roll-modifier {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--font-size-sm);
 }
 
 .result-box {
-  width: min(100%, 34rem);
-  margin: var(--space-lg) auto var(--space-md);
+  display: grid;
+  gap: var(--space-md);
+  margin-top: var(--space-lg);
 
-  & p {
-    white-space: pre-line;
+  & > h2 {
+    justify-self: center;
   }
 
-  & .quiet {
-    font-size: .86rem;
-    font-family: var(--mono);
+  & > .roll-notice {
+    margin-block: 0;
   }
 
-  & .break-text {
-    font-size: 1.15rem;
+  & > :is(.event-outcome, .result-list) {
+    margin-block: 0;
+    margin-inline: min(2.5vw, var(--space-lg));
+  }
+
+  & > form > .form-stack {
+    text-align: start;
+  }
+
+  & > .chapter-actions, & > form > .chapter-actions {
+    margin-top: 0;
+  }
+
+  & .form-stack:not(:empty) + .chapter-actions {
+    margin-top: var(--space-md);
   }
 }
 
-.result-list {
+.roll-notice {
   width: fit-content;
-  margin: var(--space-sm) auto;
-  padding-left: var(--space-md);
-  text-align: left;
+  max-width: 100%;
+  margin: 0 0 var(--space-sm);
+  color: var(--ink);
+  font: var(--font-size-xs) var(--mono);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.result-box > .roll-notice {
+  justify-self: center;
+  text-align: start;
+}
+
+.event-outcome {
+  text-align: start;
+  text-wrap: pretty;
+  white-space: pre-line;
+}
+
+.result-list {
+  margin: var(--space-sm) 0;
+  padding-inline-start: var(--space-md);
+  text-align: start;
 }
 
 .result-list li + li {
   margin-top: var(--space-xs);
 }
 
+.chapter-actions {
+  align-items: stretch;
+
+  & .button {
+    min-width: min(100%, 7rem);
+  }
+}
+
+.chapter-history {
+  margin-top: var(--space-md);
+}
+
+.roll-controls {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-md);
+  margin-top: var(--space-md);
+
+  & > .button {
+    min-width: min(100%, 8rem);
+  }
+}
+
 .dice-entry {
   display: flex;
+  width: 100%;
   flex-wrap: wrap;
   justify-content: center;
   align-items: end;
   gap: var(--space-sm);
 
-  & .field {
-    width: min(7rem, 100%);
+  & > :is(.field, .manual-die) {
+    width: clamp(4.5rem, 18vw, var(--number-field-width));
+  }
+
+  & .field > span {
+    color: var(--muted);
+    font: 650 var(--font-size-xs)/1.4 var(--mono);
+    text-align: center;
   }
 
   & input {
     text-align: center;
   }
+
+  & > .button {
+    flex: 0 1 auto;
+  }
+}
+
+.ability-setup {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: var(--space-sm);
+  width: 100%;
+  margin-inline: auto;
+
+  &:has(> :only-child) {
+    max-width: 22rem;
+  }
 }
 
 .ability-card {
-  margin: var(--space-md) 0;
+  padding: 0 var(--space-sm) var(--space-sm);
+  border: 1px solid var(--line);
+  border-radius: var(--space-sm);
+  text-align: start;
 
-  & [data-roll-hint]:empty {
-    display: none;
+  & legend {
+    margin-bottom: var(--space-xs);
+    padding-inline: var(--space-xs);
   }
 }
 
-.ability-card-batch {
-  border-top: 1px solid var(--line);
-
-  & .ability-card-fields {
-    display: grid;
-    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-    align-items: end;
-    gap: var(--space-sm);
-  }
-
-  & [data-score-fields] small {
-    display: none;
-  }
-
-  & .ability-card-fields > .ability-meta {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  & .ability-meta .small-field {
-    width: auto;
-  }
-}
-
-.ability-meta {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: end;
+.ability-card-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, var(--compact-field-width));
   gap: var(--space-sm);
-  margin: var(--space-sm) 0;
+  align-items: end;
 
-  & .field {
-    max-width: 12rem;
+  & .field:has([name^="custom"]) {
+    margin-bottom: var(--space-sm);
   }
+}
 
-  & .small-field {
-    width: 6rem;
-  }
+.ability-roll-hints:not(:has(p:not(:empty))),
+.ability-roll-hints p:empty {
+  display: none;
+}
+
+.roll-notice[data-consequence] {
+  display: block;
+  margin: var(--space-sm) auto 0;
 }
 
 .award-grid {

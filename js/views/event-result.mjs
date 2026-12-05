@@ -36,7 +36,11 @@ export function eventResult(resolvedObj) {
 
 export function eventResultMarkup(resolvedObj) {
   const { roll, text, entries } = eventResult(resolvedObj);
-  return (roll ? '<p class="quiet">' + h(roll) + '</p>' : '') +
-    (text ? '<p class="break-text">' + h(text) + '</p>' : '') +
+  return rollNotice(roll) +
+    (text ? '<p class="event-outcome">' + h(text) + '</p>' : '') +
     (entries.length ? '<ul class="result-list">' + entries.map((entry) => '<li>' + h(entry) + '</li>').join('') + '</ul>' : '');
+}
+
+export function rollNotice(rollStr) {
+  return rollStr ? '<p class="notice roll-notice">' + h(rollStr) + '</p>' : '';
 }

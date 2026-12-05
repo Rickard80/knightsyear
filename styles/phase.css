@@ -83,8 +83,9 @@
     border-radius: var(--space-sm);
     background: none;
     color: var(--ink);
-    font-size: .86rem;
+    font-size: var(--font-size-sm);
     text-align: start;
+    transition: color var(--hover-duration), background-color var(--hover-duration);
 
     &[data-phase-step="recap"] {
       justify-content: center;
@@ -128,7 +129,7 @@
 
 .rail-number {
   color: var(--muted);
-  font: .73rem/1 var(--mono);
+  font: var(--font-size-xs)/1 var(--mono);
 }
 
 .rail-check {
@@ -138,7 +139,7 @@
 
 .rail-reference {
   padding-inline: var(--space-sm);
-  font-size: .8rem;
+  font-size: var(--font-size-sm);
 }
 
 .phase-focus {
@@ -150,7 +151,7 @@
 }
 
 .phase-instructions {
-  width: min(100%, 37rem);
+  width: min(100%, var(--prose-width));
   margin: 0 auto;
 
   & h3 {
@@ -182,7 +183,7 @@
   text-align: start;
 
   & h2 {
-    font-size: 1.25rem;
+    font-size: var(--font-size-xl);
   }
 
   & p {
@@ -190,6 +191,7 @@
     cursor: text;
     overflow-wrap: anywhere;
     white-space: pre-wrap;
+    transition: background-color var(--hover-duration);
   }
 
   & p:hover {
@@ -215,7 +217,7 @@
   & caption {
     padding: 0 0 var(--space-sm);
     color: var(--muted);
-    font-size: .86rem;
+    font-size: var(--font-size-sm);
     text-align: left;
   }
 }
@@ -262,13 +264,13 @@
 
 .summary-number {
   color: var(--accent-hover);
-  font: 650 .83rem/1 var(--mono);
+  font: 650 var(--font-size-sm)/1 var(--mono);
   letter-spacing: normal;
 }
 
 .summary-status {
   color: var(--muted);
-  font: .84rem/1.3 var(--sans);
+  font: var(--font-size-sm)/1.3 var(--sans);
   letter-spacing: normal;
 }
 
@@ -299,7 +301,7 @@
 }
 
 .phase-activity, .phase-activities, .discord-recap {
-  width: min(100%, 37rem);
+  width: min(100%, var(--prose-width));
   margin-inline: auto;
   text-align: start;
 }
@@ -372,7 +374,7 @@
 
 .phase-score-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 6rem;
+  grid-template-columns: minmax(0, 1fr) var(--compact-field-width);
   gap: var(--space-sm);
   align-items: center;
   padding: var(--space-xs) 0;
@@ -396,7 +398,7 @@
 
 .household-fields {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 7rem 8rem;
+  grid-template-columns: minmax(0, 1fr) var(--number-field-width) 8rem;
   gap: var(--space-sm);
 }
 
@@ -406,7 +408,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-xs) var(--space-md);
-  font-size: .86rem;
+  font-size: var(--font-size-sm);
 
   & button {
     margin-inline-start: auto;
@@ -475,7 +477,7 @@
     padding: var(--space-md);
     border-color: var(--line);
     background: #fff8ee;
-    font: .85rem/1.65 var(--mono);
+    font: var(--font-size-sm)/1.65 var(--mono);
   }
 }
 

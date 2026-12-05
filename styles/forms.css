@@ -17,7 +17,6 @@ legend {
 .form-stack {
   display: grid;
   gap: var(--space-sm);
-  padding: var(--space-sm) 0;
 }
 
 .form-pair {
@@ -39,7 +38,7 @@ legend {
 
 .input, select, textarea {
   width: 100%;
-  min-height: 2.7rem;
+  min-height: var(--control-size);
   padding: var(--space-sm);
   border: 1px solid #8f735c;
   border-radius: var(--space-sm);
@@ -50,7 +49,7 @@ legend {
 textarea {
   min-height: 5rem;
   resize: vertical;
-  margin-top: var(--space-xm);
+  margin-top: var(--space-sm);
   margin-bottom: var(--space-md);
 }
 
@@ -94,7 +93,7 @@ input[type=checkbox], input[type=radio] {
     display: block;
     margin-top: var(--space-xs);
     color: var(--muted);
-    font-size: .83rem;
+    font-size: var(--font-size-sm);
     font-weight: 450;
   }
 }
@@ -112,9 +111,9 @@ input[type=checkbox], input[type=radio] {
   display: inline-flex;
   justify-content: center;
   align-items: center;
-  min-height: 2.68rem;
+  min-height: var(--control-size);
   border: 1px solid transparent;
-  font: 670 .88rem/1.28 var(--sans);
+  font: 670 var(--font-size-sm)/1.28 var(--sans);
   text-align: center;
   flex: 1 1 0;
 
@@ -129,6 +128,7 @@ input[type=checkbox], input[type=radio] {
   background: var(--accent);
   color: white;
   text-decoration: none;
+  transition: background-color var(--hover-duration);
 
   &:hover {
     background: var(--accent-hover);
@@ -183,7 +183,7 @@ input[type=checkbox], input[type=radio] {
   border-radius: var(--space-sm);
   background: var(--highlight);
   color: var(--muted);
-  font-size: .87rem;
+  font-size: var(--font-size-sm);
 }
 
 .error, .storage-error {
@@ -192,7 +192,7 @@ input[type=checkbox], input[type=radio] {
 }
 
 .storage-error {
-  max-width: 41rem;
+  max-width: var(--reading);
   margin: var(--space-sm) auto;
   padding: var(--space-sm) var(--space-md);
   text-align: center;

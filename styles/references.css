@@ -26,11 +26,12 @@
   border-radius: var(--space-sm);
   background: var(--surface);
   color: var(--ink);
-  font-size: .88rem;
+  font-size: var(--font-size-sm);
   font-weight: 650;
   line-height: 1.22;
   text-align: left;
   overflow: hidden;
+  transition: color var(--hover-duration), border-color var(--hover-duration);
 
   &.reference-button-blue {
     --line: #9aacd5;
@@ -46,12 +47,19 @@
     color: var(--accent-hover);
   }
 
-  &:hover::after, &.reference-button-blue:focus-visible::after {
+  &::after {
     content: '';
     inset: 0;
     position: absolute;
     background: var(--highlight);
     z-index: 1;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--hover-duration);
+  }
+
+  &:hover::after, &.reference-button-blue:focus-visible::after {
+    opacity: 1;
   }
 
   @media (max-width: 29rem) {
@@ -70,7 +78,7 @@
 
 .reference-number {
   color: var(--muted);
-  font: .73rem/1 var(--mono);
+  font: var(--font-size-xs)/1 var(--mono);
 }
 
 .sandbox-status {
@@ -120,7 +128,7 @@
   perspective-origin: center clamp(2.5rem, 5vw, 4rem);
 
   & h1 {
-    font-size: clamp(2rem, 5vw, 3.5rem);
+    font-size: var(--font-size-reference-title);
   }
 }
 
@@ -141,13 +149,14 @@
 .reference-control {
   display: grid;
   place-items: center;
-  inline-size: 2.75rem;
-  block-size: 2.75rem;
+  inline-size: var(--control-size);
+  block-size: var(--control-size);
   padding: 0;
   border: 0;
   border-radius: var(--space-sm);
   background: transparent;
   color: var(--muted);
+  transition: color var(--hover-duration), background-color var(--hover-duration);
 
   &:hover, &:focus-visible {
     color: var(--accent-hover);
@@ -155,8 +164,8 @@
   }
 
   & svg {
-    width: 1.25rem;
-    height: 1.25rem;
+    width: var(--icon-size);
+    height: var(--icon-size);
   }
 }
 

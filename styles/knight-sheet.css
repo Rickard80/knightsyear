@@ -7,7 +7,7 @@
 }
 
 .sheet-score {
-  max-width: 7rem;
+  max-width: var(--number-field-width);
 }
 
 .household-list {
@@ -37,7 +37,7 @@
 
 .household-skill-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(4rem, 6rem) auto;
+  grid-template-columns: minmax(0, 1fr) minmax(4rem, var(--compact-field-width)) auto;
   align-items: end;
   gap: var(--space-sm);
 
@@ -54,7 +54,7 @@
 
   & strong {
     display: block;
-    font-size: 1.42rem;
+    font-size: var(--font-size-2xl);
     overflow-wrap: anywhere;
   }
 }
