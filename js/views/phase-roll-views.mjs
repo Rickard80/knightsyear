@@ -1,10 +1,10 @@
 import { describeEffect, totals, yearRecords } from '../domain/playbook.mjs';
-import { ageInYear, agingChanges } from '../domain/phase-changes.mjs';
+import { ageInYear, agingChanges, extraAgingRolls } from '../domain/phase-changes.mjs';
 import { householdSkills } from '../domain/household-skills.mjs';
 import { experienceChecks, householdFields, isPhaseRollPending, phaseRollResults, rollFields, survivingHousehold } from '../domain/phase-rolls.mjs';
-import { phaseEntry } from '../domain/winter-phase.mjs';
+import { phaseEntry, phaseTables } from '../domain/winter-phase.mjs';
 import { addHouseholdButton, emptyHousehold, householdList, householdSkillEditor } from './household-markup.mjs';
-import { checkbox, escape as h, numberField, option } from './markup.mjs';
+import { checkbox, escape as h, numberField, option, tableMarkup } from './markup.mjs';
 
 const scoreRange = 'min="0" max="9007199254740990" step="1"';
 
@@ -46,15 +46,17 @@ function agingForm(recordObj, yearObj) {
       '<button class="button" type="submit">Update</button></div></form>';
   }
   const hasResult = phaseRollResults(recordObj, yearObj, 'aging').length > 0;
+  const extraRollCount = extraAgingRolls(yearObj).length;
   return rollForm({
     record:recordObj, year:yearObj, group:'aging', action:'Roll aging',
-    hideButton:age < 35 || hasResult,
-    fields:hasResult ? '' : '<div class="phase-instructions"><p>' + h(knightAgeText(age)) + '</p></div>'
+    hideButton:!isPhaseRollPending(recordObj, yearObj, 'aging'),
+    fields:hasResult && !extraRollCount ? '' : '<div class="phase-instructions"><p>' + h(knightAgeText(age, extraRollCount)) + '</p></div>'
   }) + '<div class="phase-activity" data-aging-scores>' + agingScoreForm(recordObj, yearObj) + '</div>';
 }
 
-function knightAgeText(age) {
+function knightAgeText(age, extraRollCount = 0) {
   if (age === undefined) return 'Enter your knight’s birth year.';
+  if (extraRollCount) return 'The knight’s age is ' + age + '. Events added ' + extraRollCount + ' extra aging ' + (extraRollCount === 1 ? 'roll.' : 'rolls.');
   return `The knight’s age is ${age}${age < 35 ? ' · No aging roll is needed.' : ', and attributes might be reduced.'}`;
 }
 
@@ -62,9 +64,9 @@ export function agingScoreForm(recordObj, yearObj) {
   const changes = agingChanges(recordObj, yearObj);
   if (!changes.length || !recordObj.knight) return '';
   const scores = totals(recordObj).abilities;
-  const missing = changes.filter(({ label }) => scores[label] === undefined);
-  if (!missing.length) return '';
-  const fields = missing.map(({ label }) => numberField(label + ' before aging', label, '', scoreRange)).join('');
+  const missing = new Set(changes.map(({ label }) => label).filter((label) => scores[label] === undefined));
+  if (!missing.size) return '';
+  const fields = [...missing].map((label) => numberField(label + ' before aging', label, '', scoreRange)).join('');
   return accordion('Record affected attributes', '<form class="phase-activity aging-score-form" data-form="aging-scores">' +
     '<p>Enter any missing scores so the aging losses can be applied to your knight.</p><div class="phase-score-list">' + fields +
     '</div><div><button type="submit" class="button secondary">Save attribute scores</button></div></form>', '', true);
@@ -98,18 +100,29 @@ function familyActivity(recordObj, yearObj) {
     '<p>Ask the GM about this year’s family event.</p>' +
     '<ul class="accordion-list family-sections">' +
     familySection('Marriage details', marriageForm(recordObj, yearObj, marriage)) +
+    affairSection(recordObj, yearObj) +
     (people.length ? familySection('Household advancement', advancementForm(recordObj, yearObj, people)) : '') +
     '</ul>' +
     (people.length ? '' : '<p class="caption">Add household members in Household survival to roll for their skills.</p>') +
     '<div class="phase-roll-actions family-roll-actions">' +
     familyRollButton(recordObj, yearObj, 'marriage', marriageRollLabel(marriage.status)) +
-    (people.length ? familyRollButton(recordObj, yearObj, 'advancement', 'Roll household advancement') : '') +
+    (people.length ? familyRollButton(recordObj, yearObj, 'advancement', 'Roll household') : '') +
     '</div></div>';
 }
 
 function familySection(titleStr, bodyStr) {
   return '<li><details><summary><h2>' + h(titleStr) + '</h2></summary>' +
     '<div class="sheet-section-body">' + bodyStr + '</div></details></li>';
+}
+
+function affairSection(recordObj, yearObj) {
+  const [result] = phaseRollResults(recordObj, yearObj, 'affair');
+  if (result?.ended) return '<li><div class="phase-roll-output">' + rollOutput(recordObj, yearObj, 'affair') + '</div></li>';
+  if (!result && !isPhaseRollPending(recordObj, yearObj, 'affair')) return '';
+  return familySection('Affair', rollForm({
+    record:recordObj, year:yearObj, group:'affair', action:'Roll Affair', disableButton:!!result,
+    fields:tableMarkup(phaseTables.affair)
+  }));
 }
 
 export function marriageRollLabel(statusStr) {
@@ -203,12 +216,13 @@ function changeList(changesArr) {
     '<li><strong>' + h(describeEffect(change)) + '</strong><small>' + h(change.table) + '</small></li>').join('') + '</ul>';
 }
 
-function rollForm({ record:recordObj, year:yearObj, group:groupStr, action:actionStr, fields:fieldsStr, formId = '', hideButton = false, secondaryAction = '', emptyAction = '' }) {
+function rollForm({ record:recordObj, year:yearObj, group:groupStr, action:actionStr, fields:fieldsStr, formId = '',
+  hideButton = false, disableButton = false, secondaryAction = '', emptyAction = '' }) {
   const isHousehold = groupStr === 'household';
   const actions = formId ? '' :
     '<div class="phase-roll-actions" data-roll-actions' + (hideButton && !isHousehold ? ' hidden' : '') + '>' + secondaryAction +
     '<button class="button" type="submit"' + (isHousehold ? ' data-household-roll' : '') +
-    (hideButton ? (isHousehold ? ' hidden disabled' : ' disabled') : '') + '>' + h(actionStr) +
+    (hideButton || disableButton ? (isHousehold ? ' hidden disabled' : ' disabled') : '') + '>' + h(actionStr) +
     '</button>' + emptyAction + '</div>';
   return '<form class="phase-activity phase-roll" data-form="phase-roll" data-roll="' + groupStr + '"' +
     (formId ? ' id="' + h(formId) + '"' : '') + ' novalidate>' + fieldsStr + actions +

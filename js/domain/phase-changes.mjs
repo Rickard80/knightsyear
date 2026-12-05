@@ -1,3 +1,5 @@
+import { extraAgingRoll, tables } from './tables.mjs';
+
 export function experienceCheckId({ label, beneficiary }) {
   return JSON.stringify([beneficiary || '', label.toLowerCase()]);
 }
@@ -30,11 +32,34 @@ export function ageInYear(birthYear, year) {
   return Number.isSafeInteger(birth) && birth > 0 && birth <= year ? year - birth : undefined;
 }
 
-export function agingChanges(recordObj, yearObj) {
-  if (!(ageInYear(recordObj.knight?.birthYear, yearObj.year) >= 35)) return [];
-  const result = yearObj.phase?.rolls?.aging?.results?.[0];
-  return Object.entries(result?.losses || {}).map(([label, loss]) => ({
-    id:'aging:' + yearObj.year + ':' + label, year:yearObj.year, table:'Aging Your Knight',
-    kind:'Ability', abilityKind:'Attribute', label, amount:-loss, result:result.detail
-  }));
+export function agingRollRows(recordObj, yearObj) {
+  const age = ageInYear(recordObj.knight?.birthYear, yearObj.year);
+  if (age === undefined) return [];
+  const regular = age >= 35 ? [{ id:'age', values:[true] }] : [];
+  const extra = extraAgingRolls(yearObj).map(({ id, table }) => ({ id, name:'Extra roll · ' + table, values:[true] }));
+  return [...regular, ...extra];
 }
+
+export function extraAgingRolls(yearObj) {
+  return yearObj.groups.flatMap(({ chapters }) => chapters.flatMap(({ id, idempotencyKey, resolved }) =>
+    resolved?.effects.some(({ kind, beneficiary }) => kind === extraAgingRoll.kind && !beneficiary)
+      ? [{ id:idempotencyKey, table:tables[id].title }] : []));
+}
+
+export function agingChangeId(year, rollIdStr, labelStr) {
+  const roll = rollIdStr === 'age' ? '' : rollIdStr + ':';
+  return 'aging:' + year + ':' + roll + labelStr;
+}
+
+export function agingChanges(recordObj, yearObj) {
+  const results = yearObj.phase?.rolls?.aging?.results;
+  if (!results?.length) return [];
+  const active = new Set(agingRollRows(recordObj, yearObj).map(({ id }) => id));
+  return results.filter(({ id, signature }) => active.has(id) && signature === '[true]').flatMap((result) =>
+    Object.entries(result.losses || {}).map(([label, loss]) => ({
+      id:agingChangeId(yearObj.year, result.id, label), year:yearObj.year, table:'Aging Your Knight',
+      kind:'Ability', abilityKind:'Attribute', label, amount:-loss, result:result.detail
+    }))
+  );
+}
+

@@ -1,5 +1,5 @@
-import { householdFields, isPhaseRollPending, rollFields, rollPhase, saveHouseholdFields, saveRollFields } from '../domain/phase-rolls.mjs';
-import { ageInYear, agingChanges } from '../domain/phase-changes.mjs';
+import { householdFields, isPhaseRollPending, phaseRollResults, rollFields, rollPhase, saveHouseholdFields, saveRollFields } from '../domain/phase-rolls.mjs';
+import { agingChanges } from '../domain/phase-changes.mjs';
 import { setScore, totals } from '../domain/playbook.mjs';
 import { agingScoreForm, isHouseholdEditing, marriageRollLabel, phaseActivity, rollOutput, spouseBirthLabel } from '../views/phase-roll-views.mjs';
 import { updateHouseholdField } from './household-actions.mjs';
@@ -11,7 +11,7 @@ export function submitPhaseRoll(recordObj, yearObj, form) {
     return false;
   }
   const group = form.dataset.roll;
-  if (group !== 'aging') {
+  if (group !== 'aging' && group !== 'affair') {
     const source = group === 'advancement' ? householdFields(recordObj, yearObj) : rollFields(recordObj, yearObj, group);
     const fields = { ...source };
     for (const field of form.elements) {
@@ -35,8 +35,13 @@ export function submitPhaseRoll(recordObj, yearObj, form) {
     return true;
   }
   updateRollOutput(recordObj, yearObj, form);
-  if (group === 'aging' || group === 'marriage' || group === 'advancement') {
+  if (group === 'aging' || group === 'marriage' || group === 'advancement' || group === 'affair') {
     const output = form.querySelector('[data-roll-output]');
+    if (group === 'affair') {
+      const [result] = phaseRollResults(recordObj, yearObj, group);
+      if (result.ended) form.closest('li').replaceChildren(output);
+      else form.querySelector('[data-roll-actions] button').disabled = true;
+    }
     output.tabIndex = -1;
     revealInAccordion(output, () => output.focus());
   }
@@ -88,9 +93,10 @@ export function updatePhaseRollField(recordObj, yearObj, field) {
 
 export function saveAgingScores(recordObj, yearObj, form, valuesObj) {
   const scores = totals(recordObj).abilities;
-  const changes = agingChanges(recordObj, yearObj).filter(({ label }) => scores[label] === undefined && valuesObj[label]);
-  if (!changes.length) throw new Error('Enter at least one attribute score.');
-  for (const { id, label } of changes) setScore(recordObj, label, Number(valuesObj[label]), id);
+  const missing = new Set(agingChanges(recordObj, yearObj).map(({ label }) => label)
+    .filter((label) => scores[label] === undefined && valuesObj[label]));
+  if (!missing.size) throw new Error('Enter at least one attribute score.');
+  for (const label of missing) setScore(recordObj, label, Number(valuesObj[label]), 'aging:' + yearObj.year + ':');
   const target = form.closest('[data-aging-scores]');
   updateRollOutput(recordObj, yearObj, target.previousElementSibling);
   target.querySelector('input')?.focus();
@@ -136,8 +142,7 @@ export function updateRollOutput(recordObj, yearObj, form) {
     }
   }
   if (group === 'aging') {
-    const age = ageInYear(recordObj.knight?.birthYear, yearObj.year);
-    const hideButton = age < 35 || Boolean(markup);
+    const hideButton = !isPhaseRollPending(recordObj, yearObj, group);
     const actions = form.querySelector('[data-roll-actions]');
     actions.hidden = hideButton;
     actions.querySelector('button').disabled = hideButton;

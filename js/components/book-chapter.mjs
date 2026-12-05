@@ -1,7 +1,7 @@
 import { ability, abilityKind, tables } from '../domain/tables.mjs';
 import { abilityRoll, preview, statusModifier, stepFor } from '../domain/playbook.mjs';
 import { eventResultMarkup, eventRollText, eventTitle } from '../views/event-result.mjs';
-import { button, escape as h, numberField, option, switchYearLink, tableLink, yearCoverMarkup } from '../views/markup.mjs';
+import { button, escape as h, numberField, option, switchYearLink, tableLabel, tableLink, yearCoverMarkup } from '../views/markup.mjs';
 import { trace } from '../platform/trace.mjs';
 import { diceEntryMarkup, rollText } from './dice-entry.mjs';
 
@@ -35,17 +35,22 @@ export class BookChapter extends HTMLElement {
   disconnectedCallback() { this.listeners.abort(); }
 
   render() {
-    const { chapter, year } = this.model;
-    const tableId = tables[chapter.id].sourceId || chapter.id;
-    const tableLabel = /^\d+$/.test(tableId) ? 'table ' + tableId : 'View table';
-    const yearLink = year == null ? '' : switchYearLink(year) + ' · ';
-    const kickerMarkup = '<p class="kicker">' + yearLink + tableLink(tableId, tableLabel) + '</p>';
-    this.innerHTML = yearCoverMarkup({
-      title:eventTitle(chapter, this.submission || chapter.resolved?.submission), table:chapter.id, kickerMarkup
-    }) +
+    const { chapter, heading } = this.model;
+    const title = eventTitle(chapter, this.submission || chapter.resolved?.submission);
+    this.innerHTML = (heading ? heading(title) : this.chapterHeading(title)) +
       (chapter.context.instruction ? '<p class="notice">' + h(chapter.context.instruction) + '</p>' : '') +
       this.chapterBody() + '<p class="error" data-error role="alert" hidden></p><div data-resolution></div>';
     if (this.submission) this.showResultDetails();
+  }
+
+  chapterHeading(titleStr) {
+    const { chapter, year } = this.model;
+    const table = tables[chapter.id];
+    const tableId = table.sourceId || chapter.id;
+    const yearLink = year == null ? '' : switchYearLink(year);
+    const reference = table.retired && !table.sourceId ? '' : tableLink(tableId, tableLabel(tableId));
+    const kickerMarkup = '<p class="kicker">' + [yearLink, reference].filter(Boolean).join(' · ') + '</p>';
+    return yearCoverMarkup({ title:titleStr, table:chapter.id, kickerMarkup });
   }
 
   chapterBody() {
@@ -142,14 +147,20 @@ export class BookChapter extends HTMLElement {
   }
 
   scoreInput(nameStr, index, value) {
-    const saved = value ?? this.model.scores()[nameStr];
+    const saved = value ?? this.scoreFor(nameStr);
     return '<div class="ability-meta">' + numberField('Saved ' + (nameStr ? abilityKind(nameStr) : 'ability') + ' score' + (nameStr ? ' · ' + nameStr : ''),
       'score' + index, saved ?? '', 'min="0" max="9007199254740991" required data-score="' + index + '"') +
       '<small class="hint">' + this.scoreSaveHint() + '</small></div>';
   }
 
   scoreSaveHint() {
+    if (this.model.startingScore) return 'Valid scores save for this Sandbox event.';
     return this.model.chapter.context.beneficiary ? 'Valid scores save to the heir’s record when entered.' : 'Valid scores save to the knight sheet when entered.';
+  }
+
+  scoreFor(nameStr) {
+    const { chapter, scores, startingScore } = this.model;
+    return scores()[nameStr] ?? (chapter.context.beneficiary ? undefined : startingScore?.(nameStr));
   }
 
   onInput(eventObj) {
@@ -234,7 +245,7 @@ export class BookChapter extends HTMLElement {
       case 'cancel': this.setEditing(false); break;
       case 'alternative': this.switchEntryMethod(true); break;
       case 'normal': this.switchEntryMethod(false); break;
-      default: this.emit(control.dataset.action);
+      case 'next': this.emit('next'); break;
     }
   }
 
@@ -409,8 +420,7 @@ export class BookChapter extends HTMLElement {
     const effects = entryObj.nameEffect ? entryObj.effects : [...entryObj.effects, entryObj.dice?.effect];
     const names = new Set(effects.filter((effect) => effect?.kind === 'Ability' && effect.amount <= 0).map(({ label }) => label));
     if (!names.size) return [];
-    const scores = this.model.scores();
-    return [...names].filter((name) => scores[name] === undefined);
+    return [...names].filter((name) => this.scoreFor(name) === undefined);
   }
 
   affectedScoreFields(entryObj, previousObj) {
@@ -424,7 +434,7 @@ export class BookChapter extends HTMLElement {
   namedEffectScore(entryObj, nameStr = '') {
     const name = ability(nameStr.trim());
     if (!name) return '';
-    const score = this.model.scores()[name];
+    const score = this.scoreFor(name);
     const existing = this.model.chapter.resolved?.effects.filter(({ kind, label }) => kind === 'Ability' && label === name)
       .reduce((sum, { amount }) => sum + amount, 0) || 0;
     return numberField(name + ' before this result', 'affected:' + name, score === undefined ? '' : score - existing,
@@ -433,7 +443,7 @@ export class BookChapter extends HTMLElement {
 
   extraScoreField(kindStr, labelStr = '') {
     const name = ability(labelStr.trim());
-    return kindStr === 'Ability' && name && this.model.scores()[name] === undefined
+    return kindStr === 'Ability' && name && this.scoreFor(name) === undefined
       ? numberField(name + ' before this result', 'affected:' + name, '', 'min="0" max="9007199254740991"') : '';
   }
 

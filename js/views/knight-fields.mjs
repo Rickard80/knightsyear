@@ -5,8 +5,8 @@ export function identityFields(knightObj) {
     `</select></label><label class="field"><span>First name</span><input class="input" name="firstName" maxlength="60" pattern=".*\\S.*" required value="${h(knightObj.firstName)}" placeholder="e.g. Gawain"></label></div>`;
 }
 
-export function statusFields(statusStr) {
-  return '<fieldset><div class="radio-pair">' +
+export function statusFields(statusStr, legendStr = '') {
+  return '<fieldset>' + (legendStr ? '<legend>' + h(legendStr) + '</legend>' : '') + '<div class="radio-pair">' +
     [['Knight','A knight of a lord’s household.'],['Landed','A knight who holds land, such as a manor, with its income and obligations.']].map(([value, text]) =>
       '<label class="option"><input type="radio" name="status" value="' + value + '"' + (value === statusStr ? ' checked' : '') + '><span class="option-text">' +
       value + '<small>' + text + '</small></span></label>').join('') + '</div></fieldset>';

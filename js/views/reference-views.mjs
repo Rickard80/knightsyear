@@ -1,42 +1,64 @@
+import { SANDBOX_BIRTH_YEAR, SANDBOX_YEAR } from '../domain/playbook.mjs';
 import { tables } from '../domain/tables.mjs';
-import { escape as h, folioOrnament, coverMarkup, tableLink } from './markup.mjs';
+import { statusFields } from './knight-fields.mjs';
+import { escape as h, folioOrnament, coverMarkup, tableLabel, tableLink } from './markup.mjs';
 import { outcomeMarkup, variantSteps } from './outcome-markup.mjs';
 
 const tableNumber = (idStr) => /^\d+$/.test(idStr) ? Number(idStr) : undefined;
-const DEFAULT_TABLE_LABEL = 'Reference';
-const tableLabel = (idStr) => tableNumber(idStr) === undefined ? DEFAULT_TABLE_LABEL : 'Table ' + idStr;
+const indexLabels = { summer:'Solo', yearly:'Events' };
 
-const references = Object.values(tables).filter((table) => !table.helper).sort((first, second) => {
-  const firstNumber = tableNumber(first.id) ?? Infinity;
-  const secondNumber = tableNumber(second.id) ?? Infinity;
-  if (firstNumber === secondNumber) return first.title.localeCompare(second.title);
-  return firstNumber - secondNumber;
-});
+const visibleTables = Object.values(tables).filter((table) => !table.helper)
+  .sort((first, second) => (tableNumber(first.id) ?? 0) - (tableNumber(second.id) ?? 0));
+const tableGroups = [visibleTables.filter((table) => !isSoloTable(table)), visibleTables.filter(isSoloTable)];
+const references = tableGroups.flat();
+
+function isSoloTable(tableObj) {
+  const number = tableNumber(tableObj.id);
+  return tableObj.id === 'summer' || (number >= 1 && number <= 32);
+}
 
 export function referenceView(idStr = '', { showPaging = false } = {}) {
-  if (Object.hasOwn(tables, idStr)) return referenceDetails(tables[idStr], showPaging);
-  return coverMarkup({ page:'tables', title:'Table Index' }) +
-    '<div class="reference-grid" id="reference-grid">' + references.map(referenceButton).join('') + '</div>';
+  if (Object.hasOwn(tables, idStr) && !tables[idStr].retired) return referenceDetails(tables[idStr], showPaging);
+  return tableIndexView();
+}
+
+export function sandboxIndexView(statusStr) {
+  return tableIndexView({ page:'sandbox', title:'Sandbox', description:
+    'Play in ' + SANDBOX_YEAR + ' as a knight born in ' + SANDBOX_BIRTH_YEAR + '. Skills, Traits, and Passions start at 10. Sandbox progress resets when you reload.',
+    controls:'<div class="sandbox-status">' + statusFields(statusStr) + '</div>' });
+}
+
+export function tableIndexView({ title = 'Table Index', description = '', page = 'tables', controls = '' } = {}) {
+  const grids = tableGroups.map((group) => '<div class="reference-grid">' + group.map(referenceButton).join('') + '</div>');
+  return coverMarkup({ page:'tables', title }) +
+    (description ? '<p class="center caption">' + h(description) + '</p>' : '') +
+    controls + '<div class="reference-groups" id="reference-grid" data-index-page="' + h(page) + '">' + grids.join('') + '</div>';
+}
+
+export function sandboxTable(tableIdStr, isOpen = false) {
+  return '<details class="sandbox-table" data-table="' + h(tableIdStr) + '"' + (isOpen ? ' open' : '') +
+    '><summary>Table</summary>' + referenceSteps(tables[tableIdStr]) + '</details>';
 }
 
 function referenceButton(tableObj) {
-  const label = tableLabel(tableObj.id);
-  return '<button type="button" class="reference-button" id="reference-button-' + h(tableObj.id) +
+  const label = indexLabels[tableObj.id] ?? tableLabel(tableObj.id);
+  return '<button type="button" class="reference-button' + (isSoloTable(tableObj) ? ' reference-button-blue' : '') +
+    '" id="reference-button-' + h(tableObj.id) +
     '" data-reference="' + h(tableObj.id) + '">' + folioOrnament(tableObj.id, 'mini') +
     '<span class="reference-label"><span>' + h(tableObj.title) + '</span>' +
-    '<span class="reference-number">' + label + '</span></span></button>';
+    '<span class="reference-number">' + h(label) + '</span></span></button>';
 }
 
 const navigationIcon = (pathStr) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" ' +
   'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + pathStr + '"/></svg>';
 
-function referencePaging(indexIdStr, labelStr) {
+function referencePaging(indexIdStr, labelStr, pageStr) {
   const index = references.findIndex((table) => table.id === indexIdStr);
   if (index < 0) return undefined;
   const count = references.length;
   const link = (labelStr, tableObj, pathStr) => {
     const label = h(labelStr + ' table, ' + tableObj.title);
-    return '<a class="reference-control" data-reference-page href="#tables/' + encodeURIComponent(tableObj.id) +
+    return '<a class="reference-control" data-reference-page href="#' + pageStr + '/' + encodeURIComponent(tableObj.id) +
       '" aria-label="' + label + '" title="' + label + '">' + navigationIcon(pathStr) + '</a>';
   };
   return '<nav class="reference-paging" aria-label="Table paging">' +
@@ -53,16 +75,25 @@ function tableSteps(tableObj) {
 
 function referenceDetails(tableObj, showPaging) {
   const source = tables[tableObj.sourceId] || tableObj;
-  const label = tableLabel(source.id);
-  const kickerMarkup = showPaging ? referencePaging(source.id, label) : undefined;
+  return '<section class="reference-detail" id="reference-detail" data-reference="' + h(tableObj.id) +
+    '" data-index-reference="' + h(source.id) + '" aria-labelledby="reference-title">' +
+    referenceHeader({ title:tableObj.title, tableId:tableObj.id, showPaging }) +
+    (tableObj.note ? '<p class="notice">' + h(tableObj.note) + '</p>' : '') + referenceSteps(tableObj) + '</section>';
+}
+
+function referenceSteps(tableObj) {
+  return '<div class="index-steps">' + tableSteps(tableObj).map(([name, step]) =>
+    referenceStep({ name, step, tableId:tableObj.id })).join('') + '</div>';
+}
+
+export function referenceHeader({ title, tableId, showPaging = false, sandboxYear }) {
+  const indexId = tables[tableId].sourceId || tableId;
+  const label = tableLabel(indexId) + (sandboxYear ? ' · Year ' + sandboxYear : '');
+  const kickerMarkup = showPaging ? referencePaging(indexId, label, sandboxYear ? 'sandbox' : 'tables') : undefined;
   const back = '<button type="button" class="reference-control reference-back" data-action="back-from-reference" aria-label="Back" title="Back">' +
     navigationIcon('M19 12H5m7-7-7 7 7 7') + '</button>';
-  return '<section class="reference-detail" id="reference-detail" data-reference="' + h(tableObj.id) +
-    '" data-index-reference="' + h(source.id) + '" aria-labelledby="reference-title"><header class="reference-header">' +
-    coverMarkup({ title:tableObj.title, table:tableObj.id, label, kickerMarkup, headingId:'reference-title', variant:'reference-heading' }) +
-    back + '</header>' + (tableObj.note ? '<p class="notice">' + h(tableObj.note) + '</p>' : '') +
-    '<div class="index-steps">' + tableSteps(tableObj).map(([name, step]) =>
-      referenceStep({ name, step, tableId:tableObj.id })).join('') + '</div></section>';
+  return '<header class="reference-header">' +
+    coverMarkup({ title, table:tableId, label, kickerMarkup, headingId:'reference-title', variant:'reference-heading' }) + back + '</header>';
 }
 
 const modifierText = {

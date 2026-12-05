@@ -1,4 +1,4 @@
-import { yearCoverMarkup, switchYearLink, escape as h, option } from './markup.mjs';
+import { yearCoverMarkup, switchYearLink, escape as h, option, tableMarkup } from './markup.mjs';
 import { currentPhaseStep, followingPhaseStep, phaseEntry, phaseProgress, phaseSteps, phaseTables, playSteps, RECAP_STEP } from '../domain/winter-phase.mjs';
 import { hasPendingPhaseRoll } from '../domain/phase-rolls.mjs';
 import { isHouseholdEditing, phaseActivity } from './phase-roll-views.mjs';
@@ -58,18 +58,11 @@ function sectionsMarkup(stepObj) {
   ).join('');
 }
 
-function tableMarkup(tableObj) {
-  return '<div class="table-wrap"><table><caption>' + h(tableObj.title) + '</caption><thead><tr>' +
-    tableObj.headings.map((heading) => '<th scope="col">' + h(heading) + '</th>').join('') +
-    '</tr></thead><tbody>' + tableObj.rows.map(([first, ...cells]) => '<tr><th scope="row">' + h(first) + '</th>' +
-      cells.map((cell) => '<td>' + h(cell) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>';
-}
-
 export function phaseEntryForm(yearObj, stepObj, hideActions = false) {
   const { note, complete } = phaseEntry(yearObj, stepObj.id);
   const isLast = followingPhaseStep(stepObj.id) === RECAP_STEP;
-  return '<section class="phase-instructions phase-notes" data-phase-notes' + (note ? '' : ' hidden') + '><h3>Notes</h3>' +
-    '<div data-phase-entry="' + stepObj.id + '">' +
+  return '<div data-phase-entry="' + stepObj.id + '">' +
+    '<section class="phase-instructions phase-notes" data-phase-notes' + (note ? '' : ' hidden') + '><h3>Notes</h3>' +
     '<p contenteditable="plaintext-only" role="textbox" aria-label="Notes" aria-multiline="true" data-phase-note>' + h(note) + '</p></section>' +
     '<form class="actions compact"' + (stepObj.id === 'household' ? ' id="phase-entry-household"' : '') +
     ' data-form="phase-entry" data-step="' + stepObj.id + '"' + (hideActions ? ' hidden' : '') + '>' +

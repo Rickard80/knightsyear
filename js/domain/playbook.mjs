@@ -27,11 +27,32 @@ export function beginYear(recordObj, year, modeStr) {
     const modes = { yearly:['yearly'], missed:['summer', 'yearly'] };
     const selected = modes[modeStr];
     if (!Array.isArray(selected)) throw new Error('Choose how to open the campaign year.');
-    const groups = selected.map((id) => ({ id, chapters: [chapter(id, [])] }));
-    recordObj.years[key] = { year, groups, cursor: [0, 0] };
+    recordObj.years[key] = campaignYear(year, selected);
   }
   recordObj.activeYear = key;
   return recordObj.years[key];
+}
+
+export const SANDBOX_YEAR = 500;
+export const SANDBOX_BIRTH_YEAR = 450;
+export const SANDBOX_DEFAULT_STATUS = 'Knight';
+
+export function createSandboxRecord(tableIdStr, statusStr = SANDBOX_DEFAULT_STATUS) {
+  const record = blankRecord();
+  record.knight = createKnight({ firstName:'Sandbox', title:'Sir', status:statusStr });
+  record.knight.birthYear = SANDBOX_BIRTH_YEAR;
+  record.activeYear = String(SANDBOX_YEAR);
+  record.years[record.activeYear] = campaignYear(SANDBOX_YEAR, [tableIdStr]);
+  return record;
+}
+
+export function sandboxStartingScore(nameStr) {
+  return nameStr && abilityKind(nameStr) !== 'Attribute' ? 10 : undefined;
+}
+
+function campaignYear(year, idsArr) {
+  const groups = idsArr.map((id) => ({ id, chapters:[chapter(id, [])] }));
+  return { year, groups, cursor:[0, 0] };
 }
 
 export function abilityRoll(value, modifier, die) {
@@ -204,8 +225,10 @@ function readAbilityRoll({ name:nameStr, value, modifier, die }) {
   return { name:ability(nameStr), ...abilityRoll(value, modifier, die) };
 }
 
-export function finalEffects(chapterObj, entryObj, resolutionObj) {
-  const effects = [...entryObj.effects];
+export function finalEffects(chapterObj, entryObj, resolutionObj, labelStr) {
+  const forward = chapterObj.context.followOnResult;
+  const lossEffects = forward && !forward.wins.includes(labelStr) ? forward.onLossEffects || [] : [];
+  const effects = [...entryObj.effects, ...lossEffects];
   if (entryObj.dice) effects.push(rolledEffect(entryObj, resolutionObj));
   if (resolutionObj.note) effects.push({ kind:'Event', label:resolutionObj.note });
   if (resolutionObj.extra?.label) effects.push(resolutionObj.extra);
@@ -290,16 +313,18 @@ export function resolveChapter({ group: groupObj, index, knight: knightObj, subm
   const picked = preview(current, knightObj, submissionObj);
   const { entry } = picked;
   if ((entry.ruling || stepFor(current, submissionObj.variant, submissionObj.alternative).type === 'manual') && !resolutionObj.note) throw new Error('Record the Gamemaster’s ruling.');
-  const effects = finalEffects(current, entry, resolutionObj);
+  const effects = finalEffects(current, entry, resolutionObj, picked.label);
   const awarded = awardedChecks(current, entry, resolutionObj);
-  const nextArr = nextSteps({ chapter:current, entry, preview:picked, resolution:resolutionObj });
-  const queue = [...nextArr, ...(entry.end ? [] : current.remaining)];
+  const forward = current.context.followOnResult;
+  const handoff = forward?.wins.includes(picked.label) ? forward.onWinHandoff : undefined;
+  const nextArr = handoff ? [] : nextSteps({ chapter:current, entry, preview:picked, resolution:resolutionObj });
+  const queue = [...nextArr, ...(entry.end || handoff ? [] : current.remaining)];
   if (queue.length > 250 || groupObj.chapters.length > 250) throw new Error('Use a Gamemaster ruling to close this unusually long event.');
   const signature = JSON.stringify({ submission: submissionObj, resolution: resolutionObj });
   delete current.pending;
   if (current.resolved?.signature === signature) return current.resolved;
   current.resolved = {
-    label: picked.label, text: entry.text, rolls: picked.rolls, rollDescription: picked.rollDescription,
+    label: picked.label, text: handoff ? entry.text + ' ' + handoff : entry.text, rolls: picked.rolls, rollDescription: picked.rollDescription,
     effects, checks: awarded, submission: submissionObj, resolution: resolutionObj, signature
   };
   groupObj.chapters.splice(index + 1);
@@ -341,14 +366,14 @@ function chapterRecords(year, chapterObj) {
   return [...effects, ...checks];
 }
 
-export function totals(recordObj) {
+export function totals(recordObj, startingScoreFn = () => undefined) {
   const { knight } = recordObj;
   const abilities = Object.assign(Object.create(null), knight.abilities);
   const sums = { abilities, glory: knight.glory, pounds: knight.pounds, denarii: knight.denarii };
   for (const effect of records(recordObj)) {
     if (effect.amount === undefined || effect.beneficiary) continue;
     if (effect.kind === 'Ability') {
-      const baseline = abilities[effect.label];
+      const baseline = abilities[effect.label] ?? startingScoreFn(effect.label);
       if (baseline !== undefined || effect.amount >= 0) abilities[effect.label] = (baseline || 0) + effect.amount;
       if (!sums.death && baseline > 0 && abilities[effect.label] <= 0 && knightAttributes.includes(effect.label)) {
         sums.death = { attribute:effect.label, year:effect.year, source:effect.id };

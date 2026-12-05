@@ -18,6 +18,7 @@ export const phaseSteps = [
     id:'aging', number:3, title:'Aging Your Knight', short:'Aging your knight', pages:'1–2',
     sections:[
       { text:'At age 35 or older, roll 2d6 to find how many attribute rolls to make, if any. Roll 1d6 for each, and subtract 1 for every attribute rolled, including repeated hits.' },
+      { text:'Make any extra aging rolls from events here, even if your knight is younger than 35.' },
       { tables:['agingCount','agingLoss'] },
       { text:'The knight dies if any attribute reaches 0.' },
     ]
@@ -73,6 +74,10 @@ export const phaseSteps = [
 ];
 
 export const phaseTables = {
+  affair:{
+    headings:['1d6','Result'],
+    rows:[['1–2','Gain a Luck roll, report to the GM.'], ['3–4','Affair continues'], ['5–6','Affair ends']]
+  },
   agingCount:{
     headings:['2d6','Attributes affected'],
     rows:[['2 or 12','4'],['3 or 11','3'],['4 or 10','2'],['5 or 9','1'],['6–8','0']]

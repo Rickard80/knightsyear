@@ -1,4 +1,6 @@
 export const tables = {};
+export const extraAgingRoll = { kind:'Aging Roll', label:'Make an extra aging roll during Aging Your Knight.' };
+export const AFFAIR_FOLLOW_UP = 'Affair Follow-up';
 
 const aliases = {
   Aware: 'Awareness', Horse: 'Riding', Valor: 'Valorous', Valour: 'Valorous',
@@ -59,12 +61,15 @@ function table(id, stepObj, noteStr, stepsObj = {}) {
 }
 function sub(id, stepStr, contextObj) { return { id: String(id), step: stepStr, context: contextObj }; }
 function repeated(id, stepStr, count) { return Array.from({ length: count }, (_, index) => sub(id, stepStr, { instruction: 'Roll ' + (index + 1) + ' of ' + count + '.' })); }
-function endSolo(textStr, nextArr = [], effectsArr = [], checksArr = []) { return { ...result(textStr, nextArr, effectsArr, checksArr), end: 'event' }; }
+function endEvent(textStr, nextArr = [], effectsArr = [], checksArr = []) { return { ...result(textStr, nextArr, effectsArr, checksArr), end: 'event' }; }
+const luckHandoff = 'Report to the GM for a Luck roll.';
+const endWithLuck = (textStr = '', effectsArr = []) => endEvent([textStr, luckHandoff].filter(Boolean).join(' '), [], effectsArr);
 function gate(nameStr, yesObj, noObj, instructionStr) { return test([nameStr], [noObj, noObj, yesObj, yesObj], instructionStr); }
 const g = (textStr, amount, nextArr = [], checksArr = []) => result(textStr, nextArr, [glory(amount)], checksArr);
 const a = (textStr, nameStr, amount, nextArr = []) => result(textStr, nextArr, [score(nameStr, amount)]);
 const m = (textStr, amount, nextArr = []) => result(textStr, nextArr, [money(amount)]);
 const e = (textStr, nextArr = [], checksArr = []) => result(textStr, nextArr, [event(textStr)], checksArr);
+const agingResult = (textStr = extraAgingRoll.label) => result(textStr, [], [extraAgingRoll]);
 const rel = (textStr, nextArr = [], checksArr = []) => result(textStr, nextArr, [relation(textStr)], checksArr);
 const i = (textStr, nameStr, amount = 1, nextArr = []) => result(textStr, nextArr, [item(nameStr, amount)]);
 const rolled = (textStr, diceObj, effectObj, nextArr = []) => ({ ...result(textStr, nextArr), dice: { ...diceObj, effect: effectObj } });
@@ -95,9 +100,9 @@ table(34, roll(20, rows(
   { ...rolled('Choose a new skill and roll 2d6 for its starting value.', d6(2), score('New skill', 0)), nameEffect:'Skill' },
   result('Test Loyalty (Lord).', [sub(34, 'loyalty')]), route(27, 'Gain a companion.'),
   result('Roll twice and choose one result.', [sub(34, 'twice')]), i('Receive a yearly toll gift of £1.', 'Yearly toll gift (£1)'),
-  route('luck', 'The liege gives a gift. Roll Luck.'), e('Gain a +1 blessing until Christmas.'),
+  endWithLuck('The liege gives a gift.'), e('Gain a +1 blessing until Christmas.'),
   question('A wise hermit grants six Trait checks.', [], [], [check(null, 6)]),
-  route('kin', 'Roll three kin events and select one.'), question('Start a new Passion.'), i('Receive five free servants.', 'Free servant', 5),
+  endEvent('Report to the GM to roll three kin events and select one'), question('Start a new Passion.'), i('Receive five free servants.', 'Free servant', 5),
   result('Test Hospitality.', [sub(34, 'hospitality')]), g('Your tale becomes a popular song.', 500),
   moneyRoll('Find 1d6£ in coins.'), result('Resolve the result for your marital status.', [sub(34, 'marriage')]),
   result('Your liege’s child becomes your squire. Gain a £2 allowance.', [], [relation('Liege’s child as squire'), money(2)]),
@@ -202,7 +207,7 @@ table(1, roll(6, rows(
   result('Test Awareness.', [sub(1, 'bandits')]), generic('Serve a knight.'), result('Test Riding.', [sub(1, 'patrol')]),
   generic('A bout with loot.', ['9']), result('Test Valorous.', [sub(1, 'garrison')]), generic('Guard duty.'),
   result('Choose Conflict or Generic.', [sub(1, 'select')]), generic('Fight barbarians.'),
-  result('Roll kin survival and resolve Muster.', ['kin-survival', '23']), generic('Resolve a Generic solo and gain an enemy.', ['38'])
+  route(23, 'Report to the GM to roll make a kin survival check'), generic('Resolve a Generic solo and gain an enemy.', ['38'])
 ), 'knightStatus'), null, {
   bandits: gate('Aware', route(11, 'Bandits.'), route(12, 'Chore.')),
   patrol: gate('Horse', route(24, 'Patrol.'), route(12, 'Chore.')),
@@ -212,7 +217,7 @@ table(1, roll(6, rows(
 
 table(2, roll(6, rows(
   { ...rolled('Choose a courtly skill below 10 and increase it by 1d6.', d6(), score('Courtly skill', 0)), nameEffect:'Skill', currentScoreMax:9 }, generic('Help the servants.'),
-  result('Test Courtesy.', [sub(2, 'amuse')]), generic('Receive a gift of Luck.', ['luck']),
+  result('Test Courtesy.', [sub(2, 'amuse')]), endWithLuck('Receive a gift of Luck.'),
   result('Test Loyalty (Lord).', [sub(2, 'guest')]), generic('Entertain the lord.'),
   result('Choose Amuse or Garrison.', [sub(2, 'amuse-garrison')]), generic('Attend a feast without combat.'),
   result('Choose Conflict or Patrol.', [sub(2, 'conflict-patrol')]), m('A Generic solo and +£1 demesne income.', 1, ['5'])
@@ -239,7 +244,7 @@ table(4, roll(6, rows(
   generic('A Generic quest with Good Fortune.', ['34']), route(31, 'Quest of Chivalry.'), g('A Generic quest for the king.', 25, ['5']),
   route(25, 'Quest of Tournament.'), g('A Generic quest for Arthur.', 100, ['5']),
   route(32, 'Quest of Victory.'), g('A Generic quest for Arthur.', 500, ['5'])
-), 'questing', 'Roll 1d6. The PDF gives +2 for a knight and +4 for the Round Table. A failed quest calls for an Aging roll.'),
+), 'questing', 'Roll 1d6. The PDF gives +2 for a knight and +4 for the Round Table. A failed quest adds an extra roll during Aging Your Knight.'),
 'Use the Round Table modifier only if the knight is a member. Confirm how an individual quest qualifies as a failure when the table does not say.');
 
 const genericRows = rows(...[
@@ -254,31 +259,31 @@ table(5, { ...roll(6, genericRows, null, 'Roll 1d6 or let the GM select a result
   pick: choose('The GM selects a result.', genericRows)
 });
 table(6, roll(6, rows('A common mistake.', 'An ordinary failure.', 'A comical failure.', a('Pain costs 1 HP.', 'HP', -1),
-  endSolo('You are insulted. End the solo after resolving Insulted.', ['13']), result('Roll on the second Fumble tier.', [sub(6, 'second')])
+  endEvent('You are insulted. End the solo after resolving Insulted.', ['13']), result('Roll on the second Fumble tier.', [sub(6, 'second')])
 )), 'Explicit endings close the current solo after any required follow-up.', {
   second: roll(6, rows(
-    endSolo('End the solo in shame.', [], [], [check('Modest')]),
-    endSolo('End the solo in shame.', [], [], [check('Pious')]),
-    endSolo('End the solo in shame.', [], [], [check('Vengeful')]),
-    endSolo('End the solo in shame and lose 3 Honor.', [], [score('Honor', -3)]),
-    endSolo('End the solo in shame.', [], [], [check('Arbitrary')]),
+    endEvent('End the solo in shame.', [], [], [check('Modest')]),
+    endEvent('End the solo in shame.', [], [], [check('Pious')]),
+    endEvent('End the solo in shame.', [], [], [check('Vengeful')]),
+    endEvent('End the solo in shame and lose 3 Honor.', [], [score('Honor', -3)]),
+    endEvent('End the solo in shame.', [], [], [check('Arbitrary')]),
     result('Roll on the third Fumble tier.', [sub(6, 'third')])
   )),
   third: roll(6, rows(
     question('Direct a negative Trait at a suitable target. The sheet reads “Directed 1d6 negative trait”.'),
     question('Disheartened. Apply −3 to the affected Skill with the GM.'), question('Misery costs 1 point from the affected Passion.'),
-    route('age', 'Make an Aging roll.'), a('Lose 1 Honor.', 'Honor', -1),
+    agingResult(), a('Lose 1 Honor.', 'Honor', -1),
     result('Resolve Hurt or Stricken as appropriate.', [sub(6, 'hurt-stricken')])
   )),
   'hurt-stricken': select('Which consequence applies?', ['7', '8'])
 });
 table(7, roll(6, rows(e('Suffer a major wound.'), { ...rolled('A scar costs 1 APP and 1d6 HP.', d6(1,-1), score('HP',0)), effects:[score('APP',-1)] },
-  a('Lose 1 DEX.', 'DEX', -1), a('Lose 1 CON.', 'CON', -1), a('Lose 1 STR.', 'STR', -1), route('age', 'Make an Aging roll.'))));
+  a('Lose 1 DEX.', 'DEX', -1), a('Lose 1 CON.', 'CON', -1), a('Lose 1 STR.', 'STR', -1), agingResult())));
 table(8, roll(6, rows(question('Reduce the affected Passion by 2.'), a('Lose 3 APP.', 'APP', -3),
   question('Select a fitting Trait and reroll it on 3d6.', [], [], [check(null, 1, 'Confirm whether the shield beside the 3d6 instruction is earned and identify the Trait.')]),
   amountRoll('Suffer insanity for 1d6 months.','Months of insanity'),
   result('Lazy, Cruel and Vengeful each rise by 1.', [], ['Lazy', 'Cruel', 'Vengeful'].map((name) => score(name, 1))),
-  route('age', 'Make an Aging roll.'))));
+  agingResult())));
 
 const plunderTraits = ['Cruel', 'Selfish', 'Vengeful', 'Worldly'];
 table(9, {
@@ -288,7 +293,7 @@ table(9, {
   bonus: roll(6, rows(
     result('Gain +1 to all four opposing Traits.', [], ['Merciful', 'Generous', 'Forgiving', 'Pious'].map((name) => score(name, 1))),
     question('Gain +1 to two opposing Traits. Identify both with the GM.'), i('Gain a courser, tack and gear.', 'Courser, tack and gear'),
-    i('Gain a palfrey, tack and gear.', 'Palfrey, tack and gear'), route('luck', 'Roll Luck.'),
+    i('Gain a palfrey, tack and gear.', 'Palfrey, tack and gear'), endWithLuck(),
     route(27, 'Gain a prisoner. Roll Companion.'), result('Roll twice on this bonus table and keep the modifier.', [sub(9, 'bonus'), sub(9, 'bonus')]),
     amountRoll('Gain an additional 1d6£ in goods.', 'Goods (£)', 1, [], 'Item'),
     moneyRoll('Gain an additional 1d6£ in coins.'),
@@ -337,9 +342,10 @@ table(14, ranked({ names: ['Honest','Loyalty Lord','Just'], critical: 10, fumble
   amountRoll('Owe 1d6£ in damages.', 'Damages owed (£)'), g('You are forgiven.', 25)
 ]}));
 const skillShield = (rowsArr, nameStr) => rowsArr.map((entry, index) => index >= 2 ? { ...entry, checks: [...entry.checks, check(nameStr)] } : entry);
-const requireWin = (tableId, winId, textStr, onLossArr = []) => ({ id: String(tableId), context: {
-  followOnResult: { wins: ['2','3'], onWin: [String(winId)], onLoss: onLossArr.map(String), text: textStr }
+const requireWin = (tableId, winId, textStr, onLossEffects = []) => ({ id: String(tableId), context: {
+  followOnResult: { wins: ['2','3'], onWin: [String(winId)], onLoss: [], onLossEffects, text: textStr }
 } });
+const victoryWin = (tableId, winId) => requireWin(tableId, winId, 'Victory requires a win.', [extraAgingRoll]);
 table(15, test(['Honor'], skillShield([route(12, 'Chore.'), route(18, 'Garrison.'),
   result('Win a Skirmish to gain Loot.', [requireWin(21, 9, 'Win the Skirmish to gain Loot.')]), route(22, 'Conquest.')], 'Honor')));
 table(16, ranked({ names: ['Hospital','Valor','Honor'], critical: 10, results: [
@@ -347,7 +353,7 @@ table(16, ranked({ names: ['Hospital','Valor','Honor'], critical: 10, results: [
   g('Gain 50 Glory and join a tournament.', 50, ['25']), generic('Resolve Generic and Good Fortune.', ['34'])
 ], instruction: 'Roll the listed abilities. The PDF also marks these rolls as Glory. Confirm any Glory beyond the stated awards with the GM.' }));
 table(17, ranked({ names: ['Play','Sing','Game'], critical: 10, results: [
-  generic('You bore the lord.'), route(26, 'Go hunting instead.'), route(16, 'Join as a guest.'), generic('Resolve Generic and receive Luck.', ['luck'])
+  generic('You bore the lord.'), route(26, 'Go hunting instead.'), route(16, 'Join as a guest.'), endWithLuck(),
 ], instruction: 'Roll the listed abilities. The PDF also marks these rolls as Glory. Confirm any Glory beyond the stated awards with the GM.' }));
 
 const allThree = (namesArr, rewardObj, critical = 10, otherObj = result('Continue after the rolls.')) => ranked({
@@ -399,15 +405,17 @@ table(20, ranked({ names:['Prudent','Valour','Siege'], critical:50, results:[
   { ...rolled('Win. Gain 75 Glory, six experience checks, 1d6 HP injury and a choice of Loot or Luck.', d6(1,-1), score('HP',0), [sub(20,'reward')]), effects:[glory(75)], checks:[check(null,6)] }
 ]}), null, {
   hurt: choose('Choose a consequence.', [['Hurt', route(7,'Resolve Hurt.')],['Lose Honor',a('Lose 1 Honor.','Honor',-1)]]),
-  injury: injuryChoice('weapon',3), reward: select('Choose Loot or Luck.', ['9','luck'])
+  injury: injuryChoice('weapon',3), reward: choose('Choose Loot or Luck.', [['Loot', route(9, 'Continue to Loot.')], ['Luck', endWithLuck()]])
 });
 table(21, ranked({ names:['Lance/Spear','Valour','Battle'], critical:25, results:[
   rel('You are taken prisoner.'), failDamage('Fail. Choose three weapon checks or 1d6 HP injury.',21,'injury'),
   { ...rolled('Win. Gain 30 Glory, 1d6 HP injury and four checks.',d6(1,-1),score('HP',0)),effects:[glory(30)],checks:[check(null,4)] },
   { ...rolled('Win. Gain 50 Glory, 1d6 HP injury and six checks. Choose Companion or Luck.', d6(1,-1), score('HP',0),[sub(21,'reward')]),effects:[glory(50)],checks:[check(null,6)] }
-]}), null, {injury:injuryChoice('weapon',3),reward:select('Choose Companion or Luck.',['27','luck'])});
+]}), null, {injury:injuryChoice('weapon',3),reward:choose('Choose Companion or Luck.', [['Companion', route(27, 'Continue to Companion.')], ['Luck', endWithLuck()]])});
 table(22, test(['Loyalty Lord'], [
-  route(12,'Chore.'), result('Win a Fight to gain Luck.', [requireWin(19,'luck','Win the Fight to gain Luck.')]),
+  route(12,'Chore.'), result('Win a Fight to gain Luck.', [sub(19, undefined, { followOnResult:{
+    wins:['2','3'], onWin:[], onLoss:[], onWinHandoff:luckHandoff
+  } })]),
   result('Win a Skirmish to gain Loot.', [requireWin(21,9,'Win the Skirmish to gain Loot.')]),
   result('Win at a Hideout to gain a manor.', [requireWin(20,'manor','Win at the Hideout to gain a manor.')])
 ]));
@@ -493,18 +501,20 @@ table(28,roll(6,[
   ])
 });
 const questGlory = sub(29,'reward');
+const questGloryDice = d6(1,100);
 table(29,ranked({names:['Valour','Honour','Just','Lance','Sword','Horse'],critical:10,results:[
-  result('Resolve Hurt and Stricken.',['7','8']),route(8,'Resolve Stricken.'),route(7,'Resolve Hurt.'),route('age','The quest fails. Make an Aging loss roll.'),
+  result('Resolve Hurt and Stricken.',['7','8']),route(8,'Resolve Stricken.'),route(7,'Resolve Hurt.'),agingResult('The quest fails.'),
   rel('Become a knight errant (£0).',[questGlory]),rel('Become a household knight (£3).',[questGlory]),rel('Become a knight (£6).',[questGlory])
 ]}),null,{reward:manual('A successful quest awards 1d6+ × 100 Glory. Ask the GM how to roll and record the award.')});
 table(31,ranked({names:['Energetic','Generous','Just','Merciful','Modest','Valorous'],critical:10,results:[
   a('Resolve Stricken. Lose 2 Honor.','Honor',-2,['8']),a('Resolve Hurt. Lose 1 Honor.','Honor',-1,['7']),
-  route('age','The quest fails. Make an Aging loss roll.'),route('age','The quest fails. Make an Aging loss roll.'),
-  rel('A Friend helps you.',['35',questGlory]),a('Gain 1 Honor and Luck.','Honor',1,['luck',questGlory]),
+  agingResult('The quest fails.'),agingResult('The quest fails.'),
+  rel('A Friend helps you.',['35',questGlory]),{ ...endWithLuck('Gain 1 Honor and roll 1d6 × 100 Glory.', [score('Honor',1)]),
+    dice:{ ...questGloryDice, effect:glory(0) } },
   a('Gain 2 Honor and Good Fortune.','Honor',2,['34',questGlory])
 ]}));
 table(32,choose('Win Fight, Skirmish and Hideout in order. A loss ends the quest.',[
-  ['Begin the quest',result('First, win a Fight.',[requireWin(19,'victory-skirmish','Victory requires a win.',['age'])])]
+  ['Begin the quest',result('First, win a Fight.',[victoryWin(19,'victory-skirmish')])]
 ]));
 
 const courtingDeed = choose('You are already courting. Continue to Deed.', [['Continue to Deed',route(42,'Resolve Deed.')]]);
@@ -584,14 +594,15 @@ table(45,choose('Do you already have Love (Wife)?',[
 const affairPool = (isMarried) => ranked({names:['Intrigue','Deceitful','Prudent'],failPenalty:true,results:isMarried ? [
   route(38,'You are caught. A former ally becomes your enemy.'),result('You are caught. Resolve Tragedy and Loss.',['51','14']),
   result('A discreet affair with a lady brings 500 Glory.',[],[glory(500),relation('Discreet affair with a lady')]),
-  result('Become the paramour of a high lady. Gain 1,000 Glory and Luck.',['luck'],[glory(1000),relation('Paramour of a high lady')])
+  endWithLuck('Become the paramour of a high lady. Gain 1,000 Glory.', [glory(1000),relation('Paramour of a high lady')])
 ] : [
   result('You are caught and challenged by an enemy. She takes poison. Lose 1 Honor and Hospitality.',['28','38'],[score('Honor',-1),score('Hospitality',-1),relation('She takes poison')]),
   route(28,'You are challenged, fail, and are proven guilty.'),
   result('She bears a child who resembles you. Gain 250 Glory.',[],[glory(250),relation('Child born of an affair')]),
-  result('Become a high lady’s paramour. Gain 500 Glory and record the yearly follow-up.',['affair-year'],[glory(500),relation('Paramour of a high lady')])
+  result('Become a high lady’s paramour. Gain 500 Glory.', [], [glory(500), relation('Paramour of a high lady'),
+    record(AFFAIR_FOLLOW_UP, 'Roll for the affair in Family during Winter Phase.')])
 ]});
-table(46,status(affairPool(true),affairPool(false)),'Failure is marked with a negative shield. Ask the GM how to record it. Keep the yearly follow-up as a campaign obligation.');
+table(46,status(affairPool(true),affairPool(false)),'Failure is marked with a negative shield. Ask the GM how to record it. Roll for any yearly follow-up in Family.');
 table(47,ranked({names:['Devotion','Chaste','Modest'],critical:10,results:[
   question('Gain 1 Lustful and Proud, lose any Devotion, and gain Hate (Her Family).',[],[score('Lustful',1),score('Proud',1),relation('Hate (Her Family)')]),
   result('Forget her. A failed Chaste roll leads to Bastard and a failed Modest roll to Enemy.'),
@@ -634,30 +645,38 @@ table(52,manual('The liege or church grants the divorce. Work out the details an
 function external(idStr,titleStr,instructionStr,page) {
   tables[idStr] = {id:idStr,title:titleStr,page,external:true,...manual(instructionStr),steps:{}};
 }
-external('luck','Luck','The folio refers to Luck without a table. Ask the GM to resolve it and record what happened.',null);
-external('kin','Kin events','The folio asks for three kin events and a choice but supplies no table. Ask the GM for the three possibilities and record the chosen one.',1);
-external('kin-survival','Kin survival','The folio refers to a kin survival roll without a table. Ask the GM to resolve it.',2);
-external('age','Aging roll','The folio calls for an Aging roll here. Ask the GM which 5.5 or campaign procedure applies and record the changes.',null);
-external('affair-year','Yearly affair follow-up','Record the recurring instruction for a later year. On 1d6, 1–2 means Luck, 3–4 continues the affair, and 5–6 ends it.',1);
 function helper(idStr, titleStr, stepObj, page = 2) {
   const sourceId = idStr.startsWith('victory') ? '32' : idStr === 'manor' ? '22' : '42';
   tables[idStr] = {id:idStr,title:titleStr,page,sourceId,helper:true,...stepObj,steps:{}};
 }
+// Old campaign records can still contain this chapter from Good Fortune.
+tables.kin = { id:'kin', title:'Kin events', sourceId:'34', helper:true, retired:true, steps:{},
+  ...manual('Ask the GM for the three possibilities and record the chosen one.') };
+// Old campaign records can still contain this chapter from Vassal Duty.
+tables['kin-survival'] = { id:'kin-survival', title:'Kin survival', sourceId:'1', helper:true, retired:true, steps:{},
+  ...manual('The folio refers to a kin survival roll without a table. Ask the GM to resolve it.') };
+
+// Existing saves may still contain the former manual aging chapter.
+tables.age = { id:'age', title:'Aging roll', helper:true, retired:true, steps:{},
+  ...manual('Ask the GM to resolve the previously recorded aging roll and record the changes.') };
+// Existing saves may still contain the former manual Luck chapter.
+tables.luck = { id:'luck', title:'Luck', helper:true, retired:true, steps:{},
+  ...manual('Ask the GM to resolve Luck and record what happened.') };
+// Existing saves may still contain this chapter from Affair.
+tables['affair-year'] = { id:'affair-year', title:'Yearly affair follow-up', sourceId:'46', helper:true, retired:true, steps:{},
+  ...manual('Record any outstanding details here. Make the yearly affair roll in Family during Winter Phase.') };
+
 helper('manor','Conquest · Manor',choose('Record the reward for winning at the Hideout.',[['Record manor',i('Receive a manor.','Manor')]]));
 helper('victory-skirmish','Victory · Skirmish',choose('Next, win a Skirmish.',[
-  ['Continue',result('Resolve Skirmish.',[requireWin(21,'victory-hideout','Victory requires a win.',['age'])])]
+  ['Continue',result('Resolve Skirmish.',[victoryWin(21,'victory-hideout')])]
 ]));
 helper('victory-hideout','Victory · Hideout',choose('Finally, win at a Hideout.',[
-  ['Continue',result('Resolve Hideout.',[requireWin(20,'victory-reward','Victory requires a win.',['age'])])]
+  ['Continue',result('Resolve Hideout.',[victoryWin(20,'victory-reward')])]
 ]));
 helper('victory-reward','Victory · Glory',manual('The quest is won. Award 2d6+ × 100 Glory. Ask the GM how the trailing plus works and record the award.'));
 helper('deed-judge','Deed · Outcome',choose('Did you complete the deed?',[
   ['Successful',route(43,'Make a Proposal.')],['Failed',route(47,'Resolve Dejection.')]
 ]));
-labels.luck = 'Luck';
-for (const id of ['20','21']) {
-  tables[id].steps.reward.rows = tables[id].steps.reward.rows.map(([label, entry]) => label === 'luck' ? ['Luck', {...entry,text:'Continue to Luck.'}] : [label,entry]);
-}
 
 
 // Campaign rulings for notation that the folio leaves undefined.
@@ -669,7 +688,7 @@ replaceRow(tables[25].steps.choice,2,result('Enter the Tilt with +3, then the Me
 tables[25].steps.difficulty = roll(6,rows(...Array.from({length:6},(_,index)=>result('Tilt difficulty: −' + (index + 1) + '.', [sub(25,'tilt',{difficulty:index + 1})]))),null,'Roll 1d6 for the Tilt difficulty.');
 tables[25].steps.tilt.instruction = 'Roll Lance against the recorded difficulty. Apply the stated +3 bonus when applicable.';
 tables[25].note = 'The campaign treats 1d6+ as 1d6. On an ordinary Tilt success, the GM sets the Glory award.';
-tables[29].steps.reward = choose('Roll 1d6 × 100 Glory for succeeding at the quest.',[['Roll quest Glory',rolled('Gain Glory for the successful quest.',d6(1,100),glory(0))]]);
+tables[29].steps.reward = choose('Roll 1d6 × 100 Glory for succeeding at the quest.',[['Roll quest Glory',rolled('Gain Glory for the successful quest.',questGloryDice,glory(0))]]);
 tables['victory-reward'] = {...tables['victory-reward'],...choose('Roll 2d6 × 100 Glory for succeeding at the quest.',[['Roll quest Glory',rolled('Gain Glory for the successful quest.',d6(2,100),glory(0))]])};
 tables[34].steps.hospitality.rows[3][1].repeat = '27';
 tables[40].variants['Not courting'].rows[1][1] = {

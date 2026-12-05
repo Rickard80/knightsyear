@@ -53,6 +53,11 @@ body {
       --tab-art-position: center top;
     }
 
+    &:has(.site-nav [data-view="sandbox"][aria-current="page"]) {
+      --tab-art: url("../assets/background-sandbox.png");
+      --tab-art-position: center top;
+    }
+
     &:has(.site-nav [data-view="knight"][aria-current="page"]) {
       --tab-art: url("../assets/background-knight.png");
       --tab-art-position: center center;

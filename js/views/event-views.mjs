@@ -17,7 +17,7 @@ export function chapterHistory(yearObj) {
   return '<details class="chapter-history"><summary>Previous event chapters</summary><ul>' + links + '</ul></details>';
 }
 
-function eventJournal(yearObj) {
+export function eventJournal(yearObj) {
   const chapters = yearObj.groups.flatMap((group, groupIndex) => group.chapters.map((chapter, chapterIndex) => {
     if (!chapter.resolved) return '';
     return '<details><summary><span class="folio-summary">' + folioOrnament(chapter.id,'mini') + h(eventTitle(chapter)) +

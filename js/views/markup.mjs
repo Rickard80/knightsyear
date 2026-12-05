@@ -6,6 +6,13 @@ export function escape(value) {
   })[character]);
 }
 
+export function tableMarkup(tableObj) {
+  return '<div class="table-wrap"><table><caption>' + escape(tableObj.title) + '</caption><thead><tr>' +
+    tableObj.headings.map((heading) => '<th scope="col">' + escape(heading) + '</th>').join('') +
+    '</tr></thead><tbody>' + tableObj.rows.map(([first, ...cells]) => '<tr><th scope="row">' + escape(first) + '</th>' +
+      cells.map((cell) => '<td>' + escape(cell) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>';
+}
+
 export const button = (labelStr, actionStr, styleStr = '') => '<button type="button" class="button ' + styleStr + '" data-action="' + actionStr + '">' + escape(labelStr) + '</button>';
 export const option = (valueStr, current, labelStr = valueStr) => '<option value="' + escape(valueStr) + '"' + (valueStr === current ? ' selected' : '') + '>' + escape(labelStr) + '</option>';
 export const numberField = (labelStr, nameStr, value, attributesStr = '') => '<label class="field"><span>' + escape(labelStr) + '</span><input class="input" type="number" name="' + escape(nameStr) + '" value="' + escape(value) + '" ' + attributesStr + '></label>';
@@ -15,6 +22,8 @@ export function checkbox(labelStr, nameStr, checked) {
     '><span>' + escape(labelStr) + '</span></label>';
 }
 export const tableLink = (idStr, textStr) => '<a href="#tables/' + encodeURIComponent(idStr) + '">' + escape(textStr || tables[idStr].title) + '</a>';
+const namedTables = { summer:'Solo', yearly:'Yearly' };
+export const tableLabel = (idStr) => 'Table ' + (namedTables[idStr] ?? idStr);
 export const switchYearLink = (year, labelStr = 'Campaign year ' + year) =>
   '<a class="year-link" href="#play/new" aria-label="Switch year, campaign year ' + escape(year) + '">' + escape(labelStr) + '</a>';
 export const targetId = (spec) => typeof spec === 'object' ? spec.id : String(spec);

@@ -1,10 +1,11 @@
 import { abilityRoll, heirScores, rollDie, setHeirScore, setScore, totals, yearRecords } from './playbook.mjs';
-import { ageInYear, experienceCheckId } from './phase-changes.mjs';
+import { ageInYear, agingChangeId, agingRollRows, experienceCheckId } from './phase-changes.mjs';
 import { householdSkills } from './household-skills.mjs';
-import { knightAttributes } from './tables.mjs';
+import { AFFAIR_FOLLOW_UP, knightAttributes } from './tables.mjs';
+import { phaseTables } from './winter-phase.mjs';
 
 export const rollGroups = {
-  experience:['experience'], aging:['aging'], household:['household'], family:['marriage', 'advancement']
+  experience:['experience'], aging:['aging'], household:['household'], family:['marriage', 'affair', 'advancement']
 };
 export const householdGenders = ['Female', 'Male'];
 const marriageMatchTitle = 'You have a bride! Tell the GM about the match.';
@@ -21,7 +22,7 @@ export function experienceChecks(yearObj) {
 }
 
 export function rollFields(recordObj, yearObj, groupStr) {
-  if (groupStr === 'aging' || groupStr === 'advancement') return {};
+  if (groupStr === 'aging' || groupStr === 'advancement' || groupStr === 'affair') return {};
   if (groupStr === 'household') return householdFields(recordObj, yearObj);
   const saved = yearObj.phase?.rolls?.[groupStr];
   if (groupStr === 'experience' && recordObj.knight) return experienceFields(recordObj, yearObj, saved?.fields);
@@ -100,9 +101,10 @@ function rollRows(recordObj, yearObj, groupStr) {
   if (groupStr === 'experience') return experienceChecks(yearObj).filter(({ id }) => fields[id]).map(({ id, name, beneficiary }) => ({
     id, name, beneficiary, values:[fields[id]]
   }));
-  if (groupStr === 'aging') {
-    const age = ageInYear(recordObj.knight?.birthYear, yearObj.year);
-    return [{ id:'age', age, values:[age >= 35] }];
+  if (groupStr === 'aging') return agingRollRows(recordObj, yearObj);
+  if (groupStr === 'affair') {
+    const id = affairForYear(recordObj, yearObj);
+    return id ? [{ id, values:[] }] : [];
   }
   if (groupStr === 'household') return householdPeople(fields).map((person) => ({
     id:person.id, name:person.name, person,
@@ -121,6 +123,26 @@ function rollRows(recordObj, yearObj, groupStr) {
   );
 }
 
+function affairForYear(recordObj, yearObj) {
+  const earlierYears = Object.values(recordObj.years || {}).filter((year) => year.year < yearObj.year)
+    .sort((first, second) => first.year - second.year);
+  let affairId;
+  for (const year of earlierYears) {
+    affairId = affairStarted(year) ?? affairId;
+    if (affairId && savedResults(year, 'affair').get(affairId)?.ended) affairId = undefined;
+  }
+  return affairStarted(yearObj) ?? affairId;
+}
+
+function affairStarted(yearObj) {
+  return yearObj.groups.flatMap(({ chapters }) => chapters).findLast(({ id, context, resolved }) => {
+    if (!resolved || context.beneficiary) return false;
+    if (resolved.effects.some(({ kind }) => kind === AFFAIR_FOLLOW_UP)) return true;
+    // Older saves record the initiating table result without a Family follow-up effect.
+    return id === '46' && resolved.label === '3' && resolved.submission.variant === 'Unwed';
+  })?.idempotencyKey;
+}
+
 function savedResults(yearObj, groupStr) {
   return new Map((yearObj.phase?.rolls?.[groupStr]?.results || []).map((result) => [result.id, result]));
 }
@@ -136,8 +158,8 @@ export function phaseRollResults(recordObj, yearObj, groupStr) {
     if (groupStr === 'aging' && result.losses && Object.keys(result.losses).length) {
       const record = recordObj.years ? recordObj : { ...recordObj, years:{ [yearObj.year]:yearObj } };
       const { death } = totals(record);
-      if (death && death.source === 'aging:' + yearObj.year + ':' + death.attribute) {
-        return [{ ...result, title:'The knight dies · ' + result.title,
+      if (death && death.source === agingChangeId(yearObj.year, id, death.attribute)) {
+        return [{ ...result, name, title:'The knight dies · ' + result.title,
           detail:result.detail + ' · ' + death.attribute + ' reached 0.' }];
       }
     }
@@ -153,14 +175,16 @@ export function hasPendingPhaseRoll(recordObj, yearObj, stepStr) {
 }
 
 export function isPhaseRollPending(recordObj, yearObj, groupStr) {
-  if (groupStr === 'aging' && ageInYear(recordObj.knight?.birthYear, yearObj.year) < 35) return false;
+  if (groupStr === 'aging' && ageInYear(recordObj.knight?.birthYear, yearObj.year) === undefined) return true;
   const rows = rollRows(recordObj, yearObj, groupStr);
   if (groupStr === 'experience' && !rows.length) return experienceChecks(yearObj).length > 0;
   return rows.length > phaseRollResults(recordObj, yearObj, groupStr).length;
 }
 
 export function rollPhase(recordObj, yearObj, groupStr, roll = rollDie) {
+  if (groupStr === 'aging' && ageInYear(recordObj.knight?.birthYear, yearObj.year) === undefined) throw new Error('Enter the knight’s birth year.');
   const rows = rollRows(recordObj, yearObj, groupStr);
+  if (groupStr === 'aging' && !rows.length) return;
   if (!rows.length) throw new Error('Enter at least one ' + (groupStr === 'household' ? 'household member.' : 'current score.'));
   const makeResult = procedures[groupStr];
   const saved = savedResults(yearObj, groupStr);
@@ -214,10 +238,8 @@ const procedures = {
     };
   },
 
-  aging({ age }) {
-    if (age === undefined) throw new Error('Enter the knight’s birth year.');
+  aging() {
     return (roll) => {
-      if (age < 35) return { title:'No aging roll needed', detail:'The knight is younger than 35.' };
       const first = roll(6);
       const second = roll(6);
       const total = first + second;
@@ -273,6 +295,14 @@ const procedures = {
       }
       const dowry = roll(6);
       return { title:'May marry a commoner · +10 Glory · £' + dowry + ' dowry', detail:detail + ' · Dowry d6 rolled ' + dowry, dowry, score:courtesy };
+    };
+  },
+
+  affair() {
+    return (roll) => {
+      const face = roll(6);
+      const [, title] = phaseTables.affair.rows[Math.floor((face - 1) / 2)];
+      return { title, detail:'1d6 = ' + face, ended:face >= 5 };
     };
   },
 

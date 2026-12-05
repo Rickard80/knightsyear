@@ -18,8 +18,12 @@ export function outcomeMarkup(entryObj, followFn = (id) => tableLink(id)) {
   const conditions = entryObj.next.flatMap((spec) => {
     const rules = spec.context?.followOnResult;
     if (!rules) return [];
-    return [rules.onWin.length && 'On a win, ' + rules.onWin.map((id) => followFn(id, id)).join(', '),
-      rules.onLoss.length && 'On a loss, ' + rules.onLoss.map((id) => followFn(id, id)).join(', ')].filter(Boolean);
+    const wins = rules.onWin.map((id) => followFn(id, id));
+    if (rules.onWinHandoff) wins.push(h(rules.onWinHandoff.replace(/^./, (letter) => letter.toLowerCase())));
+    const losses = [...rules.onLoss.map((id) => followFn(id, id)), ...(rules.onLossEffects || []).map((effect) =>
+      h(describeEffect(effect).replace(/^./, (letter) => letter.toLowerCase())))];
+    return [wins.length && 'On a win, ' + wins.join(', '),
+      losses.length && 'On a loss, ' + losses.join(', ')].filter(Boolean);
   });
   const effects = entryObj.effects.map(describeEffect).filter((effect) => effect !== entryObj.text);
   return h(entryObj.text) + (effects.length ? '<small class="hint">' + h(effects.join(' · ')) + '</small>' : '') +

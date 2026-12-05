@@ -5,18 +5,20 @@ import { editHousehold, editHouseholdSkills, updateHouseholdField } from './cont
 import { registerKnight, updateAbility, updateIdentity, updatePendingCheck, updateTotals } from './controllers/knight-actions.mjs';
 import { saveAgingScores, submitPhaseRoll, updatePhaseRollField, updateRollOutput } from './controllers/phase-actions.mjs';
 import { tables } from './domain/tables.mjs';
-import { beginYear, blankRecord, heirScores, knightName, nextCursor, totals } from './domain/playbook.mjs';
+import { beginYear, blankRecord, createSandboxRecord, heirScores, knightName, nextCursor,
+  SANDBOX_DEFAULT_STATUS, sandboxStartingScore, totals } from './domain/playbook.mjs';
 import { hasPendingPhaseRoll } from './domain/phase-rolls.mjs';
 import { EVENT_STEP, RECAP_STEP, currentPhaseStep, followingPhaseStep, phaseEntry, savePhaseEntry, selectPhaseStep } from './domain/winter-phase.mjs';
 import { isLocalhost } from './platform/location.mjs';
 import { loadRecord, saveRecord, storageKey } from './platform/record-storage.mjs';
 import { trace } from './platform/trace.mjs';
-import { chapterHistory, eventRecap, yearRecap } from './views/event-views.mjs';
+import { chapterHistory, eventJournal, eventRecap, yearRecap } from './views/event-views.mjs';
 import { knightDeathText, knightSheet } from './views/knight-sheet-view.mjs';
+import { escape as h } from './views/markup.mjs';
 import { guideStepMarkup, phaseLayout, phaseReference } from './views/phase-views.mjs';
 import { isHouseholdEditing } from './views/phase-roll-views.mjs';
 import { abilityDatalist } from './views/record-markup.mjs';
-import { referenceView } from './views/reference-views.mjs';
+import { referenceHeader, referenceView, sandboxIndexView, sandboxTable } from './views/reference-views.mjs';
 import { setupView } from './views/setup-view.mjs';
 
 const main = document.querySelector('main');
@@ -24,6 +26,8 @@ const navLinks = [...document.querySelectorAll('.site-nav [data-view]')];
 const storageError = document.querySelector('#storage-error');
 const confirmDialog = document.querySelector('#confirm-dialog');
 let record = blankRecord();
+let sandboxRecord;
+let sandboxStatus = SANDBOX_DEFAULT_STATUS;
 let canSave = true;
 let tableBackSteps = history.state?.tableBackSteps ?? 0;
 let chapterBeforeReference;
@@ -33,13 +37,13 @@ const currentRoute = () => {
   const isKnownPage = pageStr === 'tables' || navLinks.some((link) => link.dataset.view === pageStr);
   return isKnownPage ? { page:pageStr, detail:detailStr } : { page:'play', detail:'' };
 };
-const activeYear = () => record.years[record.activeYear];
+const activeYear = (recordObj = record) => recordObj.years[recordObj.activeYear];
+const isTableRoute = ({ page, detail }) => detail && (page === 'tables' || page === 'sandbox');
 
 start();
 
 function start() {
-  const { page, detail } = currentRoute();
-  if (page === 'tables' && detail && history.state?.tableBackSteps === undefined) {
+  if (isTableRoute(currentRoute()) && history.state?.tableBackSteps === undefined) {
     history.replaceState({ ...history.state, tableBackSteps }, '');
   }
   restoreRecord();
@@ -50,20 +54,46 @@ function start() {
 function render({ focus = false } = {}) {
   updateKnightBackground();
   const { page, detail } = currentRoute();
+  let didFocus = false;
   for (const link of navLinks) {
     if (link.dataset.view === page) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }
   if (page === 'tables') {
     if (renderReferences(detail)) return;
+  } else if (page === 'sandbox') {
+    didFocus = renderSandbox(detail);
   } else if (page === 'knight') {
     const openSection = main.querySelector('.sheet-accordion details[open]')?.id;
     main.innerHTML = record.knight ? knightSheet(record, openSection) : setupView(record, page);
   } else if (page === 'reference') main.innerHTML = phaseReference(activeYear(), detail);
   else renderPlay(detail);
   if (page !== 'tables') chapterBeforeReference = undefined;
-  if (focus) focusHeadline();
+  if (focus && !didFocus) focusHeadline();
   if (page === 'reference' && detail) document.getElementById('phase-' + detail)?.scrollIntoView({ block:'start' });
+}
+
+function renderSandbox(idStr) {
+  if (!Object.hasOwn(tables, idStr) || tables[idStr].helper) {
+    const previousId = main.querySelector('#reference-detail[data-sandbox-reference]')?.dataset.sandboxReference;
+    main.innerHTML = sandboxIndexView(sandboxStatus);
+    return focusReferenceButton(previousId);
+  }
+  if (!sandboxRecord || activeYear(sandboxRecord).groups[0].id !== idStr) sandboxRecord = createSandboxRecord(idStr, sandboxStatus);
+  const year = activeYear(sandboxRecord);
+  const [groupIndex, chapterIndex] = year.cursor;
+  const group = year.groups[groupIndex];
+  const chapter = group?.chapters[chapterIndex];
+  const tableId = chapter?.id || idStr;
+  const isTableOpen = main.querySelector('.sandbox-table[open]')?.dataset.table === tableId;
+  const heading = (title) => referenceHeader({ title, tableId, showPaging:true, sandboxYear:year.year });
+  const body = chapter ? '<div data-chapter-slot></div>' + chapterHistory(year) :
+    heading('Event results') + '<div class="event-log">' + eventJournal(year) + '</div>';
+  main.innerHTML = '<section class="reference-detail" id="reference-detail" data-sandbox-reference="' + h(idStr) +
+    '" aria-labelledby="reference-title">' + body + '</section>' +
+    sandboxTable(tableId, isTableOpen) + abilityDatalist(totals(sandboxRecord, sandboxStartingScore).abilities);
+  if (chapter) mountChapter({ year, group, chapter, record:sandboxRecord, heading, startingScore:sandboxStartingScore });
+  return false;
 }
 
 function updateKnightBackground() {
@@ -93,31 +123,36 @@ function renderEvents(yearObj) {
   if (chapter) mountChapter({ year:yearObj, group, chapter });
 }
 
-function mountChapter({ year:yearObj, group:groupObj, chapter:chapterObj }) {
+function mountChapter({ year:yearObj, group:groupObj, chapter:chapterObj, record:recordObj = record, heading, startingScore }) {
   const slot = main.querySelector('[data-chapter-slot]');
-  if (chapterBeforeReference?.model.chapter === chapterObj && chapterBeforeReference.model.knight === record.knight) {
+  if (chapterBeforeReference?.model.chapter === chapterObj && chapterBeforeReference.model.knight === recordObj.knight) {
     slot.append(chapterBeforeReference);
     return;
   }
   const content = document.createElement('book-chapter');
   content.className = 'book-chapter';
-  content.configure({ chapter:chapterObj, groupTitle:tables[groupObj.id].title, year:yearObj.year, knight:record.knight,
-    scores:() => chapterObj.context.beneficiary === 'Heir' ? heirScores(record) : totals(record).abilities });
+  content.configure({ chapter:chapterObj, groupTitle:tables[groupObj.id].title, year:yearObj.year, knight:recordObj.knight,
+    heading, startingScore, scores:() => chapterObj.context.beneficiary === 'Heir' ? heirScores(recordObj) : totals(recordObj, startingScore).abilities });
   slot.append(content);
 }
 
 function renderReferences(idStr) {
-  const previous = main.querySelector('#reference-detail');
-  if (previous?.dataset.reference === idStr || (!idStr && main.querySelector('#reference-grid'))) return false;
+  const previous = main.querySelector('#reference-detail[data-reference]');
+  if (previous?.dataset.reference === idStr || (!idStr && main.querySelector('#reference-grid[data-index-page="tables"]'))) return false;
   chapterBeforeReference = main.querySelector('book-chapter') || chapterBeforeReference;
   main.innerHTML = referenceView(idStr, { showPaging:isLocalhost() });
   if (main.querySelector('#reference-title')) {
     focusHeadline();
     return true;
   }
-  if (!previous) return false;
-  document.getElementById('reference-button-' + previous.dataset.indexReference)?.focus();
-  return true;
+  return focusReferenceButton(previous?.dataset.indexReference);
+}
+
+function focusReferenceButton(idStr) {
+  if (!idStr) return false;
+  const button = document.getElementById('reference-button-' + idStr);
+  button?.focus();
+  return Boolean(button);
 }
 
 function focusHeadline() {
@@ -132,11 +167,12 @@ function openPage(hashStr) {
 
 function onRouteChange(eventObj) {
   if (eventObj.newURL !== location.href) return;
-  const { page, detail } = currentRoute();
+  const route = currentRoute();
 
   // Store the distance on each entry so browser Back, Forward, and reload keep its return destination.
-  if (page === 'tables' && detail && history.state?.tableBackSteps === undefined) {
-    const fromTable = /^#tables\/[^/]+$/.test(new URL(eventObj.oldURL).hash);
+  if (isTableRoute(route) && history.state?.tableBackSteps === undefined) {
+    const [previousPage, previousDetail] = new URL(eventObj.oldURL).hash.slice(1).split('/');
+    const fromTable = previousPage === route.page && Boolean(previousDetail);
     const steps = fromTable ? (tableBackSteps ? tableBackSteps + 1 : 0) : 1;
     history.replaceState({ ...history.state, tableBackSteps:steps }, '');
   }
@@ -151,12 +187,14 @@ function renderRoute() {
 
 function backFromReference() {
   if (tableBackSteps) history.go(-tableBackSteps);
-  else location.replace('#tables');
+  else location.replace('#' + currentRoute().page);
 }
 
 function onChapter(eventObj) {
   const detail = eventObj.detail;
-  const year = activeYear();
+  const isSandbox = currentRoute().page === 'sandbox';
+  const eventRecord = isSandbox ? sandboxRecord : record;
+  const year = activeYear(eventRecord);
   const [groupIndex, chapterIndex] = year.cursor;
   const chapter = year.groups[groupIndex].chapters[chapterIndex];
   const scope = chapterScope(year, chapter);
@@ -165,8 +203,8 @@ function onChapter(eventObj) {
       jumpToChapter(nextCursor(year, groupIndex, chapterIndex));
       return;
     }
-    applyChapterAction({ record, year, detail, scope });
-    save();
+    applyChapterAction({ record:eventRecord, year, detail, scope });
+    if (!isSandbox) save();
     if (detail.action === 'resolve') render({ focus:true });
   } catch (error) {
     trace('chapter error', { ...scope, action:detail.action, error:error.message });
@@ -180,12 +218,14 @@ function chapterScope(yearObj, chapterObj) {
 }
 
 function jumpToChapter(cursorArr) {
-  const year = activeYear();
+  const isSandbox = currentRoute().page === 'sandbox';
+  const year = activeYear(isSandbox ? sandboxRecord : record);
   const [groupIndex, chapterIndex] = cursorArr;
   const target = year.groups[groupIndex]?.chapters[chapterIndex];
   trace('navigate', { ...chapterScope(year, target), from:year.cursor, to:cursorArr });
   year.cursor = cursorArr;
-  openPhaseStep(EVENT_STEP);
+  if (isSandbox) render({ focus:true });
+  else openPhaseStep(EVENT_STEP);
 }
 
 function onForm(eventObj) {
@@ -291,7 +331,10 @@ function formFeedback({ form, selector:selectorStr, role:roleStr, message:messag
 
 function onChange(eventObj) {
   const field = eventObj.target;
-  if (field.matches('[data-phase-jump]')) openPhaseStep(field.value);
+  if (field.matches('.sandbox-status input[name="status"]:checked')) {
+    sandboxStatus = field.value;
+    sandboxRecord = undefined;
+  } else if (field.matches('[data-phase-jump]')) openPhaseStep(field.value);
   else if (field.id === 'saved-years' && field.value) resumeSavedYear(field.value);
   else if (field.form?.dataset.form === 'edit-knight') {
     if (field.reportValidity()) saveIdentityField(field);
@@ -339,14 +382,23 @@ function onMainClick(eventObj) {
   const pagingLink = eventObj.target.closest('[data-reference-page]');
   if (pagingLink && eventObj.button === 0 && !eventObj.metaKey && !eventObj.ctrlKey && !eventObj.shiftKey && !eventObj.altKey) {
     eventObj.preventDefault();
+    if (currentRoute().page === 'sandbox') sandboxRecord = undefined;
     history.replaceState({ ...history.state, tableBackSteps }, '', pagingLink.hash);
     renderRoute();
     return;
   }
   const control = eventObj.target.closest('button');
+  if (control?.dataset.action === 'back-from-reference') {
+    backFromReference();
+    return;
+  }
   if (!control || control.closest('book-chapter')) return;
-  if (control.dataset.reference) openPage('tables/' + encodeURIComponent(control.dataset.reference));
-  else if (control.dataset.action === 'back-from-reference') backFromReference();
+  if (control.dataset.reference) {
+    const id = control.dataset.reference;
+    const isSandbox = currentRoute().page === 'sandbox';
+    if (isSandbox) sandboxRecord = createSandboxRecord(id, sandboxStatus);
+    openPage((isSandbox ? 'sandbox/' : 'tables/') + encodeURIComponent(id));
+  }
   else if (control.dataset.group !== undefined) jumpToChapter([Number(control.dataset.group), Number(control.dataset.chapter)]);
   else if (control.getAttribute('aria-current') === 'step') focusHeadline();
   else if (control.dataset.phaseStep) openPhaseStep(control.dataset.phaseStep);
