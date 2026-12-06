@@ -32,9 +32,9 @@
   </dialog>
   <noscript><p class="storage-error">Enable JavaScript to open the playbook.</p></noscript>
   <script type="module">
-    import { isLocalhost } from './js/platform/location.mjs';
+    import { isDebugMode } from './js/platform/location.mjs';
 
-    const showLocalNavigation = isLocalhost();
+    const showLocalNavigation = isDebugMode();
     document.getElementById('site-nav').innerHTML = `
       ${showLocalNavigation ? '<a href="#tables" data-view="tables">Table Index</a>' : ''}
       <a href="#knight" data-view="knight">Knight Sheet</a>

@@ -74,17 +74,17 @@ body {
     background-size: cover;
 
     &:has(.site-nav [data-view="tables"][aria-current="page"]) {
-      --tab-art: url("../assets/background-table-index.png");
+      --tab-art: url("../assets/background-table-index.webp");
       --tab-art-position: center top;
     }
 
     &:has(.site-nav [data-view="sandbox"][aria-current="page"]) {
-      --tab-art: url("../assets/background-sandbox.png");
+      --tab-art: url("../assets/background-sandbox.webp");
       --tab-art-position: center top;
     }
 
     &:has(.site-nav [data-view="knight"][aria-current="page"]) {
-      --tab-art: url("../assets/background-knight.png");
+      --tab-art: url("../assets/background-knight.webp");
       --tab-art-position: center center;
     }
   }

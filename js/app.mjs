@@ -9,7 +9,7 @@ import { beginYear, blankRecord, challengeSetup, createSandboxRecord, heirScores
   SANDBOX_DEFAULT_STATUS, sandboxStartingScore, totals } from './domain/playbook.mjs';
 import { hasPendingPhaseRoll } from './domain/phase-rolls.mjs';
 import { EVENT_STEP, RECAP_STEP, currentPhaseStep, followingPhaseStep, phaseEntry, savePhaseEntry, selectPhaseStep } from './domain/winter-phase.mjs';
-import { isLocalhost } from './platform/location.mjs';
+import { isDebugMode } from './platform/location.mjs';
 import { loadRecord, saveRecord, storageKey } from './platform/record-storage.mjs';
 import { trace } from './platform/trace.mjs';
 import { chapterHistory, eventJournal, eventRecap, yearRecap } from './views/event-views.mjs';
@@ -145,7 +145,7 @@ function renderReferences(idStr, stepStr) {
     (!idStr && main.querySelector('#reference-grid[data-index-page="tables"]'));
   if (!alreadyRendered) {
     chapterBeforeReference = main.querySelector('book-chapter') || chapterBeforeReference;
-    main.innerHTML = referenceView(idStr, { showPaging:isLocalhost() });
+    main.innerHTML = referenceView(idStr, { showPaging:isDebugMode() });
   }
   const heading = stepStr && document.getElementById(location.hash.slice(1));
   if (heading) {
