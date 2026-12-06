@@ -1,6 +1,7 @@
 import { abilityDisplayName, abilityKind, knightAttributes } from '../domain/tables.mjs';
 import { knightName, records, totals } from '../domain/playbook.mjs';
-import { ageInYear, usedExperienceCheck } from '../domain/phase-changes.mjs';
+import { ageInYear, usedExperienceCheck, visibleAge } from '../domain/phase-changes.mjs';
+import { householdGenders, spouseGender } from '../domain/phase-rolls.mjs';
 import { button, yearCoverMarkup, switchYearLink, escape as h, numberField, option } from './markup.mjs';
 import { addHouseholdButton, householdList } from './household-markup.mjs';
 import { identityFields, statusFields } from './knight-fields.mjs';
@@ -16,7 +17,7 @@ export function knightSheet(recordObj, openSectionStr = '') {
   const summary = totals(recordObj);
   const history = records(recordObj).reverse();
   const sections = [
-    ['identity', 'Identity and standing', identityForm(knight, Number(recordObj.activeYear))],
+    ['identity', 'Identity and standing', identityForm(knight, Number(recordObj.activeYear), spouseGender(recordObj))],
     ['abilities', 'Recorded abilities', abilitySheet(recordObj, summary.abilities, history)],
     ['household', 'Household', householdEditor(recordObj)],
     ['history', 'Campaign history', historyMarkup(history)]
@@ -42,14 +43,15 @@ function householdEditor(recordObj) {
     householdList(recordObj, year, true) + '</div><div class="actions">' + addHouseholdButton + '</div></form>';
 }
 
-function identityForm(knightObj, year) {
-  const age = ageInYear(knightObj.birthYear, year);
-  const birth = age && '<span>Age ' + age + ' in ' + year + '</span>'
+function identityForm(knightObj, year, spouseGenderStr) {
+  const age = visibleAge(ageInYear(knightObj.birthYear, year));
+  const birth = age === undefined ? '' : '<span>Age ' + age + ' in ' + year + '</span>';
   const roundTableButton = '<div class="tick"><input id="roundTable" type="checkbox" name="roundTable"' + (knightObj.roundTable ? ' checked' : '') + '><label for="roundTable">Round Table member</label></div>'
 
   return '<form class="form-stack" data-form="edit-knight">' + identityFields(knightObj) + '<div class="tick space-between">' + roundTableButton + birth + '</div>' + statusFields(knightObj.status) + '<div class="form-pair">' +
     selectField('Marital status','marriage',['Unwed','Married'],knightObj.marriage) + selectField('Courtship','courtship',['Not courting','Courting'],knightObj.courtship) +
-    '</div><div class="actions knight-file-actions">' +
+    '</div>' +
+    '<div class="actions knight-file-actions">' +
     button('Import knight','import-knight','secondary') + button('Delete knight','delete-knight','danger') +
     button('Export knight','export-knight','secondary') + '</div></form>';
 }

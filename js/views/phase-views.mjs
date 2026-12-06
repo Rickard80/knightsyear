@@ -1,7 +1,7 @@
 import { yearCoverMarkup, switchYearLink, escape as h, option, tableMarkup } from './markup.mjs';
 import { currentPhaseStep, followingPhaseStep, phaseEntry, phaseProgress, phaseSteps, phaseTables, playSteps, RECAP_STEP } from '../domain/winter-phase.mjs';
 import { hasPendingPhaseRoll } from '../domain/phase-rolls.mjs';
-import { isHouseholdEditing, phaseActivity } from './phase-roll-views.mjs';
+import { phaseActivity } from './phase-roll-views.mjs';
 
 const padded = (number) => String(number).padStart(2,'0');
 const stepMotifs = Object.freeze({
@@ -40,8 +40,7 @@ function phaseContents(yearObj) {
 export function guideStepMarkup(yearObj, stepObj, recordObj = {}) {
   const activity = phaseActivity(recordObj, yearObj, stepObj.id);
   const showInstructions = !activity || stepObj.id === 'economy';
-  const hideEntryActions = stepObj.id === 'household' ? isHouseholdEditing(recordObj, yearObj)
-    : hasPendingPhaseRoll(recordObj, yearObj, stepObj.id);
+  const hideEntryActions = hasPendingPhaseRoll(recordObj, yearObj, stepObj.id);
   return '<section class="phase-view phase-play">' +
     yearCoverMarkup({ title:stepObj.title, page:'events', motif:stepMotifs[stepObj.id], year:yearObj.year }) +
     (showInstructions ? '<div class="phase-instructions">' + sectionsMarkup(stepObj) + '</div>' : '') +
@@ -61,11 +60,10 @@ function sectionsMarkup(stepObj) {
 export function phaseEntryForm(yearObj, stepObj, hideActions = false) {
   const { note, complete } = phaseEntry(yearObj, stepObj.id);
   const isLast = followingPhaseStep(stepObj.id) === RECAP_STEP;
-  const hasExternalControls = stepObj.id === 'aging' || stepObj.id === 'household';
   return '<div data-phase-entry="' + stepObj.id + '">' +
     '<section class="phase-instructions phase-notes" data-phase-notes' + (note ? '' : ' hidden') + '><h3>Notes</h3>' +
     '<p contenteditable="plaintext-only" role="textbox" aria-label="Notes" aria-multiline="true" data-phase-note>' + h(note) + '</p></section>' +
-    '<form class="actions compact"' + (hasExternalControls ? ' id="phase-entry-' + stepObj.id + '"' : '') +
+    '<form class="actions compact"' + (stepObj.id === 'aging' ? ' id="phase-entry-aging"' : '') +
     ' data-form="phase-entry" data-step="' + stepObj.id + '"' + (hideActions ? ' hidden' : '') + '>' +
     '<button class="button secondary" type="button" data-action="add-phase-note" aria-haspopup="dialog">Add note</button>' +
     (complete ? '<button class="text-button" name="operation" value="reopen" type="submit" formnovalidate>Mark incomplete</button>' : '') +

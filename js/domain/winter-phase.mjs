@@ -48,11 +48,12 @@ export const phaseSteps = [
     ]
   },
   {
-    id:'household', number:7, title:'Household Survival', short:'Household survival', pages:'1–2',
+    id:'household', number:7, title:'Household', short:'Household', pages:'1–3',
     sections:[
-      { title:'Household survival', text: 'Tell the GM if your squire is 21 or older.' },
+      { title:'Survival', text: 'Tell the GM if your squire is 21 or older.' },
       { text: 'Roll 1d20 for each employee outside the family. Use the Women column only for married women aged 15–40 who are not player-knights’ wives.' },
-      { tables:['survival'] }
+      { tables:['survival'] },
+      { title:'Advancement', text:'Raise each key skill and Passion below 15 by 1. For scores of 15–19, increase by 1 on a natural 6 on 1d6. For scores of 20 or more, increase by 1 on a natural 20 on 1d20.' }
     ]
   },
   {
@@ -60,7 +61,6 @@ export const phaseSteps = [
     sections:[
       { title:'Unwed', text:'Test Loyalty (Lords) for permission to marry. Success lets you marry a commoner with a £1d6 dowry and 10 Glory. To seek a better match, test Courtesy and tell the GM if you succeed.' },
       { title:'Married', text:'Roll 1d20 for pregnancy. Subtract 1 for each year the mother is over 30, and subtract 10 if she gave birth last year. A total of 8 or more means a birth. Roll another 1d20 for a special circumstance, adding 1 for the first child. Tell the GM if the result is below 3, above 18, or at most the mother’s age minus 30.' },
-      { title:'Household advancement', text:'Raise each key skill and Passion by 1 up to 15. For scores of 16–19, increase by 1 on a natural 6 on 1d6. For scores of 20 or more, increase by 1 on a natural 20 on 1d20.' },
       { title:'Family event', text:'Ask the GM what has happened among your family and connections.' }
     ]
   },
@@ -87,7 +87,6 @@ export const phaseTables = {
     rows:[['1','SIZ'],['2','DEX'],['3','STR'],['4','CON'],['5','APP'],['6','No loss']]
   },
   survival:{
-    title:'Household survival',
     headings:['Group','First d20','Second d20, if needed'],
     rows:[
       ['Infant (0–1)','1–2 death, 3–20 safe','—'],

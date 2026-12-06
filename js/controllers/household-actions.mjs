@@ -1,5 +1,5 @@
 import { addHouseholdSkill, removeHouseholdSkill } from '../domain/household-skills.mjs';
-import { householdFields, saveHouseholdFields, saveSpouseBirth } from '../domain/phase-rolls.mjs';
+import { householdFields, rollFields, saveHouseholdFields, saveRollFields, spouseId } from '../domain/phase-rolls.mjs';
 import { emptyHousehold, householdSkillMarkup, personMarkup, personSummary } from '../views/household-markup.mjs';
 
 export function editHousehold(recordObj, yearObj, button) {
@@ -32,14 +32,18 @@ export function updateHouseholdField(recordObj, yearObj, field) {
   const person = field.closest('[data-person]');
   const id = person.dataset.person;
   const isSkill = Boolean(field.closest('[data-household-skill]'));
-  if (isSkill && !field.validity.valid && !field.validity.valueMissing) return false;
+  if ((isSkill || id === spouseId) && !field.validity.valid && !field.validity.valueMissing) return false;
   const value = field.type === 'checkbox' ? (field.checked ? 'on' : '') : field.value;
   const fields = { ...householdFields(recordObj, yearObj), [field.name]:value };
-  if (field.name === 'spouse:birth') saveSpouseBirth(recordObj, yearObj, value);
-  else saveHouseholdFields(recordObj, yearObj, fields);
+  saveHouseholdFields(recordObj, yearObj, fields);
+  if (field.name === 'spouse:gender') recordObj.knight.spouseGender = value;
+  if (field.name === 'spouse:birth') {
+    if (yearObj) saveRollFields(yearObj, 'marriage', { ...rollFields(recordObj, yearObj, 'marriage'), spouseBirth:value });
+    else recordObj.knight.spouseBirth = value;
+  }
   if (isSkill) return true;
   const summary = personSummary({
-    name:fields[id + ':name'].trim(), birth:fields[id + ':birth'], gender:fields[id + ':gender']
+    id, name:fields[id + ':name'].trim(), birth:fields[id + ':birth'], gender:fields[id + ':gender']
   }, yearObj?.year);
   const heading = person.querySelector('summary');
   if (heading.textContent !== summary) heading.textContent = summary;

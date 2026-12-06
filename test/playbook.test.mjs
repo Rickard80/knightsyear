@@ -9,6 +9,7 @@ import { tables } from '../js/domain/tables.mjs';
 import { folioOrnament } from '../js/views/markup.mjs';
 import { referenceView } from '../js/views/reference-views.mjs';
 import { phaseLayout, phaseReference, guideStepMarkup } from '../js/views/phase-views.mjs';
+import { agingBirthLabel } from '../js/views/phase-roll-views.mjs';
 import { eventRecap, yearRecap } from '../js/views/event-views.mjs';
 import { knightSheet } from '../js/views/knight-sheet-view.mjs';
 import { setupView } from '../js/views/setup-view.mjs';
@@ -16,8 +17,9 @@ import { currentPhaseStep, followingPhaseStep, phaseEntry, phaseProgress, phaseS
 import { householdSkills } from '../js/domain/household-skills.mjs';
 import { ageInYear } from '../js/domain/phase-changes.mjs';
 import { experienceChecks, householdFields, isPhaseRollPending, phaseRollResults, rollFields, rollPhase,
-  saveHouseholdFields, saveRollFields, saveSpouseBirth } from '../js/domain/phase-rolls.mjs';
+  saveHouseholdFields, saveRollFields } from '../js/domain/phase-rolls.mjs';
 import { applyChapterAction } from '../js/controllers/chapter-actions.mjs';
+import { updateIdentity } from '../js/controllers/knight-actions.mjs';
 import { saveAgingScores, updatePhaseRollField } from '../js/controllers/phase-actions.mjs';
 
 globalThis.crypto ??= webcrypto;
@@ -452,6 +454,7 @@ test('recorded events and the Discord recap show each consequence once', () => {
   savePhaseEntry(year,{id:'economy',note:'I bought a moat.',complete:true});
   saveRollFields(year,'marriage',{status:'Unwed',courtesy:'13'});
   rollPhase(record,year,'marriage',() => 1);
+  assert.match(knightSheet(record), /Year and source[\s\S]*data-resume-year="485" aria-label="Open campaign year 485 in Play">485<\/button>/);
   const [recap] = discordMessages(record,year);
   assert.equal(recap,[
     '## Year 485',
@@ -630,7 +633,8 @@ test('Play follows the nine reference steps and ends with the year recap', () =>
   assert.match(reference,/<li id="phase-economy"><details name="winter-phase-steps" open>/);
   assert.match(reference,/data-phase-step="family">Open step/);
   assert.match(reference,/05<\/span><span>Calculate Glory/);
-  assert.match(reference,/07<\/span><span>Household Survival/);
+  assert.match(reference,/07<\/span><span>Household<\/span>/);
+  assert.match(reference,/<li id="phase-household">[\s\S]*<h3>Advancement<\/h3>[\s\S]*<li id="phase-family">/);
   assert.doesNotMatch(reference,/phase-rail|Blank in the handout|Updated the treasury|copy-year/);
   assert.match(yearRecap(record,loadedYear),/data-action="copy-year"/);
   assert.match(guideStepMarkup(loadedYear,stepById('economy')),/data-phase-note>Updated the treasury\.<\/p>/);
@@ -662,9 +666,9 @@ test('Play hides step actions until the applicable rolls are resolved', () => {
 
   assert.equal(actionsHidden('training'),false);
   const householdMarkup = () => guideStepMarkup(year,stepById('household'),record);
-  assert.equal(actionsHidden('household'),true);
+  assert.equal(actionsHidden('household'),false);
   assert.match(householdMarkup(), /data-household-roll hidden disabled/);
-  assert.match(householdMarkup(), /data-household-add>Add household member<\/button>.*data-household-continue>Complete &amp; Continue/);
+  assert.match(householdMarkup(), /data-household-add>Add household member<\/button>/);
   assert.equal(actionsHidden('experience'),false);
   assert.equal(actionsHidden('aging'),true);
   const agingMarkup = () => guideStepMarkup(year,stepById('aging'),record);
@@ -702,17 +706,17 @@ test('Play hides step actions until the applicable rolls are resolved', () => {
   saveHouseholdFields(record,year,household);
   assert.equal(actionsHidden('household'),true);
   assert.match(householdMarkup(), /data-household-add>Add household member<\/button>.*data-household-roll>Roll survival/);
-  assert.match(householdMarkup(), /data-household-continue hidden/);
+  assert.match(householdMarkup(), /Roll survival to advance the survivors’ skills/);
   rollPhase(record,year,'household',() => 20);
-  assert.equal(actionsHidden('household'),false);
-  assert.doesNotMatch(householdMarkup(), /data-household-(add|roll|continue)/);
-  assert.match(householdMarkup(), /Add note<\/button>.*>Complete &amp; Continue/);
+  assert.equal(actionsHidden('household'),true);
+  assert.match(householdMarkup(), /Add household member.*data-household-roll hidden disabled.*Roll advancement/);
   assert.equal(actionsHidden('family'),true);
   saveRollFields(year,'marriage',{ status:'Unwed', courtesy:'15' });
   rollPhase(record,year,'marriage',() => 3);
-  assert.equal(actionsHidden('family'),true);
-  rollPhase(record,year,'advancement',() => assert.fail('Automatic advancement'));
   assert.equal(actionsHidden('family'),false);
+  rollPhase(record,year,'advancement',() => assert.fail('Automatic advancement'));
+  assert.equal(actionsHidden('household'),false);
+  assert.match(discordMessages(record,year).join(''), /### 7\. Household[\s\S]*Hunting improves to 13[\s\S]*### 8\. Family Rolls/);
 });
 
 test('Family Rolls uses the preceding year’s birth as a default and hides completed roll buttons', () => {
@@ -728,10 +732,10 @@ test('Family Rolls uses the preceding year’s birth as a default and hides comp
   const family = () => guideStepMarkup(next,stepById('family'),record);
   assert.match(family(),/name="birthLastYear" checked/);
   assert.match(family(),/class="family-marriage-fields">/);
-  assert.match(family(),/accordion-list family-sections"><li><details><summary><h2>Marriage details/);
+  assert.doesNotMatch(family(),/Marriage details|<details/);
   assert.equal(rollFields(record,skippedYear,'marriage').birthLastYear,undefined);
   assert.doesNotMatch(family(),/Marriage and children/);
-  assert.match(family(),/id="roll-advancement" form="family-advancement" hidden disabled/);
+  assert.doesNotMatch(family(),/Advancement|Roll household/);
   assert.match(family(),/Ask the GM about this year’s family event[\s\S]+id="family-marriage"[\s\S]+form="family-marriage">Roll pregnancy/);
 
   saveRollFields(next,'marriage',{ ...rollFields(record,next,'marriage'), spouseBirth:'460', birthLastYear:'' });
@@ -793,14 +797,16 @@ test('Family Rolls reports special circumstances using the adjusted birth roll',
   }
 });
 
-test('Family carries the first-child flag until a birth and reuses the spouse’s household birth year', () => {
+test('Family carries the first-child flag and the spouse’s birth year from older records', () => {
   const { record, year } = campaign();
   record.knight.marriage = 'Married';
-  saveSpouseBirth(record,year,'460');
-  saveRollFields(year,'marriage',{ ...rollFields(record,year,'marriage'), firstChild:'on' });
+  saveRollFields(year,'household',{ 'spouse:name':'Spouse', 'spouse:birth':'460', 'spouse:gender':'Female' });
+  assert.equal(rollFields(record,year,'marriage').spouseBirth,'460');
+  saveRollFields(year,'marriage',{ status:'Married', firstChild:'on' });
   rollPhase(record,year,'marriage',() => 5);
   const next = beginYear(record,486,'yearly');
   assert.match(guideStepMarkup(next,stepById('household'),record),/name="spouse:birth" value="460"/);
+  assert.match(guideStepMarkup(next,stepById('family'),record),/name="spouseBirth" value="460"/);
   assert.match(guideStepMarkup(next,stepById('family'),record),/name="firstChild" checked/);
   const birthDice = [10,10];
   rollPhase(record,next,'marriage',() => birthDice.shift());
@@ -812,21 +818,66 @@ test('Family carries the first-child flag until a birth and reuses the spouse’
   assert.doesNotMatch(family,/name="firstChild" checked/);
 });
 
-test('a spouse who dies in Household Survival is excluded from subsequent household and pregnancy rolls', () => {
+test('a spouse death in an older save still prevents subsequent pregnancy rolls', () => {
   const { record, year } = campaign();
   record.knight.marriage = 'Married';
   saveRollFields(year,'marriage',{ status:'Married', spouseBirth:'460' });
-  assert.equal(householdFields(record,year)['spouse:birth'],'460');
-  const dice = [1,8];
-  rollPhase(record,year,'household',() => dice.shift());
-  assert.equal(phaseRollResults(record,year,'household')[0].died,true);
+  saveRollFields(year,'household',{ 'spouse:name':'Spouse', 'spouse:birth':'460', 'spouse:gender':'Female' });
+  year.phase.rolls.household.results = [{ id:'spouse', signature:'[485,"460","Female",false,false]',
+    title:'Dies', detail:'Age 25 · d20 rolled 1, then 8', died:true }];
+  saveHouseholdFields(record,year,{ 'a:name':'Elain', 'a:birth':'465', 'a:gender':'Female' });
+  rollPhase(record,year,'household',() => 20);
+  assert.equal(phaseRollResults(record,year,'household').length,1);
   assert.equal(isPhaseRollPending(record,year,'marriage'),false);
   const next = beginYear(record,486,'yearly');
   const saved = loadRecord({getItem:() => JSON.stringify(record)});
   assert.equal(householdFields(saved,saved.years[486])['spouse:name'],undefined);
-  assert.equal(isPhaseRollPending(saved,saved.years[486],'household'),false);
+  assert.equal(saved.years[485].phase.rolls.household.results.find(({ id }) => id === 'spouse').died,true);
   assert.match(guideStepMarkup(next,stepById('family'),record),/Your spouse is deceased/);
   assert.equal(isPhaseRollPending(record,next,'marriage'),false);
+});
+
+test('spouse gender can be changed on the Knight Sheet and controls pregnancy eligibility', () => {
+  const { record, year } = campaign();
+  record.knight.marriage = 'Married';
+  assert.match(knightSheet(record), /name="spouse:gender"[^>]*><option value="Female" selected/);
+  updateIdentity(record,'spouseGender','Male');
+  const saved = loadRecord({getItem:() => JSON.stringify(record)});
+  const savedYear = saved.years[year.year];
+  assert.match(knightSheet(saved), /name="spouse:gender"[^>]*>.*<option value="Male" selected/);
+  assert.match(guideStepMarkup(savedYear,stepById('household'),saved), /name="spouse:gender".*<option value="Male" selected/);
+  assert.match(guideStepMarkup(savedYear,stepById('family'),saved), /roll-marriage[^>]*hidden disabled/);
+  assert.equal(isPhaseRollPending(saved,savedYear,'marriage'),false);
+  updateIdentity(saved,'spouseGender','Female');
+  assert.equal(isPhaseRollPending(saved,savedYear,'marriage'),true);
+});
+
+test('spouse skills advance and carry forward without a survival roll', () => {
+  const { record, year } = campaign();
+  record.knight.marriage = 'Married';
+  saveHouseholdFields(record,year,{
+    ...householdFields(record,year), 'spouse:name':'Bran', 'spouse:birth':'461',
+    'spouse:skill:ride:label':'Horsemanship', 'spouse:skill:ride:value':'12'
+  });
+  const markup = guideStepMarkup(year,stepById('household'),record);
+  assert.match(markup,/Spouse · Bran · female · age 24/);
+  assert.match(markup,/name="spouse:name" value="Bran"/);
+  assert.match(markup,/data-person="spouse">[\s\S]*data-household-skill-add>Add skill/);
+  assert.equal(isPhaseRollPending(record,year,'household'),false);
+  assert.equal(isPhaseRollPending(record,year,'advancement'),true);
+  rollPhase(record,year,'advancement',() => assert.fail('Horsemanship increases automatically'));
+  assert.equal(phaseRollResults(record,year,'advancement')[0].name,'Bran');
+
+  const next = beginYear(record,486,'yearly');
+  const fields = householdFields(record,next);
+  assert.equal(fields['spouse:name'],'Bran');
+  assert.equal(fields['spouse:birth'],'461');
+  assert.equal(fields['spouse:skill:ride:value'],'13');
+  delete fields['spouse:skill:ride:label'];
+  delete fields['spouse:skill:ride:value'];
+  saveHouseholdFields(record,next,fields);
+  assert.equal(householdFields(record,next)['spouse:skill:ride:value'],undefined);
+  assert.equal(householdFields(record,beginYear(record,487,'yearly'))['spouse:skill:ride:value'],undefined);
 });
 
 test('Family Rolls updates the spouse’s age in the birth-year label while editing', () => {
@@ -844,11 +895,45 @@ test('Family Rolls updates the spouse’s age in the birth-year label while edit
       querySelector:(selector) => selector === '[data-form-error]' ? error : output
     }
   };
-  for (const [value, suffix] of [['386',' (99 years old)'], ['385',''], ['484',' (1 year old)'], ['486',''], ['','']]) {
+  for (const [value, suffix] of [['385',' (100 years old)'], ['285',' (200 years old)'], ['284',''],
+    ['484',' (1 year old)'], ['486',''], ['','']]) {
     field.value = value;
     updatePhaseRollField(record,year,field);
     assert.equal(label.textContent,'Spouse’s birth year' + suffix);
   }
+});
+
+test('calculated ages above 200 are omitted from play, the Knight Sheet, and saved roll summaries', () => {
+  assert.equal(agingBirthLabel('286', 485), 'Birth year (199 years old)');
+  assert.equal(agingBirthLabel('285', 485), 'Birth year');
+  assert.equal(agingBirthLabel('', 485), 'Birth year');
+  const { record, year } = campaign();
+  record.knight.birthYear = 284;
+  saveHouseholdFields(record,year,{
+    'a:name':'Bran', 'a:birth':'284', 'a:gender':'Male',
+    'b:name':'Elain', 'b:birth':'285', 'b:gender':'Female'
+  });
+  saveRollFields(year,'marriage',{ status:'Married', spouseBirth:'284' });
+  const play = (step) => guideStepMarkup(year,stepById(step),record);
+  assert.doesNotMatch(play('aging'),/age is 201/);
+  assert.equal(isPhaseRollPending(record,year,'aging'),true);
+  assert.doesNotMatch(knightSheet(record),/Age 201/i);
+  assert.match(play('household'),/Elain · female · age 200/);
+  assert.doesNotMatch(play('household'),/age 201/i);
+  record.knight.birthYear = 285;
+  assert.match(play('aging'),/age is 200/);
+  assert.match(knightSheet(record),/Age 200 in 485/);
+
+  rollPhase(record,year,'household',() => 5);
+  rollPhase(record,year,'marriage',() => 20);
+  assert.doesNotMatch(play('household') + play('family'),/age 201|201 years old/i);
+  assert.match(play('family'),/No birth this year/);
+  for (const group of ['household', 'marriage']) {
+    const [result] = year.phase.rolls[group].results;
+    assert.doesNotMatch(result.detail,/Age 201/);
+    result.detail = 'Age 201 · ' + result.detail;
+  }
+  assert.doesNotMatch(play('household') + play('family') + discordMessages(record,year).join(''),/Age 201/);
 });
 
 test('Family rolls an Affair once per year and offers it again until the affair ends', () => {
@@ -862,7 +947,7 @@ test('Family rolls an Affair once per year and offers it again until the affair 
   assert.equal(group.chapters.length, 1);
   assert.equal(totals(record).glory, 500);
   saveHouseholdFields(record, year, { 'a:name':'Elain', 'a:birth':'465', 'a:gender':'Female' });
-  assert.match(family(year), /Marriage details[\s\S]*<h2>Affair<\/h2>[\s\S]*Household advancement/);
+  assert.match(family(year), /id="family-marriage"[\s\S]*<h2>Affair<\/h2>/);
   assert.match(family(year), /1–2<\/th><td>Gain a Luck roll, report to the GM\./);
 
   const roll = (currentYear, face) => rollPhase(record, currentYear, 'affair', (sides) => {
@@ -899,7 +984,9 @@ test('each shared household skill advances independently and only once per year'
     'a:skill:aid:label':'First Aid', 'a:skill:aid:value':'20'
   });
   saveRollFields(year,'advancement',{ 'a:skill':'Legacy skill', 'a:score':'10' });
-  const play = () => guideStepMarkup(year,stepById('family'),record);
+  const play = () => guideStepMarkup(year,stepById('household'),record);
+  assert.throws(() => rollPhase(record,year,'advancement'),/Roll survival before advancing/);
+  rollPhase(record,year,'household',() => 20);
   assert.match(play(),/name="a:skill:hunt:value" value="12"/);
   assert.match(play(),/class="phase-person-list">/);
   assert.doesNotMatch(play(),/Legacy skill/);
@@ -912,9 +999,10 @@ test('each shared household skill advances independently and only once per year'
   assert.deepEqual(dice,[6,20]);
   assert.deepEqual(householdSkills(householdFields(record,year),'a').map(({ value }) => value),['13','17','21']);
   assert.match(knightSheet(record),/name="a:skill:aid:value" value="21"/);
-  assert.match(play(),/name="a:skill:aid:value" value="21"/);
-  assert.match(play(),/id="roll-advancement" form="family-advancement" hidden disabled/);
-  assert.match(play(),/class="phase-person-list" hidden/);
+  assert.match(play(),/First Aid improves to 21/);
+  assert.doesNotMatch(play(),/name="a:skill:aid:value"/);
+  assert.match(play(),/data-roll-actions hidden><button[^>]*disabled>Roll advancement/);
+  assert.match(play(),/data-household-skill-add>Add skill/);
 
   saveHouseholdFields(record,year,{
     ...householdFields(record,year), 'a:skill:new:label':'Awareness', 'a:skill:new:value':'2'
@@ -1087,7 +1175,8 @@ test('birth years drive aging and household rolls, and the next year carries sur
   const householdStep = stepById('household');
   const roster = guideStepMarkup(year,householdStep,record);
   assert.deepEqual([...roster.matchAll(/<details[^>]*name="household-people" data-person="([^"]+)"/g)].map(([, id]) => id), ['a','b']);
-  assert.equal((roster.match(/<details\b/g) || []).length, 2);
+  assert.match(roster, /<details open><summary><h2>Roster<\/h2>/);
+  assert.match(roster, /<details><summary><h2>Advancement<\/h2>/);
   assert.match(roster,/data-household-add>Add household member/);
   assert.match(roster,/>Roll survival<\/button>/);
   const fate = [1,20];
@@ -1111,7 +1200,9 @@ test('birth years drive aging and household rolls, and the next year carries sur
   const results = guideStepMarkup(restored.years[485],householdStep,restored);
   assert.match(results,/Gareth · Dies/);
   assert.match(results,/Elain · Survives/);
-  assert.doesNotMatch(results,/data-household-add|data-household-list|Roll survival<\/button>/);
+  assert.match(results,/data-household-add/);
+  assert.match(results,/data-household-roll hidden disabled/);
+  assert.doesNotMatch(results,/<legend>Gareth<\/legend>/);
   const nextRoster = guideStepMarkup(restored.years[486],householdStep,restored);
   assert.match(nextRoster,/value="Elain"/);
   assert.doesNotMatch(nextRoster,/Gareth/);

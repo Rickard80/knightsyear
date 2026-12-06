@@ -16,7 +16,7 @@ import { chapterHistory, eventJournal, eventRecap, yearRecap } from './views/eve
 import { knightDeathText, knightSheet } from './views/knight-sheet-view.mjs';
 import { escape as h } from './views/markup.mjs';
 import { guideStepMarkup, phaseLayout, phaseReference } from './views/phase-views.mjs';
-import { isHouseholdEditing } from './views/phase-roll-views.mjs';
+import { agingBirthLabel } from './views/phase-roll-views.mjs';
 import { abilityDatalist } from './views/record-markup.mjs';
 import { referenceHeader, referenceView, sandboxIndexView, sandboxTable } from './views/reference-views.mjs';
 import { setupView } from './views/setup-view.mjs';
@@ -330,8 +330,7 @@ function submitPhaseEntry(form, operationStr, noteStr) {
 
 function updatePhaseEntryActions(yearObj) {
   const actions = main.querySelector('[data-form="phase-entry"]');
-  if (actions) actions.hidden = actions.dataset.step === 'household' ? isHouseholdEditing(record, yearObj)
-    : hasPendingPhaseRoll(record, yearObj, actions.dataset.step);
+  if (actions) actions.hidden = hasPendingPhaseRoll(record, yearObj, actions.dataset.step);
 }
 
 function formFeedback({ form, selector:selectorStr, role:roleStr, message:messageStr }) {
@@ -391,6 +390,7 @@ function openPhaseNote(control) {
 }
 
 function resumeSavedYear(yearStr) {
+  if (!Object.hasOwn(record.years, yearStr)) return;
   record.activeYear = yearStr;
   trace('year resumed', { year:yearStr, cursor:activeYear().cursor });
   save();
@@ -419,6 +419,7 @@ function onMainClick(eventObj) {
     openPage((isSandbox ? 'sandbox/' : 'tables/') + encodeURIComponent(id));
   }
   else if (control.dataset.group !== undefined) jumpToChapter([Number(control.dataset.group), Number(control.dataset.chapter)]);
+  else if (control.dataset.resumeYear) resumeSavedYear(control.dataset.resumeYear);
   else if (control.getAttribute('aria-current') === 'step') focusHeadline();
   else if (control.dataset.phaseStep) openPhaseStep(control.dataset.phaseStep);
   else if (control.dataset.action === 'copy-year') copyYear(control);
@@ -437,7 +438,7 @@ function onMainClick(eventObj) {
     const year = activeYear();
     const form = control.form;
     editHouseholdSkills(record, year, control);
-    if (form.dataset.roll === 'advancement') {
+    if (form.dataset.roll === 'advancement' || form.dataset.roll === 'household') {
       updateRollOutput(record, year, form);
       updatePhaseEntryActions(year);
     }
@@ -630,6 +631,9 @@ function bindEvents() {
       const warning = document.getElementById('campaign-year-warning');
       const exists = field.validity.valid && Object.hasOwn(record.years, Number(field.value));
       warning.textContent = exists ? 'This year already exists. Opening it will resume your saved progress.' : '';
+    } else if (field.form?.dataset.form === 'aging-birth-year' && field.name === 'birth') {
+      const label = field.labels[0].querySelector('span');
+      label.textContent = agingBirthLabel(field.value, activeYear().year);
     } else if (field.form?.dataset.form === 'phase-roll' && field.name) {
       const year = activeYear();
       updatePhaseRollField(record, year, field);

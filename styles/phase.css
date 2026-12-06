@@ -335,7 +335,7 @@
 
 .aging-birth-row {
   display: grid;
-  grid-template-columns: minmax(0, 9rem) auto;
+  grid-template-columns: minmax(0, 14rem) auto;
   gap: var(--space-sm);
   align-items: end;
   justify-content: start;
@@ -370,6 +370,12 @@
 
 .family-roll-actions:not(:has(button:not([hidden]))) {
   display: none;
+}
+
+.household-workflow {
+  gap: 0;
+  margin-block: 0;
+  padding: 0;
 }
 
 .phase-score-row {

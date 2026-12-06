@@ -32,6 +32,10 @@ export function ageInYear(birthYear, year) {
   return Number.isSafeInteger(birth) && birth > 0 && birth <= year ? year - birth : undefined;
 }
 
+export function visibleAge(age) {
+  return age <= 200 ? age : undefined;
+}
+
 export function agingRollRows(recordObj, yearObj) {
   const age = ageInYear(recordObj.knight?.birthYear, yearObj.year);
   if (age === undefined) return [];
