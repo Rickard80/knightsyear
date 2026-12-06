@@ -2,7 +2,7 @@ import { describeEffect, totals, yearRecords } from '../domain/playbook.mjs';
 import { NO_TRAINING_RESULT } from '../domain/tables.mjs';
 import { ageInYear, agingChanges, extraAgingRolls } from '../domain/phase-changes.mjs';
 import { householdSkills } from '../domain/household-skills.mjs';
-import { experienceChecks, householdFields, isPhaseRollPending, phaseRollResults, rollFields, survivingHousehold } from '../domain/phase-rolls.mjs';
+import { experienceChecks, householdFields, isPhaseRollPending, isSpouseDeceased, phaseRollResults, rollFields, survivingHousehold } from '../domain/phase-rolls.mjs';
 import { phaseEntry, phaseTables } from '../domain/winter-phase.mjs';
 import { addHouseholdButton, emptyHousehold, householdList, householdSkillEditor } from './household-markup.mjs';
 import { checkbox, escape as h, numberField, option, tableMarkup } from './markup.mjs';
@@ -65,7 +65,7 @@ function agingForm(recordObj, yearObj) {
     record:recordObj, year:yearObj, group:'aging', action:'Roll aging',
     hideButton:!isPhaseRollPending(recordObj, yearObj, 'aging'),
     fields:hasResult && !extraRollCount ? '' : '<div class="phase-instructions"><p>' + h(knightAgeText(age, extraRollCount)) + '</p></div>'
-  }) + '<div class="phase-activity" data-aging-scores>' + agingScoreForm(recordObj, yearObj) + '</div>';
+  }) + '<section class="phase-activity result-box" data-aging-scores>' + agingScoreFields(recordObj, yearObj) + '</section>';
 }
 
 function knightAgeText(age, extraRollCount = 0) {
@@ -74,16 +74,23 @@ function knightAgeText(age, extraRollCount = 0) {
   return `The knight’s age is ${age}${age < 35 ? ' · No aging roll is needed.' : ', and attributes might be reduced.'}`;
 }
 
-export function agingScoreForm(recordObj, yearObj) {
+export function agingScoreFields(recordObj, yearObj) {
   const changes = agingChanges(recordObj, yearObj);
   if (!changes.length || !recordObj.knight) return '';
   const scores = totals(recordObj).abilities;
-  const missing = new Set(changes.map(({ label }) => label).filter((label) => scores[label] === undefined));
-  if (!missing.size) return '';
-  const fields = [...missing].map((label) => numberField(label + ' before aging', label, '', scoreRange)).join('');
-  return accordion('Record affected attributes', '<form class="phase-activity aging-score-form" data-form="aging-scores">' +
-    '<p>Enter any missing scores so the aging losses can be applied to your knight.</p><div class="phase-score-list">' + fields +
-    '</div><div><button type="submit" class="button secondary">Save attribute scores</button></div></form>', '', true);
+  const losses = new Map();
+  for (const { label, amount } of changes) losses.set(label, (losses.get(label) || 0) - amount);
+  const rows = [...losses].map(([label, loss]) => {
+    const after = scores[label];
+    if (after === undefined) {
+      return '<label class="phase-score-row"><strong>' + h(label) + ' before aging</strong>' +
+        '<input class="input" type="number" name="' + h(label) + '" ' + scoreRange +
+        ' form="phase-entry-aging" required></label>';
+    }
+    return '<div class="phase-score-row"><strong>' + h(label) + '</strong><span>' +
+      h(after + loss) + ' → ' + h(after) + '</span></div>';
+  }).join('');
+  return '<h3>Affected attributes</h3><div>' + rows + '</div>';
 }
 
 export function isHouseholdEditing(recordObj, yearObj) {
@@ -152,20 +159,23 @@ function familyRollButton(recordObj, yearObj, groupStr, labelStr) {
 function marriageForm(recordObj, yearObj, fields) {
   const isMarried = fields.status === 'Married';
   const hasResult = phaseRollResults(recordObj, yearObj, 'marriage').length > 0;
+  const spouseDeceased = isSpouseDeceased(recordObj, yearObj);
   const controls = '<div class="family-marriage-fields"' + (hasResult ? ' hidden' : '') + '>' +
     '<div class="family-marriage-row">' +
     selectField('Marital status', 'status', [['Unwed', 'Unwed'], ['Married', 'Married']], fields.status) +
     '<fieldset data-marriage-fields="Unwed"' + (isMarried ? ' hidden disabled' : '') + '>' +
     numberField('Courtesy score', 'courtesy', fields.courtesy, scoreRange + ' required') + '</fieldset>' +
     '<fieldset data-marriage-fields="Married"' + (isMarried ? '' : ' hidden disabled') + '>' +
-    numberField(spouseBirthLabel(fields.spouseBirth, yearObj.year), 'spouseBirth', fields.spouseBirth, birthRange(yearObj.year)) + '</fieldset></div>' +
-    '<fieldset class="family-marriage-checks" data-marriage-fields="Married"' + (isMarried ? '' : ' hidden disabled') + '>' +
+    numberField(spouseBirthLabel(fields.spouseBirth, yearObj.year), 'spouseBirth', fields.spouseBirth, birthRange(yearObj.year) +
+      (spouseDeceased ? ' disabled' : '')) + '</fieldset></div>' +
+    '<fieldset class="family-marriage-checks" data-marriage-fields="Married"' + (isMarried && !spouseDeceased ? '' : ' hidden disabled') + '>' +
     checkbox('Gave birth last year', 'birthLastYear', fields.birthLastYear === 'on') +
     checkbox('Would be the first child', 'firstChild', fields.firstChild === 'on') + '</fieldset></div>' +
     '<div class="family-marriage-help" data-marriage-help' + (isMarried || hasResult ? ' hidden' : '') + '>' +
     '<p>On success, tell the GM.</p><p>On failure, may marry a commoner for 10 Glory and a £1d6 dowry.</p></div>';
   return rollForm({
-    record:recordObj, year:yearObj, group:'marriage', formId:'family-marriage', fields:controls
+    record:recordObj, year:yearObj, group:'marriage', formId:'family-marriage',
+    fields:(spouseDeceased ? '<p>Your spouse is deceased.</p>' : '') + controls
   });
 }
 

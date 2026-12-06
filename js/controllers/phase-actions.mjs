@@ -1,7 +1,7 @@
 import { householdFields, isPhaseRollPending, phaseRollResults, rollFields, rollPhase, saveHouseholdFields, saveRollFields } from '../domain/phase-rolls.mjs';
 import { agingChanges } from '../domain/phase-changes.mjs';
 import { setScore, totals } from '../domain/playbook.mjs';
-import { agingScoreForm, isHouseholdEditing, marriageRollLabel, phaseActivity, rollOutput, spouseBirthLabel } from '../views/phase-roll-views.mjs';
+import { agingScoreFields, isHouseholdEditing, marriageRollLabel, phaseActivity, rollOutput, spouseBirthLabel } from '../views/phase-roll-views.mjs';
 import { updateHouseholdField } from './household-actions.mjs';
 
 export function submitPhaseRoll(recordObj, yearObj, form) {
@@ -91,20 +91,11 @@ export function updatePhaseRollField(recordObj, yearObj, field) {
   updateRollOutput(recordObj, yearObj, form);
 }
 
-export function saveAgingScores(recordObj, yearObj, form, valuesObj) {
+export function saveAgingScores(recordObj, yearObj, valuesObj) {
   const scores = totals(recordObj).abilities;
   const missing = new Set(agingChanges(recordObj, yearObj).map(({ label }) => label)
     .filter((label) => scores[label] === undefined && valuesObj[label]));
-  if (!missing.size) throw new Error('Enter at least one attribute score.');
   for (const label of missing) setScore(recordObj, label, Number(valuesObj[label]), 'aging:' + yearObj.year + ':');
-  const target = form.closest('[data-aging-scores]');
-  updateRollOutput(recordObj, yearObj, target.previousElementSibling);
-  target.querySelector('input')?.focus();
-  if (!target.innerHTML) {
-    target.innerHTML = '<p class="status" role="status">Attribute scores saved.</p>';
-    target.firstChild.tabIndex = -1;
-    target.firstChild.focus();
-  }
 }
 
 export function updateRollOutput(recordObj, yearObj, form) {
@@ -147,7 +138,7 @@ export function updateRollOutput(recordObj, yearObj, form) {
     actions.hidden = hideButton;
     actions.querySelector('button').disabled = hideButton;
     const scores = form.nextElementSibling;
-    const scoreMarkup = agingScoreForm(recordObj, yearObj);
+    const scoreMarkup = agingScoreFields(recordObj, yearObj);
     if (scoreMarkup !== scores.innerHTML) scores.innerHTML = scoreMarkup;
   }
 }

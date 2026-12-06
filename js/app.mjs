@@ -4,7 +4,7 @@ import { applyChapterAction } from './controllers/chapter-actions.mjs';
 import { editHousehold, editHouseholdSkills, updateHouseholdField } from './controllers/household-actions.mjs';
 import { registerKnight, updateAbility, updateIdentity, updatePendingCheck, updateTotals } from './controllers/knight-actions.mjs';
 import { saveAgingScores, submitPhaseRoll, updatePhaseRollField, updateRollOutput } from './controllers/phase-actions.mjs';
-import { tables } from './domain/tables.mjs';
+import { knightAttributes, tables } from './domain/tables.mjs';
 import { beginYear, blankRecord, challengeSetup, createSandboxRecord, heirScores, knightName, nextCursor,
   SANDBOX_DEFAULT_STATUS, sandboxStartingScore, totals } from './domain/playbook.mjs';
 import { hasPendingPhaseRoll } from './domain/phase-rolls.mjs';
@@ -99,7 +99,9 @@ function renderSandbox(idStr) {
 }
 
 function updateKnightBackground() {
-  document.body.toggleAttribute('data-knight-deceased', Boolean(record.knight && totals(record).death));
+  const summary = record.knight ? totals(record) : null;
+  const showDeathArt = summary && (summary.death || knightAttributes.some((name) => summary.abilities[name] <= 3));
+  document.body.toggleAttribute('data-knight-death-art', Boolean(showDeathArt));
 }
 
 function renderPlay(detailStr) {
@@ -266,15 +268,11 @@ function onForm(eventObj) {
       }
       return;
     }
-    const data = Object.fromEntries(new FormData(form));
     if (form.matches('[data-form="phase-entry"], [data-form="phase-note"]')) {
       const operation = eventObj.submitter?.value || (form.dataset.form === 'phase-note' ? 'save' : 'complete');
-      submitPhaseEntry(form, operation, data.note);
-    } else if (form.dataset.form === 'aging-scores') {
-      saveAgingScores(record, activeYear(), form, data);
-      save();
+      submitPhaseEntry(form, operation, form.elements.note?.value);
     } else {
-      submitRecordForm(form.dataset.form, data);
+      submitRecordForm(form.dataset.form, Object.fromEntries(new FormData(form)));
     }
   } catch (error) {
     trace('form error', { form:form.dataset.form, error:error.message });
@@ -310,6 +308,11 @@ function submitPhaseEntry(form, operationStr, noteStr) {
   const entry = phaseEntry(year, id);
   const complete = operationStr === 'complete' || (operationStr === 'save' && entry.complete);
   const note = noteStr ?? entry.note;
+  if (id === 'aging' && operationStr === 'complete') {
+    const scoresForm = main.querySelector('#phase-entry-aging');
+    if (!scoresForm.checkValidity()) throw new Error('Enter a valid score for each affected attribute before continuing.');
+    saveAgingScores(record, year, Object.fromEntries(new FormData(scoresForm)));
+  }
   savePhaseEntry(year, { id, note, complete });
   trace('phase step saved', { year:year.year, step:id, complete, note });
   const next = operationStr === 'complete' ? followingPhaseStep(id) : undefined;
@@ -383,6 +386,7 @@ function openPhaseNote(control) {
   const dialog = control.closest('[data-phase-entry]').querySelector('dialog');
   const form = dialog.querySelector('form');
   form.elements.note.value = phaseEntry(activeYear(), form.dataset.step).note;
+  form.querySelector('[data-form-error]')?.remove();
   dialog.showModal();
 }
 

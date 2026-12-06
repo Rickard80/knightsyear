@@ -58,8 +58,8 @@ export const phaseSteps = [
   {
     id:'family', number:8, title:'Family Rolls', short:'Family', pages:'2–3',
     sections:[
-      { title:'Unwed', text:'Test Loyalty (Roderick) for permission to marry. Success lets you marry a commoner with a £1d6 dowry and 10 Glory. To seek a better match, test Courtesy and tell the GM if you succeed.' },
-      { title:'Married', text:'Roll 1d20 for pregnancy. Subtract 1 for each year the mother is over 30, and subtract 10 if she gave birth last year. A total of 8 or more means a birth. Roll another 1d20, adding 1 for the first child. Tell the GM if the result is below 3, above 18, or at most the mother’s age minus 30.' },
+      { title:'Unwed', text:'Test Loyalty (Lords) for permission to marry. Success lets you marry a commoner with a £1d6 dowry and 10 Glory. To seek a better match, test Courtesy and tell the GM if you succeed.' },
+      { title:'Married', text:'Roll 1d20 for pregnancy. Subtract 1 for each year the mother is over 30, and subtract 10 if she gave birth last year. A total of 8 or more means a birth. Roll another 1d20 for a special circumstance, adding 1 for the first child. Tell the GM if the result is below 3, above 18, or at most the mother’s age minus 30.' },
       { title:'Household advancement', text:'Raise each key skill and Passion by 1 up to 15. For scores of 16–19, increase by 1 on a natural 6 on 1d6. For scores of 20 or more, increase by 1 on a natural 20 on 1d20.' },
       { title:'Family event', text:'Ask the GM what has happened among your family and connections.' }
     ]

@@ -9,6 +9,36 @@ export const rollGroups = {
 };
 export const householdGenders = ['Female', 'Male'];
 const marriageMatchTitle = 'You have a bride! Tell the GM about the match.';
+const spouseId = 'spouse';
+
+function marriageHistory(recordObj, yearObj) {
+  const earlier = Object.values(recordObj.years || {}).filter((year) => year.year < yearObj.year)
+    .sort((first, second) => second.year - first.year);
+  const lastUnwed = earlier.findIndex((year) => year.phase?.rolls?.marriage?.fields.status === 'Unwed');
+  return lastUnwed < 0 ? earlier : earlier.slice(0, lastUnwed);
+}
+
+function spouseBirthYear(recordObj, yearObj, historyArr = []) {
+  const saved = yearObj?.phase?.rolls?.marriage?.fields.spouseBirth;
+  const previous = historyArr.find((year) => year.phase?.rolls?.marriage?.fields.spouseBirth !== undefined);
+  return saved ?? previous?.phase.rolls.marriage.fields.spouseBirth ?? recordObj.knight?.spouseBirth;
+}
+
+function spouseDeathYear(recordObj, yearObj, historyArr = marriageHistory(recordObj, yearObj)) {
+  return [...historyArr].reverse().concat(yearObj).find((year) =>
+    savedResults(year, 'household').get(spouseId)?.died ||
+    yearRecords(year).some(({ kind, label, beneficiary }) => kind === 'Relationship' && label === 'Spouse dies' && !beneficiary)
+  )?.year;
+}
+
+export function isSpouseDeceased(recordObj, yearObj) {
+  return spouseDeathYear(recordObj, yearObj) !== undefined;
+}
+
+function recordedBirth(recordObj, yearObj) {
+  return yearObj && phaseRollResults(recordObj, yearObj, 'marriage').some(({ hasBirth, title }) =>
+    hasBirth ?? title === 'Birth');
+}
 
 export function experienceChecks(yearObj) {
   const checks = new Map();
@@ -32,10 +62,16 @@ export function rollFields(recordObj, yearObj, groupStr) {
     const courtesy = totals(recordObj).abilities.Courtesy;
     if (courtesy !== undefined) fields.courtesy = String(courtesy);
   }
-  if (fields.birthLastYear !== undefined || (fields.status === 'Married' && saved?.results?.length)) return fields;
+  if (fields.status !== 'Married') return fields;
+  const history = marriageHistory(recordObj, yearObj);
+  fields.spouseBirth ??= spouseBirthYear(recordObj, yearObj, history);
+  if (fields.spouseBirth === undefined) delete fields.spouseBirth;
+  if (saved?.results?.length) return fields;
   const previous = recordObj.years?.[yearObj.year - 1];
-  if (previous && phaseRollResults(recordObj, previous, 'marriage').some(({ hasBirth, title }) =>
-    hasBirth ?? (title === 'Birth' || title === 'Birth · Tell the GM the result'))) fields.birthLastYear = 'on';
+  if (fields.birthLastYear === undefined && recordedBirth(recordObj, previous)) fields.birthLastYear = 'on';
+  const previousFamily = history.find((year) => year.phase?.rolls?.marriage?.fields.status === 'Married');
+  if (fields.firstChild === undefined && previousFamily?.phase.rolls.marriage.fields.firstChild === 'on' &&
+      !recordedBirth(recordObj, previousFamily)) fields.firstChild = 'on';
   return fields;
 }
 
@@ -52,6 +88,19 @@ function experienceFields(recordObj, yearObj, savedFields) {
 }
 
 export function householdFields(recordObj, yearObj) {
+  const fields = householdRoster(recordObj, yearObj);
+  const status = yearObj?.phase?.rolls?.marriage?.fields.status ?? recordObj.knight?.marriage;
+  const history = yearObj ? marriageHistory(recordObj, yearObj) : [];
+  const death = yearObj && spouseDeathYear(recordObj, yearObj, history);
+  const includeSpouse = status === 'Married' && (!death || (death === yearObj.year && savedResults(yearObj, 'household').has(spouseId)));
+  if (includeSpouse) {
+    return { ...fields, 'spouse:name':'Spouse', 'spouse:birth':spouseBirthYear(recordObj, yearObj, history) ?? '',
+      'spouse:gender':'Female', 'spouse:married':'', 'spouse:squire':'' };
+  }
+  return Object.fromEntries(Object.entries(fields).filter(([key]) => !key.startsWith(spouseId + ':')));
+}
+
+function householdRoster(recordObj, yearObj) {
   const startingFields = recordObj.knight?.household || {};
   if (!yearObj) return startingFields;
   const saved = yearObj.phase?.rolls?.household?.fields;
@@ -67,6 +116,14 @@ export function householdFields(recordObj, yearObj) {
     }
   }
   return fields;
+}
+
+export function saveSpouseBirth(recordObj, yearObj, birthStr) {
+  if (!yearObj) {
+    recordObj.knight.spouseBirth = birthStr;
+    return;
+  }
+  saveRollFields(yearObj, 'marriage', { status:'Married', ...yearObj.phase?.rolls?.marriage?.fields, spouseBirth:birthStr });
 }
 
 export function saveHouseholdFields(recordObj, yearObj, fieldsObj) {
@@ -93,6 +150,7 @@ export function householdPeople(fieldsObj) {
 export function survivingHousehold(recordObj, yearObj) {
   const fields = rollFields(recordObj, yearObj, 'household');
   const dead = new Set(phaseRollResults(recordObj, yearObj, 'household').filter(({ died }) => died).map(({ id }) => id));
+  if (fields['spouse:name'] && isSpouseDeceased(recordObj, yearObj)) dead.add(spouseId);
   return householdPeople(fields).filter((person) => validPerson(person, yearObj.year) && !dead.has(person.id));
 }
 
@@ -106,15 +164,23 @@ function rollRows(recordObj, yearObj, groupStr) {
     const id = affairForYear(recordObj, yearObj);
     return id ? [{ id, values:[] }] : [];
   }
-  if (groupStr === 'household') return householdPeople(fields).map((person) => ({
-    id:person.id, name:person.name, person,
-    values:[yearObj.year, person.birth, person.gender, person.married, person.squire]
-  }));
-  if (groupStr === 'marriage') return [{
-    id:'marriage', values:fields.status === 'Married'
+  if (groupStr === 'household') {
+    const rows = householdPeople(fields).map((person) => ({
+      id:person.id, name:person.name, person,
+      values:[yearObj.year, person.birth, person.gender, person.married, person.squire]
+    }));
+    if (!fields['spouse:name'] || !isSpouseDeceased(recordObj, yearObj)) return rows;
+    const recorded = savedResults(yearObj, groupStr).get(spouseId);
+    return rows.filter(({ id, values }) => id !== spouseId || recorded?.signature === JSON.stringify(values));
+  }
+  if (groupStr === 'marriage') {
+    const values = fields.status === 'Married'
       ? [fields.status, ageInYear(fields.spouseBirth, yearObj.year), fields.birthLastYear === 'on', fields.firstChild === 'on']
-      : [fields.status, fields.courtesy]
-  }];
+      : [fields.status, fields.courtesy];
+    if (fields.status === 'Married' && isSpouseDeceased(recordObj, yearObj) &&
+        savedResults(yearObj, groupStr).get('marriage')?.signature !== JSON.stringify(values)) return [];
+    return [{ id:'marriage', values }];
+  }
   const roster = householdFields(recordObj, yearObj);
   return survivingHousehold(recordObj, yearObj).flatMap(({ id, name }) =>
     householdSkills(roster, id).map(({ fieldPrefix, name:skill, value }) => ({
@@ -163,9 +229,14 @@ export function phaseRollResults(recordObj, yearObj, groupStr) {
           detail:result.detail + ' · ' + death.attribute + ' reached 0.' }];
       }
     }
-    const title = groupStr === 'marriage' && result.title === 'You have a bride! Tell GM about the match'
+    let title = groupStr === 'marriage' && result.title === 'You have a bride! Tell GM about the match'
       ? marriageMatchTitle : result.title;
-    const detail = groupStr === 'marriage' ? result.detail.replace(/\bd(6|20) rolled (?=\d)/g, '1d$1 = ') : result.detail;
+    let detail = groupStr === 'marriage' ? result.detail.replace(/\bd(6|20) rolled (?=\d)/g, '1d$1 = ') : result.detail;
+    if (groupStr === 'marriage' && (title === 'Birth' || title === 'Birth · Tell the GM the result')) {
+      const report = title !== 'Birth';
+      detail = detail.replace(/Birth (1d20 = .+)$/, (_, dice) => specialCircumstanceDetail(dice, report));
+      title = 'Birth';
+    }
     return [{ ...result, title, detail, name:beneficiary ? beneficiary + ' · ' + name : name }];
   });
 }
@@ -196,8 +267,12 @@ export function rollPhase(recordObj, yearObj, groupStr, roll = rollDie) {
     return () => ({ id:row.id, signature, ...run(roll) });
   });
   const results = jobs.map((run) => run());
-  saveRollFields(yearObj, groupStr, rollFields(recordObj, yearObj, groupStr));
+  const fields = rollFields(recordObj, yearObj, groupStr);
+  saveRollFields(yearObj, groupStr, fields);
   yearObj.phase.rolls[groupStr].results = results;
+  if (groupStr === 'household' && rows.some(({ id }) => id === spouseId)) {
+    saveSpouseBirth(recordObj, yearObj, fields['spouse:birth']);
+  }
   if (groupStr === 'advancement') {
     const fields = { ...householdFields(recordObj, yearObj) };
     for (const result of results) {
@@ -333,10 +408,15 @@ function pregnancy(age, birthLastYear, firstChild, roll) {
   const detail = 'Age ' + age + ' · Pregnancy d20 rolled ' + first + (modifier ? ' − ' + modifier + ' = ' + total : '');
   if (total < 8) return { title:'No birth this year', detail };
   const second = roll(20);
-  const birth = second + (firstChild ? 1 : 0);
-  const notify = birth < 3 || birth > 18 || birth <= age - 30;
+  const circumstance = second + (firstChild ? 1 : 0);
+  const report = circumstance < 3 || circumstance > 18 || circumstance <= age - 30;
+  const dice = '1d20 = ' + second + (firstChild ? ' + 1 = ' + circumstance : '');
   return {
-    title:notify ? 'Birth · Tell the GM the result' : 'Birth', tone:'success', hasBirth:true,
-    detail:detail + ' · Birth d20 rolled ' + second + (firstChild ? ' + 1 = ' + birth : '')
+    title:'Birth', tone:'success', hasBirth:true,
+    detail:detail + ' · ' + specialCircumstanceDetail(dice, report)
   };
+}
+
+function specialCircumstanceDetail(dice, report) {
+  return 'Special circumstance · ' + (report ? 'Report to the GM' : 'None') + ' (' + dice + ')';
 }

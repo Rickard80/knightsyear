@@ -61,13 +61,14 @@ function sectionsMarkup(stepObj) {
 export function phaseEntryForm(yearObj, stepObj, hideActions = false) {
   const { note, complete } = phaseEntry(yearObj, stepObj.id);
   const isLast = followingPhaseStep(stepObj.id) === RECAP_STEP;
+  const hasExternalControls = stepObj.id === 'aging' || stepObj.id === 'household';
   return '<div data-phase-entry="' + stepObj.id + '">' +
     '<section class="phase-instructions phase-notes" data-phase-notes' + (note ? '' : ' hidden') + '><h3>Notes</h3>' +
     '<p contenteditable="plaintext-only" role="textbox" aria-label="Notes" aria-multiline="true" data-phase-note>' + h(note) + '</p></section>' +
-    '<form class="actions compact"' + (stepObj.id === 'household' ? ' id="phase-entry-household"' : '') +
+    '<form class="actions compact"' + (hasExternalControls ? ' id="phase-entry-' + stepObj.id + '"' : '') +
     ' data-form="phase-entry" data-step="' + stepObj.id + '"' + (hideActions ? ' hidden' : '') + '>' +
     '<button class="button secondary" type="button" data-action="add-phase-note" aria-haspopup="dialog">Add note</button>' +
-    (complete ? '<button class="text-button" name="operation" value="reopen" type="submit">Mark incomplete</button>' : '') +
+    (complete ? '<button class="text-button" name="operation" value="reopen" type="submit" formnovalidate>Mark incomplete</button>' : '') +
     '<button class="button" name="operation" value="complete" type="submit">' +
     (complete ? (isLast ? 'View recap' : 'Continue') : 'Complete &amp; Continue') + '</button></form>' +
     '<dialog class="phase-note-dialog" aria-labelledby="phase-note-title"><h2 id="phase-note-title">Add note</h2>' +

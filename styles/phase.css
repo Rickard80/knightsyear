@@ -378,6 +378,10 @@
   gap: var(--space-sm);
   align-items: center;
   padding: var(--space-xs) 0;
+
+  & > span {
+    text-align: right;
+  }
 }
 
 .phase-score-row + .phase-score-row {

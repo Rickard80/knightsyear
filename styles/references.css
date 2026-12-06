@@ -109,13 +109,13 @@
 }
 
 .sandbox-table {
+  
   & > summary {
     padding-inline: var(--space-md);
   }
 
   & > .index-steps {
-    margin-top: 0;
-    padding: 0 var(--space-md) var(--space-md);
+    padding: var(--space-md) var(--space-md);
   }
 }
 

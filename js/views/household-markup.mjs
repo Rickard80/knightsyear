@@ -1,6 +1,6 @@
 import { householdSkills } from '../domain/household-skills.mjs';
 import { ageInYear } from '../domain/phase-changes.mjs';
-import { householdFields, householdGenders, householdPeople } from '../domain/phase-rolls.mjs';
+import { householdFields, householdGenders, householdPeople, isSpouseDeceased } from '../domain/phase-rolls.mjs';
 import { checkbox, escape as h, numberField, option } from './markup.mjs';
 
 export const addHouseholdButton = '<button type="button" class="button secondary" data-household-add>Add household member</button>';
@@ -10,7 +10,8 @@ export function householdList(recordObj, yearObj, isSheet = false) {
   const fields = householdFields(recordObj, yearObj);
   const people = householdPeople(fields);
   return people.map((person) => personMarkup({
-    person, year:yearObj?.year, isSheet, skills:isSheet ? householdSkills(fields, person.id) : []
+    person, year:yearObj?.year, isSheet, skills:isSheet ? householdSkills(fields, person.id) : [],
+    isDeceased:person.id === 'spouse' && yearObj && isSpouseDeceased(recordObj, yearObj)
   })).join('') || emptyHousehold;
 }
 
@@ -19,9 +20,16 @@ export function personSummary({ name, birth, gender }, year) {
   return [name || 'New household member', gender?.toLowerCase(), age !== undefined && 'age ' + age].filter(Boolean).join(' · ');
 }
 
-export function personMarkup({ person:personObj, year, isOpen = false, isSheet = false, skills:skillsArr = [] }) {
+export function personMarkup({ person:personObj, year, isOpen = false, isSheet = false, skills:skillsArr = [], isDeceased = false }) {
   const { id, name, birth, gender, married, squire } = personObj;
   const birthAttributes = 'min="1" step="1" required' + (year ? ' max="' + year + '"' : '');
+  if (id === 'spouse') {
+    return '<details class="phase-accordion" name="household-people" data-person="spouse">' +
+      '<summary>' + h(personSummary(personObj, year) + (isDeceased ? ' · Deceased' : '')) + '</summary>' +
+      '<div class="phase-accordion-body household-fields">' +
+      numberField('Spouse’s birth year', 'spouse:birth', birth, birthAttributes + (isDeceased ? ' disabled' : '')) +
+      (isSheet && !isDeceased ? householdSkillEditor(skillsArr) : '') + '</div></details>';
+  }
   const survivalOptions = checkbox('Married woman (employee)', id + ':married', married) + checkbox('Squire', id + ':squire', squire);
   return '<details class="phase-accordion" name="household-people" data-person="' + h(id) + '"' + (isOpen ? ' open' : '') +
     '><summary>' + h(personSummary(personObj, year)) + '</summary><div class="phase-accordion-body household-fields">' +

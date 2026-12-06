@@ -1,5 +1,5 @@
 import { addHouseholdSkill, removeHouseholdSkill } from '../domain/household-skills.mjs';
-import { householdFields, saveHouseholdFields } from '../domain/phase-rolls.mjs';
+import { householdFields, saveHouseholdFields, saveSpouseBirth } from '../domain/phase-rolls.mjs';
 import { emptyHousehold, householdSkillMarkup, personMarkup, personSummary } from '../views/household-markup.mjs';
 
 export function editHousehold(recordObj, yearObj, button) {
@@ -35,7 +35,8 @@ export function updateHouseholdField(recordObj, yearObj, field) {
   if (isSkill && !field.validity.valid && !field.validity.valueMissing) return false;
   const value = field.type === 'checkbox' ? (field.checked ? 'on' : '') : field.value;
   const fields = { ...householdFields(recordObj, yearObj), [field.name]:value };
-  saveHouseholdFields(recordObj, yearObj, fields);
+  if (field.name === 'spouse:birth') saveSpouseBirth(recordObj, yearObj, value);
+  else saveHouseholdFields(recordObj, yearObj, fields);
   if (isSkill) return true;
   const summary = personSummary({
     name:fields[id + ':name'].trim(), birth:fields[id + ':birth'], gender:fields[id + ':gender']

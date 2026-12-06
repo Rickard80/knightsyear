@@ -89,7 +89,7 @@ body {
     }
   }
 
-  &[data-knight-deceased]:has(.site-nav :is([data-view="knight"], [data-view="play"], [data-view="reference"])[aria-current="page"]) {
+  &[data-knight-death-art]:has(.site-nav :is([data-view="knight"], [data-view="play"], [data-view="reference"])[aria-current="page"]) {
     --death-art: url("../assets/background-death-procession.webp");
     --death-art-position: center bottom;
   }
