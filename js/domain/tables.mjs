@@ -1,4 +1,5 @@
 export const tables = {};
+export const NO_TRAINING_RESULT = 'You receive no training this year.';
 export const extraAgingRoll = { kind:'Aging Roll', label:'Make an extra aging roll during Aging Your Knight.' };
 export const AFFAIR_FOLLOW_UP = 'Affair Follow-up';
 
@@ -136,7 +137,7 @@ table(34, roll(20, rows(
 table(35, roll(6, rows(
   question('Befriend the cook and gain +1 to a statistic.', [], [relation('Friend: the cook')]),
   rel('Befriend a maid who supplies gossip.'), rel('Befriend a named rider.'),
-  rel('Befriend a mentor.', [], [check(NO_FIXED_CHECK_ABILITY, 1, 'The benefit is one shield per year. Identify the ability and record only the check earned now.')]),
+  rel('Befriend a mentor.', [], [check(NO_FIXED_CHECK_ABILITY, 1, 'The benefit is one experience check per year, starting with this year.')]),
   rel('Befriend a mercenary who offers three favors.'), route(27, 'Gain a companion.'), rel('Befriend a master burgher.'),
   rel('Befriend a named knight.'),
   result('Befriend the liege’s son. Report to the GM that you need {{1d6}} order benefit.', [], [relation('Friend: liege’s son')]),
@@ -172,7 +173,7 @@ table(39, roll(20, rows(
   rolled('Gamble away {{2d6 × 10}} denarii.', record('Money', 'Treasury', 0, 'd'), [], -1),
   e('Rot adds +2 Frail to all your horses.'), question('Lose {{1d6}} points from a skill. Confirm which skill.'),
   rel('Lose a friend or companion.'), question('Your debt equals Maintenance.'), e('Sickness adds +1 Frail to your family.'),
-  a('An accident costs 1 APP.', 'APP', -1), e('You receive no training this year.'), a('Disease costs 1 CON.', 'CON', -1),
+  a('An accident costs 1 APP.', 'APP', -1), e(NO_TRAINING_RESULT), a('Disease costs 1 CON.', 'CON', -1),
   result('Resolve the result for your marital status.', [sub(39, 'marriage')]), a('Disease costs 1 STR.', 'STR', -1),
   e('Suffer a −1 curse until Christmas.'), e('Rats halve the value of your cloth.'), route(8, 'Calamity leaves you stricken.'),
   route(7, 'An accident leaves you hurt.'), e('Your main horse breaks a leg.'), i('Lose a family heirloom.', 'Family heirloom', -1),
@@ -468,7 +469,7 @@ for (const id of [18,24]) {
 
 table(25, choose('Will you enter the small tournament?', [
   ['Enter',result('Roll Valorous, Riding and Tourney.',[sub(25,'entry')])],['Sit out',route(5,'Resolve Generic.')]
-]), 'Tilt has a printed 1d6+ difficulty and an unquantified Glory reward on success. Confirm both with the GM.', {
+]), NO_TABLE_NOTE, {
   entry:ranked({names:['Valorous','Riding','Tourney'],critical:30,results:[
     route(13,'Leave insulted.'),m('Pay £1 to enter the Tilt.',-1,[sub(25,'tilt')]),
     m('Pay £1 to enter the Tilt with +3.',-1,[sub(25,'tilt',{modifier:3})]),
@@ -709,7 +710,6 @@ replaceRow(tables[25].steps.choice,0,result('Enter the Tilt with +3.',[sub(25,'d
 replaceRow(tables[25].steps.choice,2,result('Enter the Tilt with +3, then the Melee.',[sub(25,'difficulty',{modifier:3}),sub(25,'melee')]));
 tables[25].steps.difficulty = roll(6,rows(...Array.from({length:6},(_,index)=>result('Tilt difficulty: −' + (index + 1) + '.', [sub(25,'tilt',{difficulty:index + 1})]))),NO_ROLL_MODIFIER,'Roll 1d6 for the Tilt difficulty.');
 tables[25].steps.tilt.instruction = 'Roll Lance against the recorded difficulty. Apply the stated +3 bonus when applicable.';
-tables[25].note = 'The campaign treats 1d6+ as 1d6. On an ordinary Tilt success, the GM sets the Glory award.';
 tables[29].steps.reward = choose('Roll 1d6 × 100 Glory for succeeding at the quest.',[['Roll quest Glory',rolled('Gain {{1d6 × 100}} Glory for the successful quest.',glory(0))]]);
 tables['victory-reward'] = {...tables['victory-reward'],...choose('Roll 2d6 × 100 Glory for succeeding at the quest.',[['Roll quest Glory',rolled('Gain {{2d6 × 100}} Glory for the successful quest.', glory(0))]])};
 tables[34].steps.hospitality.rows[3][1].repeat = '27';

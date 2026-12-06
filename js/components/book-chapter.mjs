@@ -609,7 +609,7 @@ function modifierFields({ step:stepObj, chapter:chapterObj, knight:knightObj, sn
 
 function awardFields(checksArr, savedArr) {
   if (!checksArr.length) return '';
-  return '<fieldset><legend>Experience checks</legend><p class="hint">Confirm the abilities that earned checks. Ask the GM when the folio gives a category or leaves the ability unclear.</p><div class="award-grid">' +
+  return '<fieldset><legend>Experience checks</legend><div class="award-grid">' +
     checksArr.flatMap(({ name, count, kind, condition }) => Array.from({ length: count }, (_, index) => ({ name, condition, label: (name || kind || 'Affected ability') + (count > 1 ? ' ' + (index + 1) + ' of ' + count : '') })))
       .map(({ name, condition, label }, index) => {
         const saved = savedArr?.[index];

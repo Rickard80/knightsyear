@@ -1,4 +1,5 @@
 import { describeEffect, totals, yearRecords } from '../domain/playbook.mjs';
+import { NO_TRAINING_RESULT } from '../domain/tables.mjs';
 import { ageInYear, agingChanges, extraAgingRolls } from '../domain/phase-changes.mjs';
 import { householdSkills } from '../domain/household-skills.mjs';
 import { experienceChecks, householdFields, isPhaseRollPending, phaseRollResults, rollFields, survivingHousehold } from '../domain/phase-rolls.mjs';
@@ -20,8 +21,9 @@ export function phaseActivity(recordObj, yearObj, stepStr) {
 }
 
 function experienceForm(recordObj, yearObj) {
+  const notice = noMarksNotice(yearObj);
   const checks = experienceChecks(yearObj);
-  if (!checks.length) return '<p class="phase-activity">No experience checks have been recorded in Events for this year. Roll for your skills in Roll20 or in Discord.</p>';
+  if (!checks.length) return notice || '<p class="phase-activity">No experience checks have been recorded in Events for this year. Roll for your skills in Roll20 or in Discord.</p>';
   const fields = rollFields(recordObj, yearObj, 'experience');
   const rows = checks.map(({ id, name, kind, beneficiary, sources }) => {
     const label = beneficiary ? beneficiary + ' · ' + name : name;
@@ -29,12 +31,24 @@ function experienceForm(recordObj, yearObj) {
       h([kind, ...sources].join(' · ')) + '</small></span><input class="input" type="number" name="' + h(id) +
       '" aria-label="Current score for ' + h(label) + '" ' + scoreRange + ' value="' + h(fields[id]) + '"></label>';
   }).join('');
-  return rollForm({
+  return notice + rollForm({
     record:recordObj, year:yearObj, group:'experience', action:'Roll experience',
     fields:'<p>Enter current scores for the checks you want to roll. A roll over the score or a natural 20 raises it by 1.</p>' +
       accordion('Event checks · ' + checks.length, '<div class="phase-score-list">' + rows + '</div>', '',
         !phaseRollResults(recordObj, yearObj, 'experience').length)
   });
+}
+
+function noMarksNotice(yearObj) {
+  for (const [groupIndex, group] of yearObj.groups.entries()) {
+    const chapterIndex = group.chapters.findIndex((chapter) =>
+      chapter.id === '39' && !chapter.context.beneficiary && chapter.resolved?.text === NO_TRAINING_RESULT);
+    if (chapterIndex < 0) continue;
+    return '<p class="notice phase-activity">The knight receives no marks this year. ' +
+      '<button class="text-button" type="button" data-group="' + groupIndex + '" data-chapter="' + chapterIndex + '">' +
+      'Bad Fortune · ' + h(NO_TRAINING_RESULT) + '</button></p>';
+  }
+  return '';
 }
 
 function agingForm(recordObj, yearObj) {

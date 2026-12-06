@@ -14,7 +14,7 @@ function followLink(spec) {
 
 export function outcomeMarkup(entryObj) {
   const checkText = entryObj.checks.map(({ name, count, kind, condition }) =>
-    count + ' ' + (name || kind || 'GM-assigned') + ' check' + (count === 1 ? '' : 's') + (condition ? ' (' + condition + ')' : ''));
+    count + ' ' + (name || kind || '') + ' check' + (count === 1 ? '' : 's') + (condition ? ' (' + condition + ')' : ''));
   const follow = [...entryObj.next, ...(entryObj.repeat ? [entryObj.repeat] : [])]
     .filter((spec) => tables[targetId(spec)]).map(followLink);
   const conditions = entryObj.next.flatMap((spec) => {
