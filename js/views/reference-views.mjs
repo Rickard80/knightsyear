@@ -36,8 +36,7 @@ export function tableIndexView({ title = 'Table Index', description = '', page =
 }
 
 export function sandboxTable(tableIdStr, isOpen = false) {
-  return '<details class="sandbox-table" data-table="' + h(tableIdStr) + '"' + (isOpen ? ' open' : '') +
-    '><summary>Table</summary>' + referenceSteps(tables[tableIdStr]) + '</details>';
+  return `<div class="sandbox-table" data-table="${h(tableIdStr)}">${referenceSteps(tables[tableIdStr])}</div>`;
 }
 
 function referenceButton(tableObj) {
@@ -68,7 +67,7 @@ function referencePaging(indexIdStr, labelStr, pageStr) {
 }
 
 function tableSteps(tableObj) {
-  return [...variantSteps(tableObj, ''), ...Object.entries(tableObj.steps).flatMap(([name, step]) =>
+  return [...variantSteps(tableObj, ''), ...Object.entries(tableObj.steps).filter(([, step]) => !step.retired).flatMap(([name, step]) =>
     variantSteps(step, name.replaceAll('-', ' ').replace(/^./, (letter) => letter.toUpperCase()))
       .map(([title, variant], index) => [title, variant, index === 0 ? tableRoute(tableObj.id, name) : undefined])
   )];

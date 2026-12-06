@@ -26,8 +26,11 @@ export function abilityKind(nameStr) {
   return 'Skill';
 }
 
+export const rollMarker = /\{\{(\d+)d(\d+)(?: × (\d+))?(?:\+(\d+))?\}\}/g;
 function result(textStr, nextArr = [], effectsArr = [], checksArr = []) {
-  return { text: textStr, next: nextArr, effects: effectsArr, checks: checksArr };
+  const dice = Array.from(textStr.matchAll(rollMarker), ([, count, die, multiplier = 1, add = 0]) =>
+    ({ die:Number(die), count:Number(count), multiplier:Number(multiplier), add:Number(add) }));
+  return { text: textStr, next: nextArr, effects: effectsArr, checks: checksArr, ...(dice.length ? { dice } : {}) };
 }
 const record = (kindStr, labelStr, amount, unitStr) => ({ kind: kindStr, label: labelStr, amount, unit: unitStr });
 const glory = (amount) => record('Glory', 'Glory', amount);
@@ -71,10 +74,13 @@ const e = (textStr, nextArr = [], checksArr = []) => result(textStr, nextArr, [e
 const agingResult = (textStr = extraAgingRoll.label) => result(textStr, [], [extraAgingRoll]);
 const rel = (textStr, nextArr = [], checksArr = []) => result(textStr, nextArr, [relation(textStr)], checksArr);
 const i = (textStr, nameStr, amount = 1, nextArr = []) => result(textStr, nextArr, [item(nameStr, amount)]);
-const rolled = (textStr, diceObj, effectObj, nextArr = []) => ({ ...result(textStr, nextArr), dice: { ...diceObj, effect: effectObj } });
-const d6 = (count = 1, multiplier = 1, add = 0) => ({ die: 6, count, multiplier, add });
-const moneyRoll = (textStr, count = 1, multiplier = 1, nextArr = []) => rolled(textStr, d6(count, multiplier), money(0), nextArr);
-const amountRoll = (textStr, labelStr, count = 1, nextArr = [], kindStr = 'Event') => rolled(textStr, d6(count), record(kindStr, labelStr, 0), nextArr);
+function rolled(textStr, rollEffects, nextArr = [], sign = 1) {
+  const entry = result(textStr, nextArr);
+  const effects = [rollEffects].flat();
+  return { ...entry, dice:entry.dice.map((dice, index) => ({ ...dice, effect:effects[index], sign })) };
+}
+const moneyRoll = (textStr, sign = 1, nextArr = []) => rolled(textStr, money(0), nextArr, sign);
+const amountRoll = (textStr, labelStr, nextArr = [], kindStr = 'Event') => rolled(textStr, record(kindStr, labelStr, 0), nextArr);
 const question = (textStr, nextArr = [], effectsArr = [], checksArr = []) => ({ ...result(textStr, nextArr, effectsArr, checksArr), ruling: true });
 const ranked = ({ names: namesArr, results: resultsArr, critical, fumble = '6', failPenalty, instruction, allow = namesArr.length }) => {
   const variants = resultsArr.map((entry, index) => [String(index), typeof entry === 'string' ? e(entry) : entry]);
@@ -87,42 +93,42 @@ const ranked = ({ names: namesArr, results: resultsArr, critical, fumble = '6', 
 table('yearly', roll(20, [
   ['1–5', route(34, 'Good Fortune')], ['6–7', route(35, 'Friend')], ['8–12', route(36, 'Relations')],
   ['13', route(37, 'Saga Event')], ['14–15', route(38, 'Enemy')], ['16–20', route(39, 'Bad Fortune')]
-], NO_ROLL_MODIFIER, 'Roll 1d20.'));
+], NO_ROLL_MODIFIER));
 
 table(34, roll(20, rows(
   result('Test Valorous.', [sub(34, 'valorous')]),
   i('Receive a courser.', 'Courser'), i('Receive chainmail.', 'Chainmail'),
   result('A trial raises Honor and Valorous by 1.', [], [score('Honor', 1), score('Valorous', 1)]),
   i('Inherit a claim on a manor.', 'Claim on a manor'), route(9, 'Gain loot with plunder.'),
-  e('Cure all family frailty.'), question('Find a courtly mentor for 2d6 years.', [], [], [check(NO_FIXED_CHECK_ABILITY)]),
-  question('Find a weapon master for 2d6 years.', [], [], [check(NO_FIXED_CHECK_ABILITY)]),
-  { ...rolled('Choose a new skill and roll 2d6 for its starting value.', d6(2), score('New skill', 0)), nameEffect:'Skill' },
+  e('Cure all family frailty.'), question('Find a courtly mentor for {{2d6}} years.', [], [], [check(NO_FIXED_CHECK_ABILITY)]),
+  question('Find a weapon master for {{2d6}} years.', [], [], [check(NO_FIXED_CHECK_ABILITY)]),
+  { ...rolled('Choose a new skill. Its starting value is {{2d6}}.', score('New skill', 0)), nameEffect:'Skill' },
   result('Test Loyalty (Lord).', [sub(34, 'loyalty')]), route(27, 'Gain a companion.'),
   result('Roll twice and choose one result.', [sub(34, 'twice')]), i('Receive a yearly toll gift of £1.', 'Yearly toll gift (£1)'),
   endWithLuck('The liege gives a gift.'), e('Gain a +1 blessing until Christmas.'),
   question('A wise hermit grants six Trait checks.', [], [], [check(NO_FIXED_CHECK_ABILITY, 6)]),
   result('Report to the GM to roll three kin events and select one'), question('Start a new Passion.'), i('Receive five free servants.', 'Free servant', 5),
   result('Test Hospitality.', [sub(34, 'hospitality')]), g('Your tale becomes a popular song.', 500),
-  moneyRoll('Find 1d6£ in coins.'), result('Resolve the result for your marital status.', [sub(34, 'marriage')]),
+  moneyRoll('Find {{1d6}}£ in coins.'), result('Resolve the result for your marital status.', [sub(34, 'marriage')]),
   result('Your liege’s child becomes your squire. Gain a £2 allowance.', [], [relation('Liege’s child as squire'), money(2)]),
   result('Test Honor.', [sub(34, 'honor')]),
   i('Receive five infantry with farms to support them.', 'Infantry with supporting farm', 5),
-  m('Receive £10 for a project.', 10), question('You may pay £1 to gain 1 population.'), amountRoll('A larger demesne brings in 1d6£.', 'Demesne income (£)')
+  m('Receive £10 for a project.', 10), question('You may pay £1 to gain 1 population.'), amountRoll('A larger demesne brings in {{1d6}}£.', 'Demesne income (£)')
 ), 'fortune'), NO_TABLE_NOTE, {
   valorous: test(['Valorous'], [
-    amountRoll('Gain 1d6 goods.', 'Goods', 1, [], 'Item'), route(9, 'Gain loot.'),
+    amountRoll('Gain {{1d6}} goods.', 'Goods', [], 'Item'), route(9, 'Gain loot.'),
     i('Receive a yearly toll gift of £2.', 'Yearly toll gift (£2)'), i('Receive a yearly toll grant of £2.', 'Yearly toll grant (£2)')
   ].map((entry) => ({ ...entry, checks: [check('Valorous', 1, 'Confirm eligibility for the shield printed beside the roll.')] }))),
   loyalty: test(['Loyalty (Lord)'], [route(16, 'Become a guest.'), i('Receive a charger.', 'Charger'),
     i('Your allowance rises by £2.', 'Allowance increase (£2)'), i('Receive a manor.', 'Manor')
   ].map((entry) => ({ ...entry, checks: [check('Loyalty (Lord)', 1, 'Confirm eligibility for the shield printed beside the roll.')] }))),
   twice: { type: 'sample', target: '34', die: 20, count: 2, modifier: 'fortune', instruction: 'Roll twice on Good Fortune, then choose the result to keep.' },
-  hospitality: test(['Hospitality'], [amountRoll('Gain 1d6 goods.', 'Goods', 1, [], 'Item'), i('Receive a hunting courser.', 'Hunting courser'),
-    rel('Gain a free named squire.'), amountRoll('Gain 1d6 companions. Resolve Companion for each.', 'Companions', 1, ['27'])
+  hospitality: test(['Hospitality'], [amountRoll('Gain {{1d6}} goods.', 'Goods', [], 'Item'), i('Receive a hunting courser.', 'Hunting courser'),
+    rel('Gain a free named squire.'), amountRoll('Gain {{1d6}} companions. Resolve Companion for each.', 'Companions', ['27'])
   ].map((entry) => ({ ...entry, checks: [check('Hospitality', 1, 'Confirm eligibility for the shield printed beside the roll.')] }))),
   marriage: status(choose('Record your spouse’s increased allowance.', [['Record allowance', i('Your spouse’s allowance increases by £2.', 'Spouse’s allowance increase (£2)')]]),
     choose('Start Courting with +5 Status.', [['Continue to Courting', route(41, 'Begin Courting with +5 Status.', 'Apply +5 Status in Courting.')]])),
-  honor: test(['Honor'], [amountRoll('Receive 3d6£ of goods.', 'Goods (£)', 3, [], 'Item'), route(9, 'Receive loot.'),
+  honor: test(['Honor'], [amountRoll('Receive {{3d6}}£ of goods.', 'Goods (£)', [], 'Item'), route(9, 'Receive loot.'),
     rel('Receive a journeyman.'), rel('Receive a master.')
   ].map((entry) => ({ ...entry, checks: [check('Honor', 1, 'Confirm eligibility for the shield printed beside the roll.')] })))
 });
@@ -132,7 +138,8 @@ table(35, roll(6, rows(
   rel('Befriend a maid who supplies gossip.'), rel('Befriend a named rider.'),
   rel('Befriend a mentor.', [], [check(NO_FIXED_CHECK_ABILITY, 1, 'The benefit is one shield per year. Identify the ability and record only the check earned now.')]),
   rel('Befriend a mercenary who offers three favors.'), route(27, 'Gain a companion.'), rel('Befriend a master burgher.'),
-  rel('Befriend a named knight.'), question('Befriend the liege’s son. Resolve the 1d6 order benefit.', [], [relation('Friend: liege’s son')]),
+  rel('Befriend a named knight.'),
+  result('Befriend the liege’s son. Report to the GM that you need {{1d6}} order benefit.', [], [relation('Friend: liege’s son')]),
   rel('Make a pact with a neighbor.')
 ), 'knightStatus'));
 
@@ -162,27 +169,27 @@ table(38, roll(6, rows(...['A romantic rival.', 'A rival in ambition.', 'Someone
 
 table(39, roll(20, rows(
   i('Lose your knight’s sword, then test Energetic.', 'Knight’s sword', -1, [sub(39, 'sword')]),
-  rolled('Gamble away 2d6 × 10 denarii.', d6(2, -10), record('Money', 'Treasury', 0, 'd')),
-  e('Rot adds +2 Frail to all your horses.'), question('Lose 1d6 points from a skill. Confirm which skill.'),
+  rolled('Gamble away {{2d6 × 10}} denarii.', record('Money', 'Treasury', 0, 'd'), [], -1),
+  e('Rot adds +2 Frail to all your horses.'), question('Lose {{1d6}} points from a skill. Confirm which skill.'),
   rel('Lose a friend or companion.'), question('Your debt equals Maintenance.'), e('Sickness adds +1 Frail to your family.'),
   a('An accident costs 1 APP.', 'APP', -1), e('You receive no training this year.'), a('Disease costs 1 CON.', 'CON', -1),
   result('Resolve the result for your marital status.', [sub(39, 'marriage')]), a('Disease costs 1 STR.', 'STR', -1),
   e('Suffer a −1 curse until Christmas.'), e('Rats halve the value of your cloth.'), route(8, 'Calamity leaves you stricken.'),
   route(7, 'An accident leaves you hurt.'), e('Your main horse breaks a leg.'), i('Lose a family heirloom.', 'Family heirloom', -1),
   i('A horse dies in an accident.', 'Horse', -1), rel('A companion or servant dies.'),
-  amountRoll('Owe a lender 1d6£ at 20% interest.', 'Debt to lender (£)'),
-  e('Rust costs 1 armor point.'), amountRoll('All horses gain 1d6 Frail.', 'Frail per horse'),
+  amountRoll('Owe a lender {{1d6}}£ at 20% interest.', 'Debt to lender (£)'),
+  e('Rust costs 1 armor point.'), amountRoll('All horses gain {{1d6}} Frail.', 'Frail per horse'),
   result('Pay or lose armor.', [sub(39, 'armor')]), result('Pay or lose a horse.', [sub(39, 'horse')]),
-  moneyRoll('This year’s losses increase by 1d6£.', 1, -1),
+  moneyRoll('This year’s losses increase by {{1d6}}£.', -1),
   result('Fight or take a 2d6£ loss.', [sub(39, 'fight')]), question('Fortification or demesne declines by 1.'),
-  moneyRoll('Fire in the demesne costs 1d6£.', 1, -1), rel('A neighbor starts a blood feud.')
+  moneyRoll('Fire in the demesne costs {{1d6}}£.', -1), rel('A neighbor starts a blood feud.')
 ), 'fortune'), NO_TABLE_NOTE, {
   sword: gate('Energetic', result('You avoid insult.'), route(13, 'You are insulted.')),
   marriage: status(choose('Rumors of a lover.', [['Continue to Lover', route(50, 'Rumors of a lover.')]]),
     choose('Lose a Love or Amor.', [['Record loss', rel('Lose a Love or Amor.')]])),
-  armor: choose('Pay to retain your armor?', [['Pay', moneyRoll('Pay 1d6£.', 1, -1)], ['Lose armor', i('Lose your armor.', 'Armor', -1)]]),
-  horse: choose('Pay to retain your horse?', [['Pay', moneyRoll('Pay 1d6£.', 1, -1)], ['Lose horse', i('Lose your horse.', 'Horse', -1)]]),
-  fight: choose('Fight or accept the loss.', [['Fight', route(19, 'Fight.')], ['Take the loss', moneyRoll('Lose 2d6£.', 2, -1)]])
+  armor: choose('Pay to retain your armor?', [['Pay', moneyRoll('Pay {{1d6}}£.', -1)], ['Lose armor', i('Lose your armor.', 'Armor', -1)]]),
+  horse: choose('Pay to retain your horse?', [['Pay', moneyRoll('Pay {{1d6}}£.', -1)], ['Lose horse', i('Lose your horse.', 'Horse', -1)]]),
+  fight: choose('Fight or accept the loss.', [['Fight', route(19, 'Fight.')], ['Take the loss', moneyRoll('Lose {{2d6}}£.', -1)]])
 });
 
 const generic = (textStr, nextArr = [], contextObj) => result(textStr, [sub(5, undefined, contextObj), ...nextArr]);
@@ -215,7 +222,7 @@ table(1, roll(6, rows(
 });
 
 table(2, roll(6, rows(
-  { ...rolled('Choose a courtly skill below 10 and increase it by 1d6.', d6(), score('Courtly skill', 0)), nameEffect:'Skill', currentScoreMax:9 }, generic('Help the servants.'),
+  { ...rolled('Choose a courtly skill below 10 and increase it by {{1d6}}.', score('Courtly skill', 0)), nameEffect:'Skill', currentScoreMax:9 }, generic('Help the servants.'),
   result('Test Courtesy.', [sub(2, 'amuse')]), endWithLuck('Receive a gift of Luck.'),
   result('Test Loyalty (Lord).', [sub(2, 'guest')]), generic('Entertain the lord.'),
   result('Choose Amuse or Garrison.', [sub(2, 'amuse-garrison')]), generic('Attend a feast without combat.'),
@@ -239,7 +246,10 @@ table(3, roll(6, rows(
 });
 
 table(4, roll(6, rows(
-  route(29, 'Quest of Knighthood.'), generic('A Generic quest for Guenevere.'), route(28, 'Quest of Challenge.'),
+  route(29, 'Quest of Knighthood.'), generic('A Generic quest for Guenevere.'),
+  result('Quest of Challenge.', [sub(28, undefined, { followOnResult:{
+    wins:['Won'], onWin:[], onLoss:[], onLossEffects:[extraAgingRoll]
+  } })]),
   generic('A Generic quest with Good Fortune.', ['34']), route(31, 'Quest of Chivalry.'), g('A Generic quest for the king.', 25, ['5']),
   route(25, 'Quest of Tournament.'), g('A Generic quest for Arthur.', 100, ['5']),
   route(32, 'Quest of Victory.'), g('A Generic quest for Arthur.', 500, ['5'])
@@ -269,18 +279,18 @@ table(6, roll(6, rows('A common mistake.', 'An ordinary failure.', 'A comical fa
     result('Roll on the third Fumble tier.', [sub(6, 'third')])
   )),
   third: roll(6, rows(
-    question('Direct a negative Trait at a suitable target. The sheet reads “Directed 1d6 negative trait”.'),
+    question('Direct a negative Trait at a suitable target. Tell the GM the roll was {{1d6}}.'),
     question('Disheartened. Apply −3 to the affected Skill with the GM.'), question('Misery costs 1 point from the affected Passion.'),
     agingResult(), a('Lose 1 Honor.', 'Honor', -1),
     result('Resolve Hurt or Stricken as appropriate.', [sub(6, 'hurt-stricken')])
   )),
   'hurt-stricken': select('Which consequence applies?', ['7', '8'])
 });
-table(7, roll(6, rows(e('Suffer a major wound.'), { ...rolled('A scar costs 1 APP and 1d6 HP.', d6(1,-1), score('HP',0)), effects:[score('APP',-1)] },
+table(7, roll(6, rows(e('Suffer a major wound.'), { ...rolled('A scar costs 1 APP and {{1d6}} HP.', score('HP',0), [], -1), effects:[score('APP',-1)] },
   a('Lose 1 DEX.', 'DEX', -1), a('Lose 1 CON.', 'CON', -1), a('Lose 1 STR.', 'STR', -1), agingResult())));
 table(8, roll(6, rows(question('Reduce the affected Passion by 2.'), a('Lose 3 APP.', 'APP', -3),
-  question('Select a fitting Trait and reroll it on 3d6.', [], [], [check(NO_FIXED_CHECK_ABILITY, 1, 'Confirm whether the shield beside the 3d6 instruction is earned and identify the Trait.')]),
-  amountRoll('Suffer insanity for 1d6 months.','Months of insanity'),
+  question('Select a fitting Trait and set its score to {{3d6}}.', [], [], [check(NO_FIXED_CHECK_ABILITY, 1, 'Confirm whether the shield beside the roll is earned and identify the Trait.')]),
+  amountRoll('Suffer insanity for {{1d6}} months.','Months of insanity'),
   result('Lazy, Cruel and Vengeful each rise by 1.', [], ['Lazy', 'Cruel', 'Vengeful'].map((name) => score(name, 1))),
   agingResult())));
 
@@ -294,11 +304,12 @@ table(9, {
     question('Gain +1 to two opposing Traits. Identify both with the GM.'), i('Gain a courser, tack and gear.', 'Courser, tack and gear'),
     i('Gain a palfrey, tack and gear.', 'Palfrey, tack and gear'), endWithLuck(),
     route(27, 'Gain a prisoner. Roll Companion.'), result('Roll twice on this bonus table and keep the modifier.', [sub(9, 'bonus'), sub(9, 'bonus')]),
-    amountRoll('Gain an additional 1d6£ in goods.', 'Goods (£)', 1, [], 'Item'),
-    moneyRoll('Gain an additional 1d6£ in coins.'),
-    { ...amountRoll('Gain 2d6£ in goods and 1d6£ in coins.', 'Goods (£)', 2, [sub(9, 'coins')], 'Item') }
+    amountRoll('Gain an additional {{1d6}}£ in goods.', 'Goods (£)', [], 'Item'),
+    moneyRoll('Gain an additional {{1d6}}£ in coins.'),
+    rolled('Gain {{2d6}}£ in goods and {{1d6}}£ in coins.', [item('Goods (£)', 0), money(0)])
   ), 'carry', 'Roll in the bonus table with the same plunder modifier.'),
-  coins: roll(6, rows(...Array.from({length: 6}, (_, index) => m('Gain £' + (index + 1) + ' in coins.', index + 1))))
+  // Existing saves may still have the separate coin roll queued.
+  coins: { ...roll(6, rows(...Array.from({length: 6}, (_, index) => m('Gain £' + (index + 1) + ' in coins.', index + 1)))), retired:true }
 });
 
 table(10, suited(
@@ -338,7 +349,7 @@ table(13, ranked({ names: ['Honor','Temperate','Valorous'], critical: 10, result
 });
 table(14, ranked({ names: ['Honest','Loyalty (Lord)','Just'], critical: 10, fumble: NO_FUMBLE_FOLLOW_UP, results: [
   a('Lose 1 Loyalty (Lord).','Loyalty (Lord)',-1), question('Lose 1 point from one of the three listed abilities.'),
-  amountRoll('Owe 1d6£ in damages.', 'Damages owed (£)'), g('You are forgiven.', 25)
+  amountRoll('Owe {{1d6}}£ in damages.', 'Damages owed (£)'), g('You are forgiven.', 25)
 ]}));
 const skillShield = (rowsArr, nameStr) => rowsArr.map((entry, index) => index >= 2 ? { ...entry, checks: [...entry.checks, check(nameStr)] } : entry);
 const requireWin = (tableId, winId, textStr, onLossEffects = []) => ({ id: String(tableId), context: {
@@ -361,7 +372,7 @@ const allThree = (namesArr, rewardObj, critical = 10, otherObj = result('Continu
 function injuryChoice(weaponStr, count) {
   return choose('Choose ' + count + ' ' + weaponStr + ' checks or take the listed injury.', [
     ['Take checks', result('Gain ' + count + ' ' + weaponStr + ' checks.', [], [], [check(NO_FIXED_CHECK_ABILITY, count, 'Identify the weapon ability.')])],
-    ['Take injury', rolled('Take 1d6 HP injury.', d6(1, -1), score('HP', 0))]
+    ['Take injury', rolled('Take {{1d6}} HP injury.', score('HP', 0), [], -1)]
   ]);
 }
 const failDamage = (textStr, id, stepStr) => result(textStr, [sub(id, stepStr)]);
@@ -380,12 +391,12 @@ table(18, choose('Resolve three Garrison rolls.', [['Start the three rolls', res
   injury: injuryChoice('weapon',3),
   justice: gate('Just', result('Roll Prudent, Forgiving, and Merciful.', [sub(18, 'justice-pass')]), result('Test Honor.', [sub(18, 'justice-fail')])),
   'justice-pass': allThree(['Prudent','Forgiving','Merciful'], route(27, 'All three succeed. Gain a Companion.')),
-  'justice-fail': gate('Honor', a('Gain 1 Honor.', 'Honor', 1), { ...amountRoll('Honor fails. Roll the stated 1d6£ and ask the GM what it represents.', 'Unspecified amount (£)'), ruling:true }),
+  'justice-fail': gate('Honor', a('Gain 1 Honor.', 'Honor', 1), { ...amountRoll('Honor fails. Ask the GM what the {{1d6}}£ represents.', 'Unspecified amount (£)'), ruling:true }),
   feast: gate('Courtesy', result('Test Modest and Lustful.', [sub(18, 'modest'), sub(18, 'lustful')]), result('Test Indulgent.', [sub(18, 'indulgent')])),
   modest: gate('Modest', route(26, 'Join the Hunt.'), result('You do not join the Hunt.')),
   lustful: gate('Lustful', route(44, 'Flirt.'), result('You do not Flirt.')),
   indulgent: gate('Indulgent', route(13, 'You are insulted.'), result('No insult.')),
-  foreigners: gate('Trusting', question('Gain 2d6 Suspicious directed against the foreigners. Fight; a loss sends you to Loss.', [{id:'19',context:{followOnResult:{wins:['2','3'],onWin:[],onLoss:['14']}}}]),
+  foreigners: gate('Trusting', question('Gain {{2d6}} Suspicious directed against the foreigners. Fight; a loss sends you to Loss.', [{id:'19',context:{followOnResult:{wins:['2','3'],onWin:[],onLoss:['14']}}}]),
     g('Gain 20 Glory and resolve Bandits.', 20, ['11'])),
   thieves: gate('Awareness', result('Test Honor.', [sub(18, 'thieves-honor')]), result('Test Energetic and Lazy.', [sub(18, 'thieves-active'), sub(18, 'thieves-lazy')])),
   'thieves-honor': gate('Honor', a('Gain 1 Honor.', 'Honor', 1), route(9, 'Resolve Loot.')),
@@ -395,21 +406,21 @@ table(18, choose('Resolve three Garrison rolls.', [['Start the three rolls', res
 table(19, ranked({ names:['Valorous','Weapon','Riding'], critical:10, results:[
   failDamage('Lose the fight. Choose five weapon checks or injury.', 19, 'lose'),
   failDamage('Draw. Choose three weapon checks or injury.', 19, 'draw'),
-  { ...amountRoll('Win, gain 25 Glory and 1d6 goods.', 'Goods', 1, [], 'Item'), effects:[glory(25)] },
+  { ...amountRoll('Win, gain 25 Glory and {{1d6}} goods.', 'Goods', [], 'Item'), effects:[glory(25)] },
   g('Victory. Gain 50 Glory and Loot.', 50, ['9'])
 ]}), NO_TABLE_NOTE, {lose:injuryChoice('weapon',5), draw:injuryChoice('weapon',3)});
 table(20, ranked({ names:['Prudent','Valorous','Siege'], critical:50, results:[
   result('Choose Hurt or lose 1 Honor.', [sub(20, 'hurt')]), failDamage('Fail. Choose three weapon checks or 1d6 HP injury.', 20, 'injury'),
-  { ...rolled('Win. Gain 50 Glory, three experience checks, 1d6 HP injury and Loot.', d6(1,-1), score('HP',0), ['9']), effects:[glory(50)], checks:[check(NO_FIXED_CHECK_ABILITY,3)] },
-  { ...rolled('Win. Gain 75 Glory, six experience checks, 1d6 HP injury and a choice of Loot or Luck.', d6(1,-1), score('HP',0), [sub(20,'reward')]), effects:[glory(75)], checks:[check(NO_FIXED_CHECK_ABILITY,6)] }
+  { ...rolled('Win. Gain 50 Glory, three experience checks, {{1d6}} HP injury and Loot.', score('HP',0), ['9'], -1), effects:[glory(50)], checks:[check(NO_FIXED_CHECK_ABILITY,3)] },
+  { ...rolled('Win. Gain 75 Glory, six experience checks, {{1d6}} HP injury and a choice of Loot or Luck.', score('HP',0), [sub(20,'reward')], -1), effects:[glory(75)], checks:[check(NO_FIXED_CHECK_ABILITY,6)] }
 ]}), NO_TABLE_NOTE, {
   hurt: choose('Choose a consequence.', [['Hurt', route(7,'Resolve Hurt.')],['Lose Honor',a('Lose 1 Honor.','Honor',-1)]]),
   injury: injuryChoice('weapon',3), reward: choose('Choose Loot or Luck.', [['Loot', route(9, 'Continue to Loot.')], ['Luck', endWithLuck()]])
 });
 table(21, ranked({ names:['Lance/Spear','Valorous','Battle'], critical:25, results:[
   rel('You are taken prisoner.'), failDamage('Fail. Choose three weapon checks or 1d6 HP injury.',21,'injury'),
-  { ...rolled('Win. Gain 30 Glory, 1d6 HP injury and four checks.',d6(1,-1),score('HP',0)),effects:[glory(30)],checks:[check(NO_FIXED_CHECK_ABILITY,4)] },
-  { ...rolled('Win. Gain 50 Glory, 1d6 HP injury and six checks. Choose Companion or Luck.', d6(1,-1), score('HP',0),[sub(21,'reward')]),effects:[glory(50)],checks:[check(NO_FIXED_CHECK_ABILITY,6)] }
+  { ...rolled('Win. Gain 30 Glory, {{1d6}} HP injury and four checks.', score('HP',0), [], -1),effects:[glory(30)],checks:[check(NO_FIXED_CHECK_ABILITY,4)] },
+  { ...rolled('Win. Gain 50 Glory, {{1d6}} HP injury and six checks. Choose Companion or Luck.', score('HP',0),[sub(21,'reward')], -1),effects:[glory(50)],checks:[check(NO_FIXED_CHECK_ABILITY,6)] }
 ]}), NO_TABLE_NOTE, {injury:injuryChoice('weapon',3),reward:choose('Choose Companion or Luck.', [['Companion', route(27, 'Continue to Companion.')], ['Luck', endWithLuck()]])});
 table(22, test(['Loyalty (Lord)'], [
   route(12,'Chore.'), result('Win a Fight to gain Luck.', [sub(19, undefined, { followOnResult:{
@@ -438,7 +449,7 @@ table(24, choose('Resolve three Patrol rolls unless the prior result specificall
   energetic:gate('Energetic',result('Fight. A loss leads to Loss.',[{id:'19',context:{followOnResult:{wins:['2','3'],onWin:[],onLoss:['14']}}}]),route(14,'Resolve Loss.')),
   spoor:gate('Hunting',result('Test Riding, Spear or Bow, and Awareness.',[sub(24,'spoor-pass')]),result('Test Valorous.',[sub(24,'spoor-fail')])),
   'spoor-pass':everySuccess(['Riding','Spear/Bow','Awareness'],item('Goods (£)',1)),
-  'spoor-fail':gate('Valorous',rolled('Take 1d6 HP injury.',d6(1,-1),score('HP',0)),route(14,'Resolve Loss.')),
+  'spoor-fail':gate('Valorous',rolled('Take {{1d6}} HP injury.', score('HP',0), [], -1),route(14,'Resolve Loss.')),
   barbarians:gate('Prudent',route(19,'Fight.'),result('Win a Skirmish to gain Loot.',[requireWin(21,9,'Win the Skirmish to gain Loot.')])),
   faerie:gate('Faerie Lore',result('Test Merciful.',[sub(24,'mercy')]),result('Test Pious and Generous.',[sub(24,'piety')])),
   mercy:gate('Merciful',route(34,'Good Fortune.'),route(9,'Loot.')),
@@ -468,11 +479,11 @@ table(25, choose('Will you enter the small tournament?', [
     ['Both',result('Enter the Tilt with +3, then the Melee.',[sub(25,'tilt',{modifier:3}),sub(25,'melee')])]
   ]),
   tilt:test(['Lance'],[route(6,'You lose. Resolve Fumble.'),result('You lose.'),question('Gain Glory as ruled by the GM and roll again at +3.',[sub(25,'tilt',{modifier:3})]),
-    {...amountRoll('Win the day. Gain 100 Glory and 3d6 goods.','Goods',3,[],'Item'),effects:[glory(100)]}
+    {...amountRoll('Win the day. Gain 100 Glory and {{3d6}} goods.','Goods',[],'Item'),effects:[glory(100)]}
   ],'Enter the GM’s 1d6+ difficulty as a negative modifier. Apply any stated +3 bonus.'),
   melee:ranked({names:['Weapon','Long','Short'],fumble:NO_FUMBLE_FOLLOW_UP,results:[
     question('Resolve Hurt and settle the horse, armor and ransom stakes with the GM.',['7']),
-    rolled('Take a 2d6 HP wound.',d6(2,-1),score('HP',0)),g('A knight yields. Gain 25 Glory and Loot.',25,['9']),
+    rolled('Take a {{2d6}} HP wound.', score('HP',0), [], -1),g('A knight yields. Gain 25 Glory and Loot.',25,['9']),
     result('Take a prisoner of equal rank. Gain 50 Glory.',[],[glory(50),relation('Prisoner of equal rank')])
   ],instruction:'A critical also leads to Loot. Any fumble uses row 0.',}),
 });
@@ -481,7 +492,7 @@ tables[25].steps.melee.criticalNext = '9';
 table(26, ranked({names:['Hunting','Riding','Spear/Bow'],critical:10,results:[
   route(36,'You are left behind. Resolve Relations.'),g('Assist on the hunt. Gain 5 Glory.',5,[],[check(NO_FIXED_CHECK_ABILITY,1,'Choose Awareness or Compose.')]),
   result('Gain £1 in goods and 10 Glory.',[],[item('Goods (£)',1),glory(10)],[check(NO_FIXED_CHECK_ABILITY,1,'Choose Awareness or First Aid.'),check('Horn')]),
-  {...amountRoll('You excel. Gain 25 Glory, 1d6£ in goods and an invitation to hunt with the lords.','Goods (£)',1,[sub(26,'falconry')],'Item'),effects:[glory(25)]}
+  {...amountRoll('You excel. Gain 25 Glory, {{1d6}}£ in goods and an invitation to hunt with the lords.','Goods (£)',[sub(26,'falconry')],'Item'),effects:[glory(25)]}
 ]}), NO_TABLE_NOTE, {falconry:test(['Falconry'],[result('Resolve Fumble and Insulted.',['6','13']),generic('Attend a Generic feast.'),g('Attend a Generic feast. Gain 50 Glory.',50,['5']),generic('Attend a Generic feast and resolve Good Fortune.',['34'])])});
 
 table(27, roll(6,[['1–3',rel('Gain a named servant.')],['4–5',rel('Gain a named burgher.')],['6',result('Roll the second Companion tier.',[sub(27,'second')])]]), NO_TABLE_NOTE, {
@@ -489,18 +500,29 @@ table(27, roll(6,[['1–3',rel('Gain a named servant.')],['4–5',rel('Gain a na
   third:roll(6,rows(...['named warrior','named lackey','named squire','named sergeant','mercenary knight'].map((entry) => rel('Gain a ' + entry + '.')),rel('A knight swears allegiance.')))
 });
 table(28,roll(6,[
-  ['1–2',result('The player’s challenge skill is modified by −5.',[sub(28,'terms')])],
-  ['3–5',result('The player’s challenge skill is modified by −2.',[sub(28,'terms')])],
-  ['6',amountRoll('The player’s challenge skill gains +1d6.','Challenge skill modifier',1,[sub(28,'terms')])]
-],NO_ROLL_MODIFIER,'Roll the player’s skill modifier.'),'The folio supplies the modifier, terms, and wager. The GM resolves the actual contest.',{
-  terms:roll(6,rows(...['On foot to a knee or first blood.','On foot to first blood.','Unhorsed with blunt arms.','Unhorsed with sharp arms.','On horseback to first blood.','To the death with open choice of arms.'].map((entry) => result(entry,[sub(28,'wager')])))),
-  wager:roll(6,rows(...['Pride.','Justice.','Choose armor or horse.','Justice and armor.','Armor and horse.','Horse, arms and justice.'].map((entry) => result(entry,[sub(28,'outcome')])))),
-  outcome:manual('The GM resolves the challenge under the listed terms. Record the outcome and any wager or injuries.',[
-    ['Won',result('You win the challenge.')],['Lost',result('You lose the challenge.')],['Other',result('The challenge is settled another way.')]
-  ])
+  ['1–2',{ ...result('The opponent’s weapon skill is your score minus 5.',[sub(28,'terms')]), challengeModifier:-5 }],
+  ['3–5',{ ...result('The opponent’s weapon skill is your score minus 2.',[sub(28,'terms')]), challengeModifier:-2 }],
+  ['6',amountRoll('The opponent’s weapon skill is your score plus {{1d6}}.','Challenge skill modifier',[sub(28,'terms')])]
+],NO_ROLL_MODIFIER,'Roll the opponent’s skill modifier.'),'The opponent uses your weapon skill score plus the rolled modifier. The GM settles the wager and any injuries.',{
+  terms:roll(6,rows(...[
+    'On foot to a knee or first blood.','On foot to first blood.','Unhorsed with blunt arms.',
+    'Unhorsed with sharp arms.','On horseback to first blood.','To the death with open choice of arms.'
+  ].map((entry) => result(entry,[sub(28,'wager')]))),NO_ROLL_MODIFIER,'Roll for terms.'),
+  wager:roll(6,rows(...[
+    'Pride.','Justice.','Choose armor or horse.','Justice and armor.','Armor and horse.','Horse, arms and justice.'
+  ].map((entry) => result(entry,[sub(28,'outcome')]))),NO_ROLL_MODIFIER,'Roll for wager.'),
+  outcome: {
+    type:'opposed',
+    instruction:'Roll for outcome. Choose your weapon skill.',
+    rows:[
+      ['Won',result('You win the challenge. Settle the wager and any injuries with the GM.')],
+      ['Lost',result('You lose the challenge. Settle the wager and any injuries with the GM.')],
+      ['Draw',result('Both sides roll again.')]
+    ],
+    legacyOther:result('The challenge is settled another way.')
+  }
 });
 const questGlory = sub(29,'reward');
-const questGloryDice = d6(1,100);
 table(29,ranked({names:['Valorous','Honor','Just','Lance','Sword','Riding'],critical:10,results:[
   result('Resolve Hurt and Stricken.',['7','8']),route(8,'Resolve Stricken.'),route(7,'Resolve Hurt.'),agingResult('The quest fails.'),
   rel('Become a knight errant (£0).',[questGlory]),rel('Become a household knight (£3).',[questGlory]),rel('Become a knight (£6).',[questGlory])
@@ -508,8 +530,7 @@ table(29,ranked({names:['Valorous','Honor','Just','Lance','Sword','Riding'],crit
 table(31,ranked({names:['Energetic','Generous','Just','Merciful','Modest','Valorous'],critical:10,results:[
   a('Resolve Stricken. Lose 2 Honor.','Honor',-2,['8']),a('Resolve Hurt. Lose 1 Honor.','Honor',-1,['7']),
   agingResult('The quest fails.'),agingResult('The quest fails.'),
-  rel('A Friend helps you.',['35',questGlory]),{ ...endWithLuck('Gain 1 Honor and roll 1d6 × 100 Glory.', [score('Honor',1)]),
-    dice:{ ...questGloryDice, effect:glory(0) } },
+  rel('A Friend helps you.',['35',questGlory]),{ ...rolled('Gain 1 Honor and {{1d6 × 100}} Glory. ' + luckHandoff, glory(0)), effects:[score('Honor',1)] },
   a('Gain 2 Honor and Good Fortune.','Honor',2,['34',questGlory])
 ]}));
 table(32,choose('Win Fight, Skirmish and Hideout in order. A loss ends the quest.',[
@@ -537,9 +558,9 @@ table(41,suited(courtingDeed,roll(20,[
     ['Continue', result('Continue with Flirting.',[sub(41,'romance',{carryModifier:true})])],
     ['Stop',rel('You end the courtship.')]
   ]),
-  romance:test(['Flirting'],[result('Fumble and Dejection.',['6','47']),amountRoll('Gain 3d6 Devotion.','Devotion',3,[],'Ability'),
-    rolled('Gain mutual Devotion at 2d6+6.',d6(2,1,6),score('Devotion',0)),
-    rolled('Gain mutual Devotion at 2d6+6, then test Chaste.',d6(2,1,6),score('Devotion',0),[sub(41,'chaste')])
+  romance:test(['Flirting'],[result('Fumble and Dejection.',['6','47']),amountRoll('Gain {{3d6}} Devotion.','Devotion',[],'Ability'),
+    rolled('Gain mutual Devotion at {{2d6+6}}.', score('Devotion',0)),
+    rolled('Gain mutual Devotion at {{2d6+6}}, then test Chaste.', score('Devotion',0),[sub(41,'chaste')])
   ],'Apply the GM’s APP and Status modifiers in addition to the previous result’s bonus.'),
   chaste:test(['Chaste'],[result('Gain 1 Lustful and marry without a dowry.',[],[score('Lustful',1),relation('Marriage without dowry')]),
     question('Gain a Jealous directed Trait.'),route(43,'Make a Proposal.'),rel('Love at first sight. You marry this year.')])
@@ -557,7 +578,7 @@ table(42,roll(6,[
   option:choose('Choose the test.',[['Devotion',result('Test Devotion.',[sub(42,'devotion')])],['Three abilities',result('Choose three abilities.',[sub(42,'abilities')])]]),
   devotion:gate('Devotion',route(43,'The deed succeeds.'),route(47,'The deed fails.')),
   gift:choose('Will you give the gift?',[
-    ['Give the gift',moneyRoll('Give the gift and proceed to Proposal.',1,-1,['43'])],['Decline',route(47,'The deed fails.')]
+    ['Give the gift',moneyRoll('Pay {{1d6}}£ for the gift and proceed to Proposal.', -1,['43'])],['Decline',route(47,'The deed fails.')]
   ])
 });
 table(43,ranked({names:['Devotion','Honor','Flirting'],critical:25,results:[
@@ -568,9 +589,9 @@ const flirtPool = (isMarried) => ranked({names:isMarried ? ['Flirting','App','Da
   critical:10,fumble:'13',results:isMarried ? [
     question('The printed result includes +1 Lustful and a sexual assault. Ask the GM whether to use this result.',[sub(44,'honor')],[score('Lustful',1)]),
     route(49,'Resolve Bastard.'),route(46,'Resolve Affair.'),
-    amountRoll('A rich widow seeks your attention for 1d6 years.','Years of attention from the widow',1,[],'Relationship')
+    amountRoll('A rich widow seeks your attention for {{1d6}} years.','Years of attention from the widow',[],'Relationship')
   ] : [
-    route(13,'A rival insults you.'),rolled('You have 1d3 children in the village.',{die:3,count:1},record('Relationship','Children in the village',0)),
+    route(13,'A rival insults you.'),rolled('You have {{1d3}} children in the village.', record('Relationship','Children in the village',0)),
     route(49,'Resolve Bastard.'),result('Roll 1d6 to determine the next table.',[sub(44,'follow')])
   ]
 });
@@ -587,7 +608,7 @@ table(45,choose('Do you already have Love (Wife)?',[
     a('Gain 1 Love (Wife), then resolve Bliss.','Love (Wife)',1,['48'])
   ]),
   mutual:choose('Does she already love you?',[
-    ['Yes',question('Her Love increases by 1 and she gets 1d6 skill points.')],['No',rel('She now loves you.')]
+    ['Yes',question('Her Love increases by 1 and she gets {{1d6}} skill points.')],['No',rel('She now loves you.')]
   ])
 });
 const affairPool = (isMarried) => ranked({names:['Intrigue','Deceitful','Prudent'],failPenalty:true,results:isMarried ? [
@@ -596,7 +617,9 @@ const affairPool = (isMarried) => ranked({names:['Intrigue','Deceitful','Prudent
   endWithLuck('Become the paramour of a high lady. Gain 1,000 Glory.', [glory(1000),relation('Paramour of a high lady')])
 ] : [
   result('You are caught and challenged by an enemy. She takes poison. Lose 1 Honor and Hospitality.',['28','38'],[score('Honor',-1),score('Hospitality',-1),relation('She takes poison')]),
-  route(28,'You are challenged, fail, and are proven guilty.'),
+  result('You are challenged.', [sub(28, undefined, { followOnResult:{
+    wins:['Won'], onWin:[], onLoss:[], onLossEffects:[event('You are found guilty.')]
+  } })]),
   result('She bears a child who resembles you. Gain 250 Glory.',[],[glory(250),relation('Child born of an affair')]),
   result('Become a high lady’s paramour. Gain 500 Glory.', [], [glory(500), relation('Paramour of a high lady'),
     record(AFFAIR_FOLLOW_UP, 'Roll for the affair in Family during Winter Phase.')])
@@ -605,18 +628,18 @@ table(46,status(affairPool(true),affairPool(false)),'Failure is marked with a ne
 table(47,ranked({names:['Devotion','Chaste','Modest'],critical:10,results:[
   question('Gain 1 Lustful and Proud, lose any Devotion, and gain Hate (Her Family).',[],[score('Lustful',1),score('Proud',1),relation('Hate (Her Family)')]),
   result('Forget her. A failed Chaste roll leads to Bastard and a failed Modest roll to Enemy.'),
-  question('You intend to return. Gain 3d6 Devotion or add 2 to your existing Devotion.'),question('Fall in love and gain a Passion for her.')
+  question('You intend to return. Gain {{3d6}} Devotion or add 2 to your existing Devotion.'),question('Fall in love and gain a Passion for her.')
 ]}));
 tables[47].afterFailures = {Chaste:'49',Modest:'38'};
 table(48,roll(6,rows(
   result('Test Flirting.',[sub(48,'romance')]),question('Both partners gain 3 Chaste to a maximum of 18. Ask the GM to apply the cap.'),
-  amountRoll('Your spouse gains 1d6 APP.','Spouse’s APP'),i('Gain five free servants.','Free servant',5),
-  g('Inspire a song.',250),rel('Your last child is blessed.'),amountRoll('Your spouse gains 2d6 skill points.','Spouse’s skill points',2),
+  amountRoll('Your spouse gains {{1d6}} APP.','Spouse’s APP'),i('Gain five free servants.','Free servant',5),
+  g('Inspire a song.',250),rel('Your last child is blessed.'),amountRoll('Your spouse gains {{2d6}} skill points.','Spouse’s skill points'),
   result('The heir receives Good Fortune.', [sub(34,undefined,{beneficiary:'Heir',instruction:'Use the heir’s status and ability scores.'})]),
   i('Gain three family rerolls.','Family reroll',3),result('Test Love (Wife).',[sub(48,'love')])
 ),'bliss','Roll 1d6 and apply +2 for Love or +4 for mutual Love.'),NO_TABLE_NOTE,{
   romance:test(['Flirting'],[rel('She arranges a concubine for you.'),question('Gain Love for her or add 1 to it.'),question('She gains Love for you or adds 1 to it.'),question('Both gain Love or add 1 to it.')]),
-  love:test(['Love (Wife)'],[rel('Your spouse gains 1 fertility.'),amountRoll('An investment of 1d6£.','Investment (£)'),
+  love:test(['Love (Wife)'],[rel('Your spouse gains 1 fertility.'),amountRoll('An investment of {{1d6}}£.','Investment (£)'),
     e('No child health rolls for three years.'),e('Young again. No aging or frailty rolls for three years.')])
 });
 const bastardResult = (isMarried) => ranked({names:['Honest','Just','Love (Family)'],fumble:NO_FUMBLE_FOLLOW_UP,failPenalty:true,results:[
@@ -634,7 +657,7 @@ table(50,ranked({names:['Chaste','Trusting','Forgiving'],fumble:NO_FUMBLE_FOLLOW
 ]}),'The table lists three rolls and four results without a scoring key.');
 table(51,roll(6,rows(
   rel('She becomes a nun. Each year a natural 20 on 1d20 means she dies. You remain married until then.'),
-  route(50,'Rumors of a lover.'),{...rolled('She takes poison and dies. Gain 1d3 enemies from her kin.',{die:3,count:1},record('Relationship','Enemies among her kin',0)),repeat:'38',effects:[relation('Spouse dies')]},
+  route(50,'Rumors of a lover.'),{...rolled('She takes poison and dies. Gain {{1d3}} enemies from her kin.', record('Relationship','Enemies among her kin',0)),repeat:'38',effects:[relation('Spouse dies')]},
   rel('Her love becomes hate.'),rel('She runs away.'),route(52,'Divorce.')
 )));
 table(52,manual('The liege or church grants the divorce. Work out the details and changes to Passions with the GM.',[
@@ -687,11 +710,11 @@ replaceRow(tables[25].steps.choice,2,result('Enter the Tilt with +3, then the Me
 tables[25].steps.difficulty = roll(6,rows(...Array.from({length:6},(_,index)=>result('Tilt difficulty: −' + (index + 1) + '.', [sub(25,'tilt',{difficulty:index + 1})]))),NO_ROLL_MODIFIER,'Roll 1d6 for the Tilt difficulty.');
 tables[25].steps.tilt.instruction = 'Roll Lance against the recorded difficulty. Apply the stated +3 bonus when applicable.';
 tables[25].note = 'The campaign treats 1d6+ as 1d6. On an ordinary Tilt success, the GM sets the Glory award.';
-tables[29].steps.reward = choose('Roll 1d6 × 100 Glory for succeeding at the quest.',[['Roll quest Glory',rolled('Gain Glory for the successful quest.',questGloryDice,glory(0))]]);
-tables['victory-reward'] = {...tables['victory-reward'],...choose('Roll 2d6 × 100 Glory for succeeding at the quest.',[['Roll quest Glory',rolled('Gain Glory for the successful quest.',d6(2,100),glory(0))]])};
+tables[29].steps.reward = choose('Roll 1d6 × 100 Glory for succeeding at the quest.',[['Roll quest Glory',rolled('Gain {{1d6 × 100}} Glory for the successful quest.',glory(0))]]);
+tables['victory-reward'] = {...tables['victory-reward'],...choose('Roll 2d6 × 100 Glory for succeeding at the quest.',[['Roll quest Glory',rolled('Gain {{2d6 × 100}} Glory for the successful quest.', glory(0))]])};
 tables[34].steps.hospitality.rows[3][1].repeat = '27';
 tables[40].variants['Not courting'].rows[1][1] = {
-  ...rolled('Your lord asks whether you wish to marry a commoner. Roll the printed 1d3£.',{die:3,count:1},record('Event','Commoner marriage amount (£)',0)),ruling:true
+  ...rolled('Your lord asks whether you wish to marry a commoner. Ask the GM how the {{1d3}}£ applies.', record('Event','Commoner marriage amount (£)',0)),ruling:true
 };
 
 for (const id of ['29','31','32']) {

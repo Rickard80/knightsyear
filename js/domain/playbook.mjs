@@ -1,4 +1,4 @@
-import { ability, abilityKind, knightAttributes, tables } from './tables.mjs';
+import { ability, abilityKind, knightAttributes, rollMarker, tables } from './tables.mjs';
 import { agingChanges, experienceChanges } from './phase-changes.mjs';
 
 export function blankRecord() {
@@ -201,12 +201,86 @@ function poolEffects({ step:stepObj, picked:pickedObj, successes:successesArr, c
   return effects;
 }
 
-export function preview(chapterObj, knightObj, submissionObj) {
+export function preview(chapterObj, knightObj, submissionObj, challengeModifier = 0) {
   const step = stepFor(chapterObj, submissionObj.variant, submissionObj.alternative);
   if (step.type === 'context') throw new Error('Choose which situation applies.');
   if (step.type === 'die' || step.type === 'sample') return dieEntry({ step, chapter:chapterObj, knight:knightObj, submission:submissionObj });
   if (step.type === 'ability' || step.type === 'pool') return abilityEntry(step, tables[chapterObj.id], submissionObj);
+  if (step.type === 'opposed') return challengeEntry(step, submissionObj, challengeModifier);
   return { label:submissionObj.key, entry:getEntry(step, submissionObj.key), rollDescription:submissionObj.key };
+}
+
+export function challengeSetup(groupObj, index) {
+  const [modifier, terms, wager] = ['','terms','wager'].map((step, offset) => {
+    const previous = groupObj.chapters[index - 3 + offset];
+    return previous?.id === '28' && (previous.step || '') === step ? previous.resolved : undefined;
+  });
+  const fixedModifier = tables['28'].rows.find(([key]) => key === modifier?.label)?.[1].challengeModifier;
+  return {
+    modifier: fixedModifier ?? modifier?.effects.find(({ label }) => label === 'Challenge skill modifier')?.amount ?? 0,
+    terms: terms?.text,
+    wager: wager?.text
+  };
+}
+
+function challengeSkills({ name, value }, modifier) {
+  if (!name?.trim()) throw new Error('Name the knight’s weapon skill.');
+  if (!Number.isSafeInteger(value) || value < 0 || !Number.isSafeInteger(value + modifier)) {
+    throw new Error('Enter a valid whole number for the knight’s weapon skill.');
+  }
+  return [{ name:'Knight · ' + name, value, modifier:0 }, { name:'Opponent', value, modifier }];
+}
+
+function challengeRound(skillsArr, faces) {
+  if (!Array.isArray(faces) || faces.length !== 2 || !faces.every((face) => isDieFace(face, 20))) {
+    throw new Error('A challenge round needs two d20 results.');
+  }
+  const rolls = skillsArr.map(({ name, value, modifier }, index) => {
+    const die = faces[index];
+    const target = Math.max(0, Math.min(20, value + modifier));
+    const adjusted = die + Math.max(0, value + modifier - 20);
+    const isCritical = adjusted === target || (target === 20 && adjusted > 20);
+    const outcome = isCritical ? 'Critical' : adjusted < target ? 'Success' : 'Failure';
+    return { name, value, modifier, target, die, adjusted, outcome };
+  });
+  const rank = { Failure:0, Success:1, Critical:2 };
+  const [knight, opponent] = rolls;
+  const difference = rank[knight.outcome] - rank[opponent.outcome] ||
+    (knight.outcome === 'Failure' ? 0 : knight.adjusted - opponent.adjusted);
+  return { rolls, label:difference > 0 ? 'Won' : difference < 0 ? 'Lost' : 'Draw' };
+}
+
+export function rollChallenge(skillObj, modifier = 0, roll = rollDie) {
+  const skills = challengeSkills(skillObj, modifier);
+  if (skills.every(({ value, modifier }) => value + modifier <= 0)) {
+    throw new Error('Both effective weapon skills are 0 or less. Ask the GM for a score that can win the challenge.');
+  }
+  const rounds = [];
+  let label;
+  do {
+    const faces = [roll(20), roll(20)];
+    rounds.push(faces);
+    ({ label } = challengeRound(skills, faces));
+  } while (label === 'Draw');
+  return { ...skillObj, rounds };
+}
+
+function challengeEntry(stepObj, submissionObj, modifier) {
+  const { challenge, key } = submissionObj;
+  if (!challenge && ['Won','Lost','Other'].includes(key)) {
+    const entry = key === 'Other' ? stepObj.legacyOther : getEntry(stepObj, key);
+    return { label:key, entry:{ ...entry, ruling:true }, rollDescription:key };
+  }
+  if (!Array.isArray(challenge?.rounds) || !challenge.rounds.length) throw new Error('Roll both sides of the challenge.');
+  const skills = challengeSkills(challenge, modifier);
+  const rounds = challenge.rounds.map((faces) => challengeRound(skills, faces));
+  const { label } = rounds.at(-1);
+  if (label === 'Draw' || rounds.slice(0, -1).some((round) => round.label !== 'Draw')) {
+    throw new Error('Only a drawn round can be rolled again.');
+  }
+  const rollDescription = rounds.map(({ rolls, label: roundLabel }, index) =>
+    'Round ' + (index + 1) + ' · ' + roundLabel + '\n' + rolls.map(rollLabel).join('\n')).join('\n');
+  return { label, entry:getEntry(stepObj, label), rollDescription };
 }
 
 function abilityEntry(stepObj, tableObj, submissionObj) {
@@ -225,11 +299,49 @@ function readAbilityRoll({ name:nameStr, value, modifier, die }) {
   return { name:ability(nameStr), ...abilityRoll(value, modifier, die) };
 }
 
-export function finalEffects(chapterObj, entryObj, resolutionObj, labelStr) {
+export function withOutcomeDice(chapterObj, resultObj, submissionObj, roll = rollDie) {
+  const { entry, label } = resultObj;
+  const candidate = submissionObj.candidate ?? 0;
+  if (!entry.dice || submissionObj.outcomeDice?.[candidate]) return submissionObj;
+  const previous = chapterObj.resolved?.label === label ? chapterObj.resolved.resolution?.effectFaces : undefined;
+  let index = 0;
+  const faces = entry.dice.flatMap(({ die, count }) => Array.from({ length:count }, () => {
+    const saved = previous?.[index++];
+    return isDieFace(saved, die) ? saved : roll(die);
+  }));
+  return { ...submissionObj, outcomeDice:{ ...submissionObj.outcomeDice, [candidate]:faces } };
+}
+
+function outcomeAmounts(entryObj, faces) {
+  if (!Array.isArray(faces)) throw new Error('Invalid outcome dice.');
+  let offset = 0;
+  const amounts = (entryObj.dice || []).map(({ die, count, multiplier, add }) => {
+    const dice = faces.slice(offset, offset + count);
+    offset += count;
+    if (dice.length !== count || dice.some((face) => !isDieFace(face, die))) throw new Error('Invalid outcome dice.');
+    return dice.reduce((sum, face) => sum + face, 0) * multiplier + add;
+  });
+  if (offset !== faces.length) throw new Error('Invalid outcome dice.');
+  return amounts;
+}
+
+export function outcomeText(entryObj, faces) {
+  const amounts = faces && outcomeAmounts(entryObj, faces);
+  let index = 0;
+  return entryObj.text.replace(rollMarker, (marker) => amounts?.[index++] ?? marker.slice(2, -2));
+}
+
+function finalEffects(chapterObj, entryObj, resolutionObj, labelStr, amounts) {
   const forward = chapterObj.context.followOnResult;
-  const lossEffects = forward && !forward.wins.includes(labelStr) ? forward.onLossEffects || [] : [];
+  const isChallengeSetup = chapterObj.id === '28' && chapterObj.step !== 'outcome';
+  const lossEffects = !isChallengeSetup && forward && !forward.wins.includes(labelStr) ? forward.onLossEffects || [] : [];
   const effects = [...entryObj.effects, ...lossEffects];
-  if (entryObj.dice) effects.push(rolledEffect(entryObj, resolutionObj));
+  entryObj.dice?.forEach(({ effect, sign }, index) => {
+    if (!effect) return;
+    const label = entryObj.nameEffect ? ability(resolutionObj.effectName?.trim() || '') : effect.label;
+    if (!label) throw new Error('Name the affected ability.');
+    effects.push({ ...effect, label, amount:amounts[index] * sign });
+  });
   if (resolutionObj.note) effects.push({ kind:'Event', label:resolutionObj.note });
   if (resolutionObj.extra?.label) effects.push(resolutionObj.extra);
   const recorded = chapterObj.context.noGlory ? effects.filter((effect) => effect.kind !== 'Glory') : effects;
@@ -237,38 +349,26 @@ export function finalEffects(chapterObj, entryObj, resolutionObj, labelStr) {
   return beneficiary ? recorded.map((effect) => ({ ...effect, beneficiary })) : recorded;
 }
 
-export function rolledEffect(entryObj, resolutionObj) {
-  const { effect, die, count, multiplier = 1, add = 0 } = entryObj.dice;
-  const faces = resolutionObj.effectFaces || [];
-  if (faces.length !== count || faces.some((face) => !isDieFace(face, die))) {
-    throw new Error('Enter every consequence die in range.');
-  }
-  const label = entryObj.nameEffect ? ability(resolutionObj.effectName?.trim() || '') : effect.label;
-  if (!label) throw new Error('Name the affected ability.');
-  return { ...effect, label, amount:faces.reduce((sum, face) => sum + face, 0) * multiplier + add };
-}
-
 function withContext(spec, contextObj) {
   const target = typeof spec === 'object' ? spec : { id: String(spec) };
   return { ...target, context: { ...contextObj, ...target.context } };
 }
 
-function nextSteps({ chapter:chapterObj, entry:entryObj, preview:previewObj, resolution:resolutionObj }) {
-  const targets = entryTargets({ chapter:chapterObj, entry:entryObj, preview:previewObj, resolution:resolutionObj });
+function nextSteps({ chapter:chapterObj, entry:entryObj, preview:previewObj, resolution:resolutionObj, amounts }) {
+  const targets = entryTargets(entryObj, resolutionObj, amounts);
   const forward = forwardResult(chapterObj, previewObj.label, targets);
   return forward.map((spec) => inheritChapterContext(chapterObj, previewObj.context, spec));
 }
 
-function entryTargets({ chapter:chapterObj, entry:entryObj, preview:previewObj, resolution:resolutionObj }) {
+function entryTargets(entryObj, resolutionObj, amounts) {
   const targets = [...entryObj.next];
   if (entryObj.outsideRows && resolutionObj.followup) {
     const table = tables[resolutionObj.followup];
     if (!table || table.helper) throw new Error('Choose a table from the index.');
     targets.push(resolutionObj.followup);
   }
-  const repeatsHospitality = chapterObj.id === '34' && chapterObj.step === 'hospitality' && previewObj.label === 'Critical';
-  if (entryObj.repeat || repeatsHospitality) {
-    return Array.from({ length:resolutionObj.effectFaces[0] }, () => entryObj.repeat || '27');
+  if (entryObj.repeat) {
+    return Array.from({ length:amounts[0] }, () => entryObj.repeat);
   }
   return targets;
 }
@@ -308,24 +408,31 @@ function tiltTarget(targetObj, currentObj, inheritedObj) {
   return withContext({ ...targetObj, context:{ ...targetObj.context, difficulty, modifier } }, inheritedObj);
 }
 
-export function resolveChapter({ group: groupObj, index, knight: knightObj, submission: submissionObj, resolution: resolutionObj }) {
+export function resolveChapter({ group: groupObj, index, knight: knightObj, submission: submissionObj, resolution: inputResolution }) {
   const current = groupObj.chapters[index];
-  const picked = preview(current, knightObj, submissionObj);
+  const modifier = submissionObj.challenge ? challengeSetup(groupObj, index).modifier : 0;
+  const picked = preview(current, knightObj, submissionObj, modifier);
   const { entry } = picked;
-  if ((entry.ruling || stepFor(current, submissionObj.variant, submissionObj.alternative).type === 'manual') && !resolutionObj.note) throw new Error('Record the Gamemaster’s ruling.');
-  const effects = finalEffects(current, entry, resolutionObj, picked.label);
+  if ((entry.ruling || stepFor(current, submissionObj.variant, submissionObj.alternative).type === 'manual') && !inputResolution.note) throw new Error('Record the Gamemaster’s ruling.');
+  const effectFaces = entry.dice ? inputResolution.effectFaces ??
+    withOutcomeDice(current, picked, submissionObj).outcomeDice[submissionObj.candidate ?? 0] : undefined;
+  const resolutionObj = entry.dice ? { ...inputResolution, effectFaces } : inputResolution;
+  const amounts = entry.dice ? outcomeAmounts(entry, effectFaces) : [];
+  const effects = finalEffects(current, entry, resolutionObj, picked.label, amounts);
   const awarded = awardedChecks(current, entry, resolutionObj);
   const forward = current.context.followOnResult;
   const handoff = forward?.wins.includes(picked.label) ? forward.onWinHandoff : undefined;
-  const nextArr = handoff ? [] : nextSteps({ chapter:current, entry, preview:picked, resolution:resolutionObj });
+  const nextArr = handoff ? [] : nextSteps({ chapter:current, entry, preview:picked, resolution:resolutionObj, amounts });
   const queue = [...nextArr, ...current.remaining];
   if (queue.length > 250 || groupObj.chapters.length > 250) throw new Error('Use a Gamemaster ruling to close this unusually long event.');
-  const signature = JSON.stringify({ submission: submissionObj, resolution: resolutionObj });
+  const { outcomeDice, ...submission } = submissionObj;
+  const signature = JSON.stringify({ submission, resolution: resolutionObj });
   delete current.pending;
   if (current.resolved?.signature === signature) return current.resolved;
+  const text = outcomeText(entry, effectFaces);
   current.resolved = {
-    label: picked.label, text: handoff ? entry.text + ' ' + handoff : entry.text, rolls: picked.rolls, rollDescription: picked.rollDescription,
-    effects, checks: awarded, submission: submissionObj, resolution: resolutionObj, signature
+    label: picked.label, text: handoff ? text + ' ' + handoff : text, rolls: picked.rolls, rollDescription: picked.rollDescription,
+    effects, checks: awarded, submission, resolution: resolutionObj, signature
   };
   groupObj.chapters.splice(index + 1);
   if (queue.length) groupObj.chapters.push(chapter(queue[0], queue.slice(1)));

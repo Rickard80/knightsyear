@@ -1,5 +1,5 @@
 import { tables } from '../domain/tables.mjs';
-import { describeEffect } from '../domain/playbook.mjs';
+import { describeEffect, outcomeText } from '../domain/playbook.mjs';
 import { escape as h, tableLink, targetId } from './markup.mjs';
 
 export function variantSteps(stepObj, prefixStr) {
@@ -28,7 +28,7 @@ export function outcomeMarkup(entryObj) {
       losses.length && 'On a loss, ' + losses.join(', ')].filter(Boolean);
   });
   const effects = entryObj.effects.map(describeEffect).filter((effect) => effect !== entryObj.text);
-  return h(entryObj.text) + (effects.length ? '<small class="hint">' + h(effects.join(' · ')) + '</small>' : '') +
+  return h(outcomeText(entryObj)) + (effects.length ? '<small class="hint">' + h(effects.join(' · ')) + '</small>' : '') +
     (checkText.length ? '<small class="hint">Experience checks · ' + h(checkText.join(' · ')) + '</small>' : '') +
     (follow.length ? '<small class="hint">Follow ' + follow.join(', ') + '</small>' : '') +
     (conditions.length ? '<small class="hint">' + conditions.join('. ') + '</small>' : '');

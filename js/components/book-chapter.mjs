@@ -1,5 +1,5 @@
 import { ability, tables } from '../domain/tables.mjs';
-import { abilityRoll, describeEffect, preview, rolledEffect, statusModifier, stepFor } from '../domain/playbook.mjs';
+import { abilityRoll, outcomeText, preview, rollChallenge, statusModifier, stepFor, withOutcomeDice } from '../domain/playbook.mjs';
 import { eventResultMarkup, eventRollText, eventTitle, rollNotice } from '../views/event-result.mjs';
 import { button, coverMarkup, escape as h, numberField, option, switchYearLink, tableLabel, tableLink } from '../views/markup.mjs';
 import { trace } from '../platform/trace.mjs';
@@ -19,6 +19,9 @@ export class BookChapter extends HTMLElement {
     this.alternative = !!this.submission?.alternative;
     this.entrySnapshot = null;
     this.candidate = null;
+    if (this.submission) {
+      this.submission = withOutcomeDice(this.model.chapter, this.previewResult(this.submission), this.submission);
+    }
     this.render();
     return this;
   }
@@ -30,6 +33,7 @@ export class BookChapter extends HTMLElement {
     this.addEventListener('submit', (eventObj) => this.onSubmit(eventObj), { signal });
     this.addEventListener('input', (eventObj) => this.onInput(eventObj), { signal });
     this.addEventListener('change', (eventObj) => this.onChange(eventObj), { signal });
+    if (this.submission && this.submission !== this.model.chapter.pending) this.stage(this.submission, this.candidate);
   }
 
   disconnectedCallback() { this.listeners.abort(); }
@@ -92,9 +96,23 @@ export class BookChapter extends HTMLElement {
     const instructions = instruction ? '<p class="chapter-instruction">' + h(instruction) + '</p>' : '';
     if (usesTableDice) return instructions + this.tableDiceFields(stepObj, snapshotObj, submit);
     if (usesAbilityDice) return instructions + this.abilityFields(stepObj, snapshotObj, submit);
+    if (stepObj.type === 'opposed') return instructions + this.challengeFields(snapshotObj?.challenge);
     return instructions + this.choiceFields(stepObj, snapshotObj) +
       '<div class="actions chapter-actions">' +
       (this.alternative ? button('Use dice instead', 'normal', secondary) : '') + submit + '</div>';
+  }
+
+  challengeFields(previousObj) {
+    const { terms, wager, modifier = 0 } = this.model.challenge || {};
+    const name = previousObj?.name || '';
+    const signedModifier = modifier < 0 ? '−' + Math.abs(modifier) : '+' + modifier;
+    return (terms ? '<p><strong>Terms</strong> ' + h(terms) + '</p>' : '') +
+      (wager ? '<p><strong>Wager</strong> ' + h(wager) + '</p>' : '') +
+      (modifier ? '<p class="roll-modifier">Opponent’s skill modifier ' + h(signedModifier) + '</p>' : '') +
+      '<div class="form-pair"><label class="field"><span>Knight’s weapon skill</span>' +
+      '<input class="input" name="challengeWeapon" list="known-abilities" maxlength="90" pattern=".*\\S.*" required value="' + h(name) + '"></label>' +
+      '<div data-challenge-score>' + this.scoreInput(name, 0, previousObj?.value) + '</div></div>' +
+      '<div class="actions chapter-actions"><button class="button" type="submit">Roll both d20s</button></div>';
   }
 
   abilityFields(stepObj, snapshotObj, submitMarkup) {
@@ -125,7 +143,8 @@ export class BookChapter extends HTMLElement {
 
   choiceFields(stepObj, snapshotObj) {
     const { rows } = stepObj;
-    const selected = snapshotObj?.key || (stepObj.type === 'choice' || rows.length === 1 ? rows[0][0] : '');
+    const saved = snapshotObj?.key;
+    const selected = rows.some(([key]) => key === saved) ? saved : rows[0][0];
     const showTable = stepObj.type === 'choice' && rows.length > 1;
     const control = rows.length === 1 ? '<input type="hidden" name="choice" value="' + h(selected) + '">' : choiceControl(rows, selected, 'Choice');
     return control + (showTable ? choicePreview(rows) : '');
@@ -133,15 +152,16 @@ export class BookChapter extends HTMLElement {
 
   abilityCard(stepObj, index, previousObj) {
     const names = stepObj.abilities;
-    const choices = (stepObj.type === 'ability' || stepObj.rollsAllowed !== names.length) ? names : [names[index]];
+    const sharesPool = stepObj.type === 'pool' && stepObj.rollsAllowed !== names.length;
+    const choices = stepObj.type === 'ability' || sharesPool ? names : [names[index]];
     const pool = choices.flatMap((name) => specialAbilities[name]?.length ? specialAbilities[name] : [name]);
-    const selected = pool.length === 1 ? pool[0] : (previousObj?.name || '');
-    const slot = 'Ability ' + (index + 1);
-    const legend = selected && pool.length === 1 ? (stepObj.rollsAllowed > 1 ? slot + ' · ' + selected : selected) : slot;
+    const selected = pool.includes(previousObj?.name) ? previousObj.name : pool[sharesPool ? index : 0];
+    const saved = previousObj?.name === selected || specialAbilities[selected]?.length === 0 ? previousObj : undefined;
+    const legend = pool.length === 1 ? selected : stepObj.rollsAllowed > 1 ? 'Ability ' + (index + 1) : 'Ability roll';
     return '<fieldset class="ability-card" data-ability-card="' + index + '"><legend>' + h(legend) + '</legend>' +
-      (pool.length > 1 ? '<label class="field"><span>Ability to use</span><select name="ability' + index + '" required>' + option('', selected, 'Choose an ability') +
+      (pool.length > 1 ? '<label class="field"><span>Ability to use</span><select name="ability' + index + '" required>' +
         pool.map((name) => option(name, selected)).join('') + '</select></label>' : '<input type="hidden" name="ability' + index + '" value="' + h(selected) + '">') +
-      '<div class="ability-card-fields"><div data-score-fields>' + this.scoreFields(selected, index, previousObj?.value, previousObj?.name) + '</div>' +
+      '<div class="ability-card-fields"><div data-score-fields>' + this.scoreFields(selected, index, saved?.value, saved?.name) + '</div>' +
       numberField('Modifier', 'modifier' + index, previousObj?.modifier ?? this.model.chapter.context.modifier ?? 0, 'required') +
       '</div></fieldset>';
   }
@@ -183,11 +203,14 @@ export class BookChapter extends HTMLElement {
         const form = input.form;
         form.querySelector('[data-extra-score]').innerHTML = this.extraScoreField(form.elements.extraKind.value, form.elements.extraLabel.value);
       }
-      if (input.name === 'effectName' || input.name.startsWith('effectDie')) this.updateConsequence(input.form);
       return;
     }
     if (input.name === 'variant') return;
     this.error('');
+    if (input.name === 'challengeWeapon') {
+      input.form.querySelector('[data-challenge-score]').innerHTML = this.scoreInput(ability(input.value.trim()), 0);
+      return;
+    }
     if (['bliss','plunder','beneficiaryStatus'].includes(input.name)) this.updateDiceLabel(input.form);
     const card = input.closest('[data-ability-card]');
     if (!card) {
@@ -295,9 +318,8 @@ export class BookChapter extends HTMLElement {
 
   rollDigitally(control) {
     const form = control.form;
-    const isEntryRoll = form.dataset.form === 'action';
     const rollsAbilities = control.dataset.action === 'roll-all';
-    if (isEntryRoll && !this.canRoll(form)) return;
+    if (!this.canRoll(form)) return;
     if (rollsAbilities && !this.hasDistinctAbilities(form)) {
       this.error('Choose different abilities for the rolls.');
       return;
@@ -305,7 +327,7 @@ export class BookChapter extends HTMLElement {
     const entries = rollsAbilities ? [...form.querySelectorAll('dice-entry')] : [control.closest('dice-entry')];
     const rolled = entries.flatMap((entry) => entry.roll());
     this.log('digital dice rolled', { fields:rolled.map(({ field }) => field), dice:rolled.map(({ sides, value }) => ({ sides, value })) });
-    if (isEntryRoll && [...form.elements].every((field) => !field.validity || field.validity.valid)) form.requestSubmit();
+    if ([...form.elements].every((field) => !field.validity || field.validity.valid)) form.requestSubmit();
   }
 
   canRoll(scope) {
@@ -337,10 +359,10 @@ export class BookChapter extends HTMLElement {
   }
 
   submitAction(form) {
-    const { chapter, knight } = this.model;
+    const { chapter } = this.model;
     const step = stepFor(chapter, form.dataset.variant, this.alternative);
     const submission = this.readSubmission(form, step);
-    const result = preview(chapter, knight, submission);
+    const result = this.previewResult(submission);
     if (needsResultDetails(result, step) || this.missingAffectedScores(result.entry).length) {
       this.stage(submission, result);
       this.render();
@@ -348,7 +370,16 @@ export class BookChapter extends HTMLElement {
       return;
     }
     const checks = result.entry.checks.flatMap(({ name, count }) => Array(count).fill(name));
-    this.emit('resolve', { submission, resolution:{ awardFields:checks, checks, note:'' } });
+    const previous = chapter.resolved?.label === result.label ? chapter.resolved.resolution : null;
+    const scores = submission.challenge ? [{ name:submission.challenge.name, value:submission.challenge.value }] : [];
+    this.emit('resolve', { submission, scores, resolution:{
+      awardFields:checks, checks, note:previous?.note ?? '', ...(previous?.extra ? { extra:previous.extra } : {})
+    } });
+  }
+
+  previewResult(submissionObj) {
+    const { chapter, knight, challenge } = this.model;
+    return preview(chapter, knight, submissionObj, challenge?.modifier);
   }
 
   readSubmission(form, stepObj) {
@@ -359,6 +390,13 @@ export class BookChapter extends HTMLElement {
     }
     if (stepObj.type === 'ability' || stepObj.type === 'pool') {
       return { ...submission, rolls:this.readAbilityRolls(form, values, stepObj) };
+    }
+    if (stepObj.type === 'opposed') {
+      const skills = {
+        name:ability(String(values.get('challengeWeapon') || '').trim()),
+        value:Number(values.get('score0') || NaN)
+      };
+      return { ...submission, challenge:rollChallenge(skills, this.model.challenge?.modifier ?? 0) };
     }
     return { ...submission, key:values.get('choice') };
   }
@@ -391,42 +429,31 @@ export class BookChapter extends HTMLElement {
   }
 
   stage(submissionObj, resultObj) {
-    this.submission = submissionObj;
-    this.emit('stage', { submission:submissionObj, outcome:{
-      roll:resultObj.rollDescription, row:resultObj.label, result:resultObj.entry.text,
-      options:resultObj.choices?.map(({ key, entry }) => ({ row:key, result:entry.text }))
+    this.submission = withOutcomeDice(this.model.chapter, resultObj, submissionObj);
+    this.emit('stage', { submission:this.submission, outcome:{
+      roll:resultObj.rollDescription, row:resultObj.label,
+      result:outcomeText(resultObj.entry, this.submission.outcomeDice?.[this.submission.candidate ?? 0]),
+      options:resultObj.choices?.map(({ key, entry }) => ({ row:key, result:outcomeText(entry) }))
     } });
   }
 
-  showResultDetails(resultObj = preview(this.model.chapter, this.model.knight, this.submission)) {
+  showResultDetails(resultObj = this.previewResult(this.submission)) {
     const { chapter } = this.model;
     const step = stepFor(chapter, this.submission.variant, this.submission.alternative);
     const previous = this.editing && chapter.resolved?.label === resultObj.label ? chapter.resolved.resolution : null;
     const candidates = candidateSelect(resultObj.choices, this.submission.candidate ?? 0, step.type === 'sample');
     const roll = eventRollText(resultObj, this.submission);
+    const text = outcomeText(resultObj.entry, this.submission.outcomeDice?.[this.submission.candidate ?? 0]);
     this.candidate = resultObj;
     this.querySelector('[data-resolution]').innerHTML = '<section class="result-box" aria-labelledby="event-result-title">' +
       '<h2 id="event-result-title" tabindex="-1">Result</h2>' + rollNotice(roll) + candidates +
-      (resultObj.entry.text === 'Gamemaster ruling recorded.' ? '' : '<p class="event-outcome">' + h(resultObj.entry.text) + '</p>') +
+      (text === 'Gamemaster ruling recorded.' ? '' : '<p class="event-outcome">' + h(text) + '</p>') +
       this.resolutionForm({ entry:resultObj.entry, previous, needsRuling:resultObj.entry.ruling || step.type === 'manual' }) + '</section>';
-    if (resultObj.entry.dice) this.updateConsequence(this.querySelector('[data-form="resolution"]'));
-  }
-
-  updateConsequence(form) {
-    const { entry } = this.candidate;
-    const dice = [...form.querySelectorAll('input[data-die]')];
-    const name = form.elements.effectName?.value.trim();
-    const notice = form.querySelector('[data-consequence]');
-    const ready = dice.every((die) => die.validity.valid) && (!entry.nameEffect || name);
-    notice.hidden = !ready;
-    notice.textContent = ready ? describeEffect(rolledEffect(entry, {
-      effectFaces:dice.map((die) => die.valueAsNumber), effectName:name
-    })) : '';
   }
 
   selectCandidate(candidate) {
     const submission = { ...this.submission, candidate };
-    const result = preview(this.model.chapter, this.model.knight, submission);
+    const result = this.previewResult(submission);
     this.stage(submission, result);
     this.showResultDetails(result);
     this.querySelector('[data-candidate]').focus();
@@ -442,7 +469,7 @@ export class BookChapter extends HTMLElement {
   }
 
   missingAffectedScores(entryObj) {
-    const effects = entryObj.nameEffect ? entryObj.effects : [...entryObj.effects, entryObj.dice?.effect];
+    const effects = entryObj.nameEffect ? entryObj.effects : [...entryObj.effects, ...(entryObj.dice || []).map(({ effect }) => effect)];
     const names = new Set(effects.filter((effect) => effect?.kind === 'Ability' && effect.amount <= 0).map(({ label }) => label));
     if (!names.size) return [];
     return [...names].filter((name) => this.scoreFor(name) === undefined);
@@ -489,7 +516,9 @@ export class BookChapter extends HTMLElement {
 
   finish(form) {
     if (!this.submission || !this.candidate) throw new Error('Roll or select a result first.');
-    const resolution = readResolution(form, this.candidate.entry);
+    const { resolved } = this.model.chapter;
+    const previous = this.editing && resolved?.label === this.candidate.label ? resolved.resolution : null;
+    const resolution = readResolution(form, this.candidate.entry, previous);
     const scores = [...form.querySelectorAll('input[name^="affected:"]')].filter((field) => field.value !== '')
       .map((field) => ({ name:field.name.slice('affected:'.length), value:field.valueAsNumber }));
     this.emit('resolve', { submission:this.submission, resolution, scores });
@@ -524,13 +553,13 @@ function readDice(values, prefixStr, count) {
 
 function needsResultDetails(resultObj, stepObj) {
   const { entry, choices } = resultObj;
-  return choices?.length > 1 || entry.dice || entry.nameEffect || stepObj.type === 'manual' ||
+  return choices?.length > 1 || entry.nameEffect || stepObj.type === 'manual' ||
     entry.ruling || entry.checks.some(({ name, condition }) => !name || condition);
 }
 
 function choicePreview(rowsArr) {
   return '<details><summary>Table results</summary><div class="details-body"><div class="table-wrap"><table><thead><tr><th scope="col">Choice</th><th scope="col">Result</th></tr></thead><tbody>' +
-    rowsArr.map(([key, entry]) => '<tr><td>' + h(key) + '</td><td>' + h(entry.text) + '</td></tr>').join('') + '</tbody></table></div></div></details>';
+    rowsArr.map(([key, entry]) => '<tr><td>' + h(key) + '</td><td>' + h(outcomeText(entry)) + '</td></tr>').join('') + '</tbody></table></div></div></details>';
 }
 
 function actionLabel(stepObj) {
@@ -547,7 +576,7 @@ function entrySubmit(stepObj) {
 }
 
 function choiceControl(rowsArr, selectedStr, headingStr) {
-  return '<label class="field"><span>' + h(headingStr) + '</span><select name="choice" required>' + option('', selectedStr, 'Choose a result') +
+  return '<label class="field"><span>' + h(headingStr) + '</span><select name="choice" required>' +
     rowsArr.map(([label]) => option(label, selectedStr)).join('') + '</select></label>';
 }
 
@@ -556,9 +585,10 @@ function modifierFields({ step:stepObj, chapter:chapterObj, knight:knightObj, sn
   if (chapterObj.context.beneficiary && usesStatus) {
     const choices = stepObj.modifier === 'questing' ? [['Knight','Knight +2'],['Round Table','Round Table +4']] :
       stepObj.modifier === 'fortune' ? [['Knight','Knight +5'],['Landed','Landed +10']] : [['Knight','Knight +2'],['Landed','Landed +4']];
+    const saved = snapshotObj?.beneficiaryStatus;
+    const selected = choices.some(([value]) => value === saved) ? saved : choices[0][0];
     return '<label class="field"><span>Heir’s status</span><select name="beneficiaryStatus" required>' +
-      option('', snapshotObj?.beneficiaryStatus, 'Choose the heir’s status') +
-      choices.map(([value,label]) => option(value, snapshotObj?.beneficiaryStatus, label)).join('') + '</select></label>';
+      choices.map(([value,label]) => option(value, selected, label)).join('') + '</select></label>';
   }
   if (usesStatus) {
     const source = stepObj.modifier === 'questing' ? (knightObj.roundTable ? 'Round Table' : 'Quest bonus') : knightObj.status;
@@ -595,27 +625,23 @@ function candidateSelect(choicesArr, current, isSample) {
   if (!choicesArr || choicesArr.length < 2) return '';
   return '<label class="field"><span>Result to keep</span><select data-candidate>' +
     choicesArr.map(({ key, entry, index }, choice) => option(String(choice), String(current),
-      (isSample ? 'Roll ' + (index + 1) + ' · ' : '') + key + ' · ' + entry.text)).join('') + '</select></label>';
+      (isSample ? 'Roll ' + (index + 1) + ' · ' : '') + key + ' · ' + outcomeText(entry))).join('') + '</select></label>';
 }
 
 function effectFields(entryObj, previousObj, scoreFieldsStr) {
   const nameField = entryObj.nameEffect ? '<label class="field"><span>Affected ' + h(entryObj.nameEffect.toLowerCase()) +
     '</span><input class="input" name="effectName" list="known-abilities" required maxlength="90" value="' + h(previousObj?.effectName) + '"></label>' : '';
-  if (!entryObj.dice) return nameField + scoreFieldsStr;
-  return nameField + scoreFieldsStr + '<fieldset><legend>Consequence roll</legend>' +
-    diceEntryMarkup({ die:entryObj.dice.die, count:entryObj.dice.count, prefix:'effectDie', values:previousObj?.effectFaces }) +
-    '<output class="notice roll-notice" data-consequence hidden></output>' +
-    '</fieldset>';
+  return nameField + scoreFieldsStr;
 }
 
-function readResolution(form, entryObj) {
+function readResolution(form, entryObj, previousObj) {
   const values = new FormData(form);
   const awardFields = readAwardFields(form, values, entryObj.checks);
-  const resolution = { awardFields, checks:awardFields.filter(Boolean), note:String(values.get('note') || '').trim() };
-  if (entryObj.dice) resolution.effectFaces = readDice(values, 'effectDie', entryObj.dice.count);
+  const resolution = { awardFields, checks:awardFields.filter(Boolean), note:String(values.get('note') ?? previousObj?.note ?? '').trim() };
   if (entryObj.outsideRows) resolution.followup = values.get('followup');
   if (entryObj.nameEffect) resolution.effectName = String(values.get('effectName') || '').trim();
   if (values.get('extraKind')) resolution.extra = readExtraChange(values);
+  else if (!values.has('extraKind') && previousObj?.extra) resolution.extra = previousObj.extra;
   return resolution;
 }
 

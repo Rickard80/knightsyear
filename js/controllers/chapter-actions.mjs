@@ -47,7 +47,7 @@ function recordResult({ record:recordObj, year:yearObj, group:groupObj, index, d
   clearObsoleteChecks(recordObj);
   const follow = groupObj.chapters[index + 1];
   trace('result recorded', { ...scopeObj, replacing:!!previous, submission, roll:result.rollDescription, row:result.label, result:result.text,
-    effects:result.effects, checks:result.checks, resolution, next:follow ? tables[follow.id].title : undefined });
+    effects:result.effects, checks:result.checks, resolution:result.resolution, next:follow ? tables[follow.id].title : undefined });
 }
 
 function reopenEventEntry(yearObj) {

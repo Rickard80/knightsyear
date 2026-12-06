@@ -5,7 +5,7 @@ import { editHousehold, editHouseholdSkills, updateHouseholdField } from './cont
 import { registerKnight, updateAbility, updateIdentity, updatePendingCheck, updateTotals } from './controllers/knight-actions.mjs';
 import { saveAgingScores, submitPhaseRoll, updatePhaseRollField, updateRollOutput } from './controllers/phase-actions.mjs';
 import { tables } from './domain/tables.mjs';
-import { beginYear, blankRecord, createSandboxRecord, heirScores, knightName, nextCursor,
+import { beginYear, blankRecord, challengeSetup, createSandboxRecord, heirScores, knightName, nextCursor,
   SANDBOX_DEFAULT_STATUS, sandboxStartingScore, totals } from './domain/playbook.mjs';
 import { hasPendingPhaseRoll } from './domain/phase-rolls.mjs';
 import { EVENT_STEP, RECAP_STEP, currentPhaseStep, followingPhaseStep, phaseEntry, savePhaseEntry, selectPhaseStep } from './domain/winter-phase.mjs';
@@ -132,8 +132,10 @@ function mountChapter({ year:yearObj, group:groupObj, chapter:chapterObj, record
   }
   const content = document.createElement('book-chapter');
   content.className = 'book-chapter';
+  const challenge = chapterObj.id === '28' && chapterObj.step === 'outcome' ? challengeSetup(groupObj, yearObj.cursor[1]) : undefined;
   content.configure({ chapter:chapterObj, groupTitle:tables[groupObj.id].title, year:yearObj.year, knight:recordObj.knight,
-    heading, startingScore, scores:() => chapterObj.context.beneficiary === 'Heir' ? heirScores(recordObj) : totals(recordObj, startingScore).abilities });
+    heading, startingScore, challenge,
+    scores:() => chapterObj.context.beneficiary === 'Heir' ? heirScores(recordObj) : totals(recordObj, startingScore).abilities });
   slot.append(content);
 }
 

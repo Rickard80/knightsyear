@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { webcrypto } from 'node:crypto';
-import { abilityRoll, beginYear, blankRecord, createKnight, nextCursor, preview, records,
-  resolveChapter, setScore, totals, yearIsFinished } from '../js/domain/playbook.mjs';
+import { abilityRoll, beginYear, blankRecord, challengeSetup, createKnight, nextCursor, preview, records,
+  resolveChapter, rollChallenge, setScore, totals, withOutcomeDice, yearIsFinished } from '../js/domain/playbook.mjs';
 import { discordMessages } from '../js/views/discord-messages.mjs';
 import { loadRecord, saveRecord, storageKey } from '../js/platform/record-storage.mjs';
 import { tables } from '../js/domain/tables.mjs';
@@ -114,6 +114,24 @@ test('a terminal reward resolves once, resumes, and reverses when its earlier re
   assert.equal(yearIsFinished(year),true);
 });
 
+test('befriending the liege’s son records the d6 result as a GM handoff', () => {
+  const { record, year, resolve } = campaign();
+  record.knight.status = 'Landed';
+  resolve(0,0,{faces:[6]});
+  const submission = {faces:[5]};
+  assert.throws(() => resolve(0,1,submission,{effectFaces:[7]}), /Invalid outcome dice/);
+
+  for (const face of [1,6]) {
+    const result = resolve(0,1,submission,{effectFaces:[face]});
+    assert.equal(result.text,'Befriend the liege’s son. Report to the GM that you need ' + face + ' order benefit.');
+    assert.deepEqual(result.effects, [
+      {kind:'Relationship',label:'Friend: liege’s son',amount:undefined,unit:undefined}
+    ]);
+  }
+  assert.equal(year.groups[0].chapters.length,2);
+  assert.match(eventRecap(year),/Report to the GM that you need 6 order benefit\./);
+});
+
 test('a missed year starts with Summer Solo and reaches Yearly Events when it ends', () => {
   const { record, year, resolve } = campaign('missed');
   assert.deepEqual(year.groups.map(({id}) => id),['summer','yearly']);
@@ -147,6 +165,52 @@ test('d20 outcomes keep the score, modifier, face, and critical or fumble separa
   assert.equal(abilityRoll(12,0,20).outcome,'Fumble');
 });
 
+test('Challenge compares opposed criticals and successes, and records each drawn round', () => {
+  const { record } = campaign();
+  const chapter = { id:'28', step:'outcome', context:{} };
+  const cases = [
+    { value:4, modifier:6, dice:[4,9], label:'Won' },
+    { value:10, dice:[8,20], label:'Won' },
+    { value:10, dice:[15,19,7,7,7,8], label:'Lost', draws:2 },
+    { value:23, modifier:-3, dice:[17,20,20,20], label:'Won', draws:1 },
+    { value:4, modifier:-5, dice:[4,1], label:'Won' }
+  ];
+  for (const { value, modifier = 0, dice, label, draws = 0 } of cases) {
+    const challenge = rollChallenge({name:'Sword',value},modifier,() => dice.shift());
+    const outcome = preview(chapter,record.knight,{challenge},modifier);
+    assert.equal(outcome.label,label);
+    assert.equal(challenge.rounds.length,draws + 1);
+    assert.equal([...outcome.rollDescription.matchAll(/· Draw/g)].length,draws);
+    assert.equal(dice.length,0);
+  }
+  assert.throws(() => rollChallenge({name:'Sword',value:0},-5),/can win/);
+  assert.match(referenceView('28'),/<td>Draw<\/td><td>Both sides roll again\./);
+});
+
+test('a Challenge carries its rolled skill modifier, terms and wager into Deed’s win or loss', () => {
+  for (const wins of [true,false]) {
+    const { record, year, resolve } = campaign();
+    const [group] = year.groups;
+    group.chapters[0].id = '42';
+    resolve(0,0,{faces:[2]});
+    resolve(0,1,{faces:[6]},{effectFaces:[3]});
+    resolve(0,2,{faces:[2]});
+    resolve(0,3,{faces:[5]});
+    const restored = loadRecord({getItem:() => JSON.stringify(record)});
+    const [savedGroup] = restored.years[485].groups;
+    assert.deepEqual(challengeSetup(savedGroup,4),{
+      modifier:3,terms:'On foot to first blood.',wager:'Armor and horse.'
+    });
+    const result = resolveChapter({group:savedGroup,index:4,knight:restored.knight,
+      submission:{challenge:{name:'Sword',value:10,rounds:[[wins ? 10 : 11,12]]}},resolution:{}
+    });
+    assert.equal(result.label,wins ? 'Won' : 'Lost');
+    assert.equal(savedGroup.chapters[5].id,wins ? '43' : '47');
+    assert.match(result.rollDescription,/Sword 10 \+ 0 \(target 10\)/);
+    assert.match(result.rollDescription,/Opponent 10 \+ 3 \(target 13\)/);
+  }
+});
+
 test('the Fight pool counts successes and keeps printed critical and fumble consequences', () => {
   const { record } = campaign();
   const rolls = [
@@ -162,16 +226,19 @@ test('the Fight pool counts successes and keeps printed critical and fumble cons
   assert.deepEqual(entry.checks.map(({ name }) => name),['Valorous','Riding']);
 });
 
-test('a pending consequence keeps its original modifier across a reload', () => {
+test('a pending outcome keeps its original modifier and dice across a reload', () => {
   const { record, year, resolve } = campaign();
   resolve(0,0,{faces:[1]});
   record.knight.status = 'Landed';
   const goodFortune = year.groups[0].chapters[1];
-  goodFortune.pending = { faces:[13], tableBonus:10 };
+  const submission = { faces:[13], tableBonus:10 };
+  goodFortune.pending = withOutcomeDice(goodFortune,preview(goodFortune,record.knight,submission),submission,() => 6);
   record.knight.status = 'Knight';
   const loaded = loadRecord({ getItem:() => JSON.stringify(record) });
   const pending = loaded.years['485'].groups[0].chapters[1].pending;
-  resolve(0,1,pending,{effectFaces:[6]});
+  const result = resolve(0,1,pending);
+  assert.equal(result.text,'Find 6£ in coins.');
+  assert.deepEqual(result.resolution.effectFaces,[6]);
   assert.equal(totals(record).pounds,6);
   assert.equal(goodFortune.pending,undefined);
 });
@@ -236,6 +303,25 @@ test('Loot resolves both bonus rolls with the plunder modifier even when the fir
   assert.equal(result.rollDescription,'d6 1 +2 = 3');
   assert.ok(result.effects.some(({ label }) => label === 'Courser, tack and gear'));
   assert.equal(yearIsFinished(restoredYear),true);
+});
+
+test('the mixed Loot bonus records separate goods and coin totals in one result', () => {
+  const { record, year, resolve } = campaign();
+  const [{ chapters }] = year.groups;
+  resolve(0,0,{faces:[1]});
+  resolve(0,1,{faces:[1]});
+  resolve(0,2,{faces:[6],plunder:['Cruel','Selfish','Vengeful','Worldly']});
+  const dice = [2,3,6];
+  const submission = {faces:[6]};
+  const bonus = chapters[3];
+  const staged = withOutcomeDice(bonus,preview(bonus,record.knight,submission),submission,() => dice.shift());
+  const result = resolve(0,3,staged);
+  assert.equal(result.text,'Gain 5£ in goods and 6£ in coins.');
+  assert.deepEqual(result.resolution.effectFaces,[2,3,6]);
+  assert.deepEqual(result.effects.map(({ kind, amount }) => [kind,amount]),[['Item',5],['Money',6]]);
+  assert.equal(chapters.length,4);
+  assert.equal(totals(record).pounds,6);
+  assert.equal(resolve(0,3,submission),result);
 });
 
 test('a follow-up resolves its own consequence before the next queued table', () => {
@@ -335,6 +421,16 @@ test('Play offers an unmodified Yearly Event roll before the modified Saga Event
     assert.equal(actions.length,1);
     assert.equal(actions[0].action,'resolve');
     assert.equal(actions[0].submission.tableBonus,10);
+
+    resolve(0,0,{faces:[6]});
+    const friend = chapter(1);
+    friend.emit = (action, { submission, resolution }) => {
+      assert.equal(action,'resolve');
+      resolve(0,1,submission,resolution);
+    };
+    friend.submitAction({dataset:{variant:''},values:[['face0','5']]});
+    assert.match(chapter(1).innerHTML,/Report to the GM that you need [1-6] order benefit\./);
+    assert.doesNotMatch(chapter(1).innerHTML,/effectDie|Consequence roll|Record a mechanical change/);
   } finally {
     globalThis.HTMLElement = originalElement;
     globalThis.customElements = originalRegistry;
@@ -356,10 +452,49 @@ test('a table choice preselects its first option and preserves a recorded select
     const model = { chapter:chapters[1], knight:record.knight };
     const component = new BookChapter().configure(model);
     assert.match(component.innerHTML,/<option value="Amuse" selected>Amuse<\/option>/);
+    assert.doesNotMatch(component.innerHTML,/Choose a result|<option value="">/);
     resolve(0,1,{key:'Garrison'});
     component.editing = true;
     component.render();
     assert.match(component.innerHTML,/<option value="Garrison" selected>Garrison<\/option>/);
+
+    assert.match(setupView(record),/<select id="saved-years"><option value="" selected>Choose a year/);
+  } finally {
+    globalThis.HTMLElement = originalElement;
+    globalThis.customElements = originalRegistry;
+  }
+});
+
+test('ability and heir-status dropdowns start with usable values', async () => {
+  const originalElement = globalThis.HTMLElement;
+  const originalRegistry = globalThis.customElements;
+  globalThis.HTMLElement = class {};
+  globalThis.customElements = { define() {} };
+  try {
+    const { BookChapter } = await import('../js/components/book-chapter.mjs');
+    const { record } = campaign();
+    const knight = { ...record.knight, marriage:'Married' };
+    const scores = () => ({ Chaste:13, 'Love (Wife)':17, Flirting:10, Dancing:11, Orate:12 });
+    const component = new BookChapter().configure({ chapter:{ id:'36', context:{} }, knight, scores });
+    assert.match(component.innerHTML,/<select name="ability0" required><option value="Chaste" selected>/);
+    assert.match(component.innerHTML,/name="score0" value="13"/);
+
+    component.entrySnapshot = { rolls:[{ name:'Love (Wife)', value:17 }] };
+    component.render();
+    assert.match(component.innerHTML,/<option value="Love \(Wife\)" selected>/);
+    assert.match(component.innerHTML,/name="score0" value="17"/);
+
+    component.configure({ chapter:{ id:'42', step:'abilities', context:{} }, knight, scores });
+    assert.deepEqual([...component.innerHTML.matchAll(/<option value="([^"]*)" selected>/g)].map(([,value]) => value),
+      ['Flirting','Dancing','Orate']);
+    assert.doesNotMatch(component.innerHTML,/<option value="">/);
+
+    component.configure({ chapter:{ id:'34', context:{ beneficiary:'Heir' } }, knight, scores });
+    assert.match(component.innerHTML,/<select name="beneficiaryStatus" required><option value="Knight" selected>Knight \+5/);
+    component.entrySnapshot = { beneficiaryStatus:'Landed' };
+    component.render();
+    assert.match(component.innerHTML,/<option value="Landed" selected>Landed \+10/);
+    assert.match(component.innerHTML,/Roll 1d20\+10/);
   } finally {
     globalThis.HTMLElement = originalElement;
     globalThis.customElements = originalRegistry;
