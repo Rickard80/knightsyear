@@ -176,6 +176,10 @@ input[type=checkbox], input[type=radio] {
   margin-top: var(--space-md);
 }
 
+.knight-file-actions {
+  justify-content: space-between;
+}
+
 .notice {
   width: min(100%, 31rem);
   margin: 0 auto var(--space-md);

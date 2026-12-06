@@ -1,5 +1,11 @@
 export const tables = {};
 export const NO_TRAINING_RESULT = 'You receive no training this year.';
+export const challengeStakes = Object.freeze({
+  '40':{ wager:'Courting.', objective:'begin courting' },
+  '44':{ wager:'Peasant rape accusation.', objective:'clear your name of the accusation' },
+  '46':{ wager:'Freedom.', objective:'prove your innocence', verdict:'You are found guilty.' },
+  '50':{ wager:'Wife’s chastity.', objective:'vindicate your wife’s chastity' }
+});
 export const extraAgingRoll = { kind:'Aging Roll', label:'Make an extra aging roll during Aging Your Knight.' };
 export const AFFAIR_FOLLOW_UP = 'Affair Follow-up';
 
@@ -9,16 +15,19 @@ const NO_FIXED_CHECK_ABILITY = null;
 const NO_FUMBLE_FOLLOW_UP = null;
 const NO_LUCK_PREAMBLE = '';
 
-const aliases = {
-  Appearance: 'APP', Size: 'SIZ', Dexterity: 'DEX', Strength: 'STR', Constitution: 'CON',
-  'Hit Points': 'HP'
+const attributeNames = {
+  SIZ:'Size', DEX:'Dexterity', STR:'Strength', CON:'Constitution', APP:'Appearance', HP:'Hit Points'
 };
-export const knightAttributes = ['SIZ', 'DEX', 'STR', 'CON', 'APP'];
-const attributes = [...knightAttributes, 'HP'];
+const attributes = Object.keys(attributeNames);
+export const knightAttributes = attributes.filter((name) => name !== 'HP');
 const traits = 'Chaste Energetic Valorous Lustful Temperate Proud Humble Just Prudent Forgiving Merciful Indulgent Trusting Selfish Suspicious Pious Generous Modest Vengeful Arbitrary Lazy Cruel Worldly Deceitful Honest'.split(' ');
 const canonicalNames = new Map([...attributes, ...traits].map((name) => [name.toLowerCase(), name]));
-for (const [alias, name] of Object.entries(aliases)) canonicalNames.set(alias.toLowerCase(), name);
+for (const [name, label] of Object.entries(attributeNames)) canonicalNames.set(label.toLowerCase(), name);
 export const ability = (nameStr) => canonicalNames.get(nameStr.toLowerCase()) || nameStr;
+export function abilityDisplayName(nameStr) {
+  const name = ability(nameStr);
+  return Object.hasOwn(attributeNames, name) ? attributeNames[name] : nameStr;
+}
 export function abilityKind(nameStr) {
   const name = ability(nameStr);
   if (attributes.includes(name)) return 'Attribute';
@@ -504,7 +513,7 @@ table(28,roll(6,[
   ['1–2',{ ...result('The opponent’s weapon skill is your score minus 5.',[sub(28,'terms')]), challengeModifier:-5 }],
   ['3–5',{ ...result('The opponent’s weapon skill is your score minus 2.',[sub(28,'terms')]), challengeModifier:-2 }],
   ['6',amountRoll('The opponent’s weapon skill is your score plus {{1d6}}.','Challenge skill modifier',[sub(28,'terms')])]
-],NO_ROLL_MODIFIER,'Roll the opponent’s skill modifier.'),'The opponent uses your weapon skill score plus the rolled modifier. The GM settles the wager and any injuries.',{
+],NO_ROLL_MODIFIER,'Roll the opponent’s skill modifier.'),'The opponent uses your weapon skill score plus the rolled modifier. Use any wager set by the originating table. The GM settles rolled wagers and adjudicates injuries.',{
   terms:roll(6,rows(...[
     'On foot to a knee or first blood.','On foot to first blood.','Unhorsed with blunt arms.',
     'Unhorsed with sharp arms.','On horseback to first blood.','To the death with open choice of arms.'
@@ -549,20 +558,20 @@ table(41,suited(courtingDeed,roll(20,[
   ['1','Named commoner.'],['2–3','Lower status.'],['4–6','Named, lower status.'],['7–10','Same status.'],
   ['11–14','Named, same status.'],['15–17','Higher status.'],['18–19','Named, higher status.'],['20','Named lady.']
 ].map(([key,entry])=>[key,result(entry,[sub(41,'flirting')],[relation('Courtship: '+entry)])]),NO_ROLL_MODIFIER,'Roll status the first time. Additional courtships are a GM choice.')),
-'The sheet calls for APP and Status modifiers but does not specify how to calculate them. Enter their net value with the GM. Good Fortune may also grant +5 Status.',{
-  flirting:test(['Flirting'],[
+NO_TABLE_NOTE,{
+  flirting:{ ...test(['Flirting'],[
     rel('You are rejected outright.'),result('You may continue.',[sub(41,'continue')]),
     result('You may continue with +5.',[sub(41,'continue',{modifier:5})]),
     result('You may continue with +10.',[sub(41,'continue',{modifier:10})])
-  ],'Apply the GM’s APP and Status modifiers.'),
+  ],'Enter your Appearance. Add +1 per 1,000 Glory in Modifier.'), appearanceModifier:true },
   continue:choose('Will you continue the courtship?',[
     ['Continue', result('Continue with Flirting.',[sub(41,'romance',{carryModifier:true})])],
     ['Stop',rel('You end the courtship.')]
   ]),
-  romance:test(['Flirting'],[result('Fumble and Dejection.',['6','47']),amountRoll('Gain {{3d6}} Devotion.','Devotion',[],'Ability'),
+  romance:{ ...test(['Flirting'],[result('Fumble and Dejection.',['6','47']),amountRoll('Gain {{3d6}} Devotion.','Devotion',[],'Ability'),
     rolled('Gain mutual Devotion at {{2d6+6}}.', score('Devotion',0)),
     rolled('Gain mutual Devotion at {{2d6+6}}, then test Chaste.', score('Devotion',0),[sub(41,'chaste')])
-  ],'Apply the GM’s APP and Status modifiers in addition to the previous result’s bonus.'),
+  ],'Enter your Appearance. In Modifier, add +1 per 1,000 Glory to any previous bonus.'), appearanceModifier:true },
   chaste:test(['Chaste'],[result('Gain 1 Lustful and marry without a dowry.',[],[score('Lustful',1),relation('Marriage without dowry')]),
     question('Gain a Jealous directed Trait.'),route(43,'Make a Proposal.'),rel('Love at first sight. You marry this year.')])
 });
@@ -618,9 +627,7 @@ const affairPool = (isMarried) => ranked({names:['Intrigue','Deceitful','Prudent
   endWithLuck('Become the paramour of a high lady. Gain 1,000 Glory.', [glory(1000),relation('Paramour of a high lady')])
 ] : [
   result('You are caught and challenged by an enemy. She takes poison. Lose 1 Honor and Hospitality.',['28','38'],[score('Honor',-1),score('Hospitality',-1),relation('She takes poison')]),
-  result('You are challenged.', [sub(28, undefined, { followOnResult:{
-    wins:['Won'], onWin:[], onLoss:[], onLossEffects:[event('You are found guilty.')]
-  } })]),
+  route(28,'You are challenged.'),
   result('She bears a child who resembles you. Gain 250 Glory.',[],[glory(250),relation('Child born of an affair')]),
   result('Become a high lady’s paramour. Gain 500 Glory.', [], [glory(500), relation('Paramour of a high lady'),
     record(AFFAIR_FOLLOW_UP, 'Roll for the affair in Family during Winter Phase.')])

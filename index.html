@@ -22,12 +22,13 @@
     <p role="alert" id="storage-error" class="storage-error" hidden></p>
     <main id="main" tabindex="-1"></main>
   </section>
-  <dialog id="confirm-dialog" aria-labelledby="confirm-title">
+  <input type="file" id="knight-import" accept=".json,application/json" hidden>
+  <dialog id="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-message">
     <h2 id="confirm-title"></h2>
-    <p>This removes the knight, saved years, and campaign history from this browser.</p>
+    <p id="confirm-message"></p>
     <form method="dialog" class="actions">
       <button class="button secondary" value="cancel" autofocus>Keep knight</button>
-      <button class="button danger" value="delete">Delete knight</button>
+      <button class="button danger" data-confirm-action value="delete">Delete knight</button>
     </form>
   </dialog>
   <noscript><p class="storage-error">Enable JavaScript to open the playbook.</p></noscript>

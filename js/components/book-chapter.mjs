@@ -1,5 +1,5 @@
-import { ability, tables } from '../domain/tables.mjs';
-import { abilityRoll, outcomeText, preview, rollChallenge, statusModifier, stepFor, withOutcomeDice } from '../domain/playbook.mjs';
+import { ability, abilityKind, tables } from '../domain/tables.mjs';
+import { abilityRoll, appearanceModifier, outcomeText, preview, rollChallenge, statusModifier, stepFor, withOutcomeDice } from '../domain/playbook.mjs';
 import { eventResultMarkup, eventRollText, eventTitle, rollNotice } from '../views/event-result.mjs';
 import { button, coverMarkup, escape as h, numberField, option, switchYearLink, tableLabel, tableLink } from '../views/markup.mjs';
 import { trace } from '../platform/trace.mjs';
@@ -158,11 +158,15 @@ export class BookChapter extends HTMLElement {
     const selected = pool.includes(previousObj?.name) ? previousObj.name : pool[sharesPool ? index : 0];
     const saved = previousObj?.name === selected || specialAbilities[selected]?.length === 0 ? previousObj : undefined;
     const legend = pool.length === 1 ? selected : stepObj.rollsAllowed > 1 ? 'Ability ' + (index + 1) : 'Ability roll';
+    const usesAppearance = stepObj.appearanceModifier;
+    const savedModifier = usesAppearance && previousObj?.appearance === undefined ? undefined : previousObj?.modifier;
     return '<fieldset class="ability-card" data-ability-card="' + index + '"><legend>' + h(legend) + '</legend>' +
       (pool.length > 1 ? '<label class="field"><span>Ability to use</span><select name="ability' + index + '" required>' +
         pool.map((name) => option(name, selected)).join('') + '</select></label>' : '<input type="hidden" name="ability' + index + '" value="' + h(selected) + '">') +
+      (usesAppearance ? numberField('Appearance', 'appearance' + index, previousObj?.appearance ?? this.scoreFor('APP') ?? '',
+        'min="1" max="9007199254740991" required') : '') +
       '<div class="ability-card-fields"><div data-score-fields>' + this.scoreFields(selected, index, saved?.value, saved?.name) + '</div>' +
-      numberField('Modifier', 'modifier' + index, previousObj?.modifier ?? this.model.chapter.context.modifier ?? 0, 'required') +
+      numberField('Modifier', 'modifier' + index, savedModifier ?? this.model.chapter.context.modifier ?? 0, 'required') +
       '</div></fieldset>';
   }
 
@@ -220,10 +224,11 @@ export class BookChapter extends HTMLElement {
       return;
     }
     const index = Number(card.dataset.abilityCard);
+    const isAppearance = input.name === 'appearance' + index;
     if (input.name === 'custom' + index) {
       card.querySelector('[data-named-score]').innerHTML = this.scoreInput(ability(input.value.trim()), index);
-    } else if (input.dataset.score !== undefined && input.validity.valid && input.value !== '') {
-      const name = this.cardName(card, index);
+    } else if ((isAppearance || input.dataset.score !== undefined) && input.validity.valid && input.value !== '') {
+      const name = isAppearance ? 'APP' : this.cardName(card, index);
       if (name) this.emit('score', { name, value: input.valueAsNumber });
     }
     this.updateRollHint(card, index);
@@ -262,7 +267,9 @@ export class BookChapter extends HTMLElement {
   updateRollHint(card, index) {
     const name = this.cardName(card, index);
     const die = card.form.elements['abilityDie' + index + '-0'].valueAsNumber;
-    const modifier = card.querySelector('[name="modifier' + index + '"]').valueAsNumber;
+    const appearance = card.querySelector('[name="appearance' + index + '"]');
+    const appBonus = appearance ? (appearance.validity.valid ? appearanceModifier(appearance.valueAsNumber) : NaN) : 0;
+    const modifier = card.querySelector('[name="modifier' + index + '"]').valueAsNumber + appBonus;
     const value = card.querySelector('[data-score]')?.valueAsNumber;
     const field = card.form.querySelector('[data-roll-hint="' + index + '"]');
     field.textContent = name && Number.isInteger(die) && die >= 1 && die <= 20 && Number.isInteger(value) && Number.isInteger(modifier) ?
@@ -415,7 +422,8 @@ export class BookChapter extends HTMLElement {
   readAbilityRolls(form, values, stepObj) {
     const rolls = Array.from(form.querySelectorAll('[data-ability-card]'), (card, index) => ({
       name:this.cardName(card, index), value:Number(values.get('score' + index)),
-      modifier:Number(values.get('modifier' + index)), die:Number(values.get('abilityDie' + index + '-0'))
+      modifier:Number(values.get('modifier' + index)), die:Number(values.get('abilityDie' + index + '-0')),
+      ...(stepObj.appearanceModifier ? { appearance:Number(values.get('appearance' + index)) } : {})
     }));
     if (stepObj.rollsAllowed > 1 && !this.hasDistinctAbilities(form)) {
       throw new Error('Choose different abilities for the rolls.');
@@ -649,7 +657,9 @@ function readAwardFields(form, values, checksArr) {
   const requiredFields = [...form.querySelectorAll('input[name^="award"][required]')];
   if (requiredFields.some((field) => !field.value.trim())) throw new Error('Name each ability that earned a check.');
   const count = checksArr.reduce((sum, item) => sum + item.count, 0);
-  return Array.from({ length:count }, (_, index) => String(values.get('award' + index) || '').trim());
+  const awards = Array.from({ length:count }, (_, index) => String(values.get('award' + index) || '').trim());
+  if (awards.some((name) => abilityKind(name) === 'Attribute')) throw new Error('Experience checks apply to skills, traits, or passions.');
+  return awards;
 }
 
 function readExtraChange(values) {

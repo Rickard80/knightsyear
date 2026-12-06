@@ -1,4 +1,4 @@
-import { ability, abilityKind, knightAttributes, rollMarker, tables } from './tables.mjs';
+import { ability, abilityKind, challengeStakes, knightAttributes, rollMarker, tables } from './tables.mjs';
 import { agingChanges, experienceChanges } from './phase-changes.mjs';
 
 export function blankRecord() {
@@ -63,6 +63,15 @@ export function abilityRoll(value, modifier, die) {
     : adjusted < target ? 'Success'
     : die === 20 ? 'Fumble' : 'Failure';
   return { value, modifier, target, die, adjusted, outcome };
+}
+
+export function appearanceModifier(value) {
+  if (!Number.isSafeInteger(value) || value < 1) throw new Error('Enter an Appearance score of 1 or higher.');
+  if (value <= 6) return -2;
+  if (value <= 9) return -1;
+  if (value <= 12) return 0;
+  if (value <= 15) return 1;
+  return value <= 19 ? 2 : 3;
 }
 
 export function stepFor(chapterObj, variantStr, isAlternative = false) {
@@ -169,7 +178,8 @@ function poolEntry({ step:stepObj, rolls:rollsArr, submission:submissionObj, tab
   const picked = getEntry(stepObj, label);
   const extra = poolFollowups({ step:stepObj, table:tableObj, rolls:rollsArr, label, fumbles, criticals });
   const effects = poolEffects({ step:stepObj, picked, successes, criticals });
-  const earned = stepObj.awardSuccess === false ? [] : successes.map(({ name }) => ({ name, count:1 }));
+  const earned = stepObj.awardSuccess === false ? [] : successes.filter(({ name }) => abilityKind(name) !== 'Attribute')
+    .map(({ name }) => ({ name, count:1 }));
   return { label, entry:{ ...picked, ruling:picked.ruling || needsRuling, effects, next:[...extra, ...picked.next],
     checks:[...picked.checks, ...earned] } };
 }
@@ -211,15 +221,20 @@ export function preview(chapterObj, knightObj, submissionObj, challengeModifier 
 }
 
 export function challengeSetup(groupObj, index) {
-  const [modifier, terms, wager] = ['','terms','wager'].map((step, offset) => {
-    const previous = groupObj.chapters[index - 3 + offset];
-    return previous?.id === '28' && (previous.step || '') === step ? previous.resolved : undefined;
-  });
+  const { chapters } = groupObj;
+  let first = index;
+  while (first > 0 && chapters[first].id === '28' && chapters[first].step) first--;
+  const previous = chapters.slice(first, index);
+  const [modifier, terms, wager] = [undefined,'terms','wager'].map((step) =>
+    previous.find((chapter) => chapter.step === step)?.resolved);
   const fixedModifier = tables['28'].rows.find(([key]) => key === modifier?.label)?.[1].challengeModifier;
+  const source = chapters[first].context.challengeSource ?? chapters[first - 1]?.id;
+  const stakes = challengeStakes[source];
   return {
     modifier: fixedModifier ?? modifier?.effects.find(({ label }) => label === 'Challenge skill modifier')?.amount ?? 0,
     terms: terms?.text,
-    wager: wager?.text
+    wager: stakes?.wager ?? wager?.text,
+    ...(stakes ? { stakes } : {})
   };
 }
 
@@ -283,20 +298,33 @@ function challengeEntry(stepObj, submissionObj, modifier) {
   return { label, entry:getEntry(stepObj, label), rollDescription };
 }
 
+function challengeOutcome({ entry:entryObj, label, stakes, followOnResult }) {
+  const won = label === 'Won';
+  const objective = stakes.objective;
+  const text = won ? objective[0].toUpperCase() + objective.slice(1) + '.' : 'Failed to ' + objective + '.';
+  const effects = [...entryObj.effects, { kind:'Event', label:'Wager · ' + stakes.wager }];
+  const verdict = won ? undefined : stakes.verdict;
+  if (verdict && !followOnResult?.onLossEffects?.some(({ label }) => label === verdict)) {
+    effects.push({ kind:'Event', label:verdict });
+  }
+  return { ...entryObj, text, effects };
+}
+
 function abilityEntry(stepObj, tableObj, submissionObj) {
   const inputs = submissionObj.rolls || [];
   if (inputs.length !== (stepObj.rollsAllowed || 1)) throw new Error('Record all of the required ability rolls.');
-  const rolls = inputs.map(readAbilityRoll);
+  const rolls = inputs.map((input) => readAbilityRoll(input, stepObj.appearanceModifier));
   const picked = stepObj.type === 'ability' ? { label:rolls[0].outcome, entry:getEntry(stepObj, rolls[0].outcome) } :
     poolEntry({ step:stepObj, rolls, submission:submissionObj, table:tableObj });
   return { ...picked, rollDescription:rolls.map(rollLabel).join('\n'), rolls };
 }
 
-function readAbilityRoll({ name:nameStr, value, modifier, die }) {
+function readAbilityRoll({ name:nameStr, value, modifier, die, appearance }, usesAppearance) {
   if (!nameStr || !Number.isInteger(value) || value < 0 || !Number.isInteger(modifier) || !isDieFace(die, 20)) {
     throw new Error('Enter a saved ability score, any modifier, and a d20 result from 1 to 20.');
   }
-  return { name:ability(nameStr), ...abilityRoll(value, modifier, die) };
+  const appBonus = usesAppearance && appearance !== undefined ? appearanceModifier(appearance) : 0;
+  return { name:ability(nameStr), ...abilityRoll(value, modifier + appBonus, die) };
 }
 
 export function withOutcomeDice(chapterObj, resultObj, submissionObj, roll = rollDie) {
@@ -354,8 +382,9 @@ function withContext(spec, contextObj) {
   return { ...target, context: { ...contextObj, ...target.context } };
 }
 
-function nextSteps({ chapter:chapterObj, entry:entryObj, preview:previewObj, resolution:resolutionObj, amounts }) {
-  const targets = entryTargets(entryObj, resolutionObj, amounts);
+function nextSteps({ chapter:chapterObj, entry:entryObj, preview:previewObj, resolution:resolutionObj, amounts, stakes }) {
+  const fixedChallengeWager = chapterObj.id === '28' && chapterObj.step === 'terms' && Boolean(stakes);
+  const targets = fixedChallengeWager ? [{ id:'28', step:'outcome' }] : entryTargets(entryObj, resolutionObj, amounts);
   const forward = forwardResult(chapterObj, previewObj.label, targets);
   return forward.map((spec) => inheritChapterContext(chapterObj, previewObj.context, spec));
 }
@@ -391,6 +420,10 @@ function inheritChapterContext(chapterObj, previewContextObj, spec) {
   const context = {};
   if (current.beneficiary) context.beneficiary = current.beneficiary;
   if (current.noGlory && (target.id === '5' || isSameTable)) context.noGlory = true;
+  if (target.id === '28') {
+    const source = isSameTable ? current.challengeSource : chapterObj.id;
+    if (challengeStakes[source]) context.challengeSource = source;
+  }
   if (!isSameTable) return withContext(target, context);
 
   if (target.id === '9') context.lootBonus = previewContextObj?.lootBonus ?? current.lootBonus;
@@ -410,9 +443,10 @@ function tiltTarget(targetObj, currentObj, inheritedObj) {
 
 export function resolveChapter({ group: groupObj, index, knight: knightObj, submission: submissionObj, resolution: inputResolution }) {
   const current = groupObj.chapters[index];
-  const modifier = submissionObj.challenge ? challengeSetup(groupObj, index).modifier : 0;
+  const { modifier, stakes } = current.id === '28' && current.step ? challengeSetup(groupObj, index) : {};
   const picked = preview(current, knightObj, submissionObj, modifier);
-  const { entry } = picked;
+  const hasStakedOutcome = current.id === '28' && current.step === 'outcome' && stakes && ['Won','Lost'].includes(picked.label);
+  const entry = hasStakedOutcome ? challengeOutcome({ ...picked, stakes, followOnResult:current.context.followOnResult }) : picked.entry;
   if ((entry.ruling || stepFor(current, submissionObj.variant, submissionObj.alternative).type === 'manual') && !inputResolution.note) throw new Error('Record the Gamemaster’s ruling.');
   const effectFaces = entry.dice ? inputResolution.effectFaces ??
     withOutcomeDice(current, picked, submissionObj).outcomeDice[submissionObj.candidate ?? 0] : undefined;
@@ -422,7 +456,7 @@ export function resolveChapter({ group: groupObj, index, knight: knightObj, subm
   const awarded = awardedChecks(current, entry, resolutionObj);
   const forward = current.context.followOnResult;
   const handoff = forward?.wins.includes(picked.label) ? forward.onWinHandoff : undefined;
-  const nextArr = handoff ? [] : nextSteps({ chapter:current, entry, preview:picked, resolution:resolutionObj, amounts });
+  const nextArr = handoff ? [] : nextSteps({ chapter:current, entry, preview:picked, resolution:resolutionObj, amounts, stakes });
   const queue = [...nextArr, ...current.remaining];
   if (queue.length > 250 || groupObj.chapters.length > 250) throw new Error('Use a Gamemaster ruling to close this unusually long event.');
   const { outcomeDice, ...submission } = submissionObj;
@@ -448,7 +482,7 @@ export function records(recordObj) {
 
 function awardedChecks(chapterObj, entryObj, resolutionObj) {
   const kinds = entryObj.checks.flatMap(({ count, kind }) => Array(count).fill(kind));
-  return (resolutionObj.awardFields || resolutionObj.checks || []).flatMap((name, index) => name ? [{
+  return (resolutionObj.awardFields || resolutionObj.checks || []).flatMap((name, index) => name && abilityKind(name) !== 'Attribute' ? [{
     name:ability(name), kind:(resolutionObj.awardFields && kinds[index]) || abilityKind(name),
     beneficiary:chapterObj.context.beneficiary
   }] : []);
@@ -464,7 +498,7 @@ function chapterRecords(year, chapterObj) {
   const source = { year, table:tables[chapterObj.id].title, result:resolved.text };
   const effects = resolved.effects.map((effect, index) => ({ ...source, ...effect, id:chapterObj.idempotencyKey + ':effect:' + index }));
   const occurrences = new Map();
-  const checks = resolved.checks.map(({ name, kind, beneficiary }) => {
+  const checks = resolved.checks.filter(({ name }) => abilityKind(name) !== 'Attribute').map(({ name, kind, beneficiary }) => {
     const sequence = (occurrences.get(name) || 0) + 1;
     occurrences.set(name, sequence);
     return { ...source, kind:'Check', abilityKind:kind, label:name, beneficiary,

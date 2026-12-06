@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { webcrypto } from 'node:crypto';
-import { abilityRoll, beginYear, blankRecord, challengeSetup, createKnight, nextCursor, preview, records,
+import { abilityRoll, appearanceModifier, beginYear, blankRecord, challengeSetup, createKnight, nextCursor, preview, records,
   resolveChapter, rollChallenge, setScore, totals, withOutcomeDice, yearIsFinished } from '../js/domain/playbook.mjs';
 import { discordMessages } from '../js/views/discord-messages.mjs';
-import { loadRecord, saveRecord, storageKey } from '../js/platform/record-storage.mjs';
+import { importKnightRecord, knightExportFilename, loadRecord, saveRecord, storageKey } from '../js/platform/record-storage.mjs';
 import { tables } from '../js/domain/tables.mjs';
 import { folioOrnament } from '../js/views/markup.mjs';
 import { referenceView } from '../js/views/reference-views.mjs';
@@ -45,6 +45,23 @@ test('a saved surname carries forward to the first name field with the campaign 
   assert.deepEqual(loaded, expected);
   saveRecord(adapter, loaded);
   assert.deepEqual(JSON.parse(storage.get(storageKey)), expected);
+});
+
+test('knight backups retain the full campaign and use the latest year in the filename', () => {
+  const { record, resolve } = campaign();
+  record.knight.firstName = 'Yvain / du Lion';
+  setScore(record,'APP',15);
+  resolve(0,0,{faces:[13]});
+  beginYear(record,490,'missed');
+  beginYear(record,485,'yearly');
+  assert.equal(knightExportFilename(record,new Date(2026,0,9)),'Sir-Yvain-du-Lion-490-260109.json');
+  assert.deepEqual(importKnightRecord(JSON.stringify(record)),JSON.parse(JSON.stringify(record)));
+  assert.throws(() => importKnightRecord('{'),/valid JSON/);
+  assert.throws(() => importKnightRecord(JSON.stringify(blankRecord())),/exported/);
+  const newRecord = { ...blankRecord(), knight:record.knight };
+  assert.equal(knightExportFilename(newRecord,new Date(2026,0,9)),'Sir-Yvain-du-Lion-no-year-260109.json');
+  assert.match(knightSheet(record),/data-action="import-knight".*data-action="delete-knight".*data-action="export-knight"/);
+  assert.match(setupView(blankRecord()),/class="button secondary" data-action="import-knight">Import knight<\/button><button type="submit" class="button">Create knight/);
 });
 
 test('table references and continuations point to existing sources', () => {
@@ -165,6 +182,45 @@ test('d20 outcomes keep the score, modifier, face, and critical or fumble separa
   assert.equal(abilityRoll(12,0,20).outcome,'Fumble');
 });
 
+test('Courting applies the Appearance bands alongside the other modifiers', () => {
+  const scores = [1,6,7,9,10,12,13,15,16,19,20,25];
+  assert.deepEqual(scores.map(appearanceModifier),[-2,-2,-1,-1,0,0,1,1,2,2,3,3]);
+  assert.throws(() => appearanceModifier(0),/Appearance/);
+  const { record } = campaign();
+  for (const step of ['flirting','romance']) {
+    const chapter = {id:'41',step,context:{}};
+    const roll = {name:'Flirting',value:10,modifier:6,die:18,appearance:17};
+    const result = preview(chapter,record.knight,{rolls:[roll]});
+    assert.equal(result.rolls[0].target,18);
+    assert.equal(result.label,'Critical');
+    const { appearance, ...legacyRoll } = roll;
+    assert.equal(preview(chapter,record.knight,{rolls:[legacyRoll]}).rolls[0].target,16);
+  }
+});
+
+test('the Knight Sheet spells out attributes and ignores current and legacy attribute checks', () => {
+  const { record, year, resolve } = campaign();
+  const [{ chapters }] = year.groups;
+  chapters[0].id = '44';
+  setScore(record,'APP',13);
+  const submission = {variant:'Unwed',rolls:[
+    {name:'Flirting',value:10,modifier:0,die:6},
+    {name:'Appearance',value:13,modifier:0,die:7},
+    {name:'Dancing',value:10,modifier:0,die:15}
+  ]};
+  const outcome = preview(chapters[0],record.knight,submission);
+  assert.equal(outcome.label,'2');
+  assert.deepEqual(outcome.entry.checks.map(({ name }) => name),['Flirting']);
+  const result = resolve(0,0,submission,{checks:['Flirting','Appearance']});
+  assert.deepEqual(result.checks.map(({ name }) => name),['Flirting']);
+  result.checks.push({name:'APP',kind:'Skill'});
+  const sheet = knightSheet(record);
+  assert.match(sheet,/<td>Appearance<\/td><td><input[^>]*data-sheet-score="APP"/);
+  assert.doesNotMatch(sheet.match(/<h3>Attributes<\/h3>.*?<\/table>/)[0],/Pending experience/);
+  assert.doesNotMatch(sheet,/data-pending="APP"/);
+  assert.deepEqual(experienceChecks(year).map(({ name }) => name),['Flirting']);
+});
+
 test('Challenge compares opposed criticals and successes, and records each drawn round', () => {
   const { record } = campaign();
   const chapter = { id:'28', step:'outcome', context:{} };
@@ -208,6 +264,52 @@ test('a Challenge carries its rolled skill modifier, terms and wager into Deed鈥
     assert.equal(savedGroup.chapters[5].id,wins ? '43' : '47');
     assert.match(result.rollDescription,/Sword 10 \+ 0 \(target 10\)/);
     assert.match(result.rollDescription,/Opponent 10 \+ 3 \(target 13\)/);
+  }
+});
+
+test('social challenges use their originating wager and phrase losses as failed objectives', () => {
+  const rolls = (names, faces) => names.map((name, index) => ({ name, value:10, modifier:0, die:faces[index] }));
+  const cases = [
+    { id:'40', wager:'Courting.', objective:'begin courting', actions:[
+      { variant:'Not courting', rolls:rolls(['Loyalty (Lord)','Honor','Courtesy'],[5,6,14]) }
+    ] },
+    { id:'44', wager:'Peasant rape accusation.', objective:'clear your name of the accusation', actions:[
+      { variant:'Married', rolls:rolls(['Flirting','APP','Dancing'],[14,15,16]) },
+      { rolls:rolls(['Honor'],[14]) }
+    ] },
+    { id:'46', wager:'Freedom.', objective:'prove your innocence', actions:[
+      { variant:'Unwed', rolls:rolls(['Intrigue','Deceitful','Prudent'],[20,15,16]) },
+      { faces:[1] }
+    ] },
+    { id:'46', wager:'Freedom.', objective:'prove your innocence', actions:[
+      { variant:'Unwed', rolls:rolls(['Intrigue','Deceitful','Prudent'],[5,15,16]) }
+    ] },
+    { id:'50', wager:'Wife鈥檚 chastity.', objective:'vindicate your wife鈥檚 chastity', actions:[
+      { rolls:rolls(['Chaste','Trusting','Forgiving'],[5,6,7]) }
+    ] }
+  ];
+  for (const { id, wager, objective, actions } of cases) {
+    for (const wins of [true,false]) {
+      const { record, year, resolve } = campaign();
+      const [group] = year.groups;
+      group.chapters[0].id = id;
+      actions.forEach((action, index) => resolve(0,index,action,index === 0 && ['44','46'].includes(id)
+        ? {note:'The GM recorded the event.'} : {}));
+      const index = actions.length;
+      assert.equal(group.chapters[index].id,'28');
+      resolve(0,index,{faces:[1]});
+      resolve(0,index + 1,{faces:[2]});
+      const outcomeIndex = index + 2;
+      assert.equal(group.chapters[outcomeIndex].step,'outcome');
+      assert.equal(challengeSetup(group,outcomeIndex).wager,wager);
+      const challenge = {name:'Sword',value:10,rounds:[[wins ? 10 : 11,4]]};
+      const result = resolve(0,outcomeIndex,{challenge});
+      assert.equal(result.text,wins ? objective[0].toUpperCase() + objective.slice(1) + '.' : 'Failed to ' + objective + '.');
+      assert.deepEqual(result.effects.map(({ label }) => label),
+        id === '46' && !wins ? ['Wager 路 ' + wager,'You are found guilty.'] : ['Wager 路 ' + wager]);
+      if (id === '40') assert.equal(group.chapters[outcomeIndex + 1]?.id,wins ? '41' : undefined);
+      if (id === '50') assert.equal(totals(record).abilities['Love (Family)'],1);
+    }
   }
 });
 
@@ -819,7 +921,7 @@ test('a fatal aging roll updates the knight sheet and recap once the affected sc
   const restoredYear = restored.years[485];
   assert.equal(totals(restored).death.year, 485);
   assert.match(guideStepMarkup(restoredYear, stepById('aging'), restored), /The knight dies/);
-  assert.match(knightSheet(restored), /Deceased 路 DEX reached 0 in 485/);
+  assert.match(knightSheet(restored), /Deceased 路 Dexterity reached 0 in 485/);
   assert.match(knightSheet(restored), /data-sheet-score="DEX" value="0"/);
   assert.match(discordMessages(restored, restoredYear).join(''), /The knight dies/);
 

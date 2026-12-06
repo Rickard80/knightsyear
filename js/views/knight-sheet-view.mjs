@@ -1,4 +1,4 @@
-import { abilityKind, knightAttributes } from '../domain/tables.mjs';
+import { abilityDisplayName, abilityKind, knightAttributes } from '../domain/tables.mjs';
 import { knightName, records, totals } from '../domain/playbook.mjs';
 import { ageInYear, usedExperienceCheck } from '../domain/phase-changes.mjs';
 import { button, yearCoverMarkup, switchYearLink, escape as h, numberField, option } from './markup.mjs';
@@ -17,7 +17,7 @@ export function knightSheet(recordObj, openSectionStr = '') {
   const history = records(recordObj).reverse();
   const sections = [
     ['identity', 'Identity and standing', identityForm(knight, Number(recordObj.activeYear))],
-    ['abilities', 'Abilities and experience', abilitySheet(recordObj, summary.abilities, history)],
+    ['abilities', 'Recorded abilities', abilitySheet(recordObj, summary.abilities, history)],
     ['household', 'Household', householdEditor(recordObj)],
     ['history', 'Campaign history', historyMarkup(history)]
   ];
@@ -33,7 +33,7 @@ export function knightSheet(recordObj, openSectionStr = '') {
 
 export function knightDeathText(death) {
   if (!death) return '';
-  return 'Deceased · ' + death.attribute + ' reached 0' + (death.year ? ' in ' + death.year : '') + '.';
+  return 'Deceased · ' + abilityDisplayName(death.attribute) + ' reached 0' + (death.year ? ' in ' + death.year : '') + '.';
 }
 
 function householdEditor(recordObj) {
@@ -49,7 +49,9 @@ function identityForm(knightObj, year) {
 
   return '<form class="form-stack" data-form="edit-knight">' + identityFields(knightObj) + '<div class="tick space-between">' + roundTableButton + birth + '</div>' + statusFields(knightObj.status) + '<div class="form-pair">' +
     selectField('Marital status','marriage',['Unwed','Married'],knightObj.marriage) + selectField('Courtship','courtship',['Not courting','Courting'],knightObj.courtship) +
-    `</div><div class="actions">${button('Delete knight','delete-knight','danger')}</div></form>`;
+    '</div><div class="actions knight-file-actions">' +
+    button('Import knight','import-knight','secondary') + button('Delete knight','delete-knight','danger') +
+    button('Export knight','export-knight','secondary') + '</div></form>';
 }
 
 function treasuryForm({ glory, pounds, denarii }) {
@@ -70,20 +72,21 @@ function abilitySheet(recordObj, scoresObj, historyArr) {
     const unrolled = sources.filter((entry) => !usedExperienceCheck(recordObj.years[entry.year], entry));
     const kind = sources[0]?.abilityKind || abilityKind(name);
     const score = scoresObj[name];
-    byKind[kind].push(abilityRow({ name, score:score < 0 && knightAttributes.includes(name) ? 0 : score, unrolled, sources, cleared }));
+    byKind[kind].push(abilityRow({ name, kind, score:score < 0 && knightAttributes.includes(name) ? 0 : score, unrolled, sources, cleared }));
   }
   if (!labels.length) return '<p class="caption">Ability scores and earned checks appear here as you play.</p>';
   return Object.entries(byKind).filter(([, rows]) => rows.length).map(([kind, rows]) =>
     '<h3>' + kind + 's</h3><div class="table-wrap"><table><thead><tr><th scope="col">Ability</th><th scope="col">Score</th>' +
-    '<th scope="col">Pending experience</th></tr></thead><tbody>' + rows.join('') + '</tbody></table></div>').join('');
+    (kind === 'Attribute' ? '' : '<th scope="col">Pending experience</th>') + '</tr></thead><tbody>' + rows.join('') + '</tbody></table></div>').join('');
 }
 
-function abilityRow({ name, score, unrolled, sources, cleared }) {
+function abilityRow({ name, kind, score, unrolled, sources, cleared }) {
+  const label = abilityDisplayName(name);
   const pending = unrolled.some(({ id }) => !cleared[id]);
   const checks = unrolled.length ? '<label class="inline-check"><input type="checkbox" data-pending="' + h(name) +
     '" aria-label="Pending experience check for ' + h(name) + '"' + (pending ? ' checked' : '') + '><span>' +
     unrolled.length + ' award' + (unrolled.length === 1 ? '' : 's') + '</span></label>' : sources.length ? 'Rolled' : '—';
-  return '<tr><td>' + h(name) + '</td><td><input class="input sheet-score" aria-label="Score for ' + h(name) +
+  return '<tr><td>' + h(label) + '</td><td><input class="input sheet-score" aria-label="Score for ' + h(label) +
     '" type="number" min="0" max="9007199254740991" data-sheet-score="' + h(name) + '" value="' + h(score) +
-    '" placeholder="—"></td><td>' + checks + '</td></tr>';
+    '" placeholder="—"></td>' + (kind === 'Attribute' ? '' : '<td>' + checks + '</td>') + '</tr>';
 }

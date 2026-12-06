@@ -1,5 +1,5 @@
 import { describeEffect } from '../domain/playbook.mjs';
-import { tables } from '../domain/tables.mjs';
+import { abilityKind, tables } from '../domain/tables.mjs';
 import { escape as h } from './markup.mjs';
 
 export function eventTitle(chapterObj, submissionObj = chapterObj.resolved?.submission) {
@@ -25,7 +25,8 @@ function abilityRollText({ name, value, modifier, target, die, adjusted, outcome
 
 export function eventResult(resolvedObj) {
   const effects = resolvedObj.effects.map(describeEffect);
-  const checks = resolvedObj.checks.map(({ name, beneficiary }) => 'Experience check: ' + [beneficiary, name].filter(Boolean).join(' · '));
+  const checks = resolvedObj.checks.filter(({ name }) => abilityKind(name) !== 'Attribute')
+    .map(({ name, beneficiary }) => 'Experience check: ' + [beneficiary, name].filter(Boolean).join(' · '));
   const hasRuling = resolvedObj.resolution?.note && resolvedObj.text === 'Gamemaster ruling recorded.';
   return {
     roll: eventRollText(resolvedObj),

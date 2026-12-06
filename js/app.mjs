@@ -10,7 +10,7 @@ import { beginYear, blankRecord, challengeSetup, createSandboxRecord, heirScores
 import { hasPendingPhaseRoll } from './domain/phase-rolls.mjs';
 import { EVENT_STEP, RECAP_STEP, currentPhaseStep, followingPhaseStep, phaseEntry, savePhaseEntry, selectPhaseStep } from './domain/winter-phase.mjs';
 import { isDebugMode } from './platform/location.mjs';
-import { loadRecord, saveRecord, storageKey } from './platform/record-storage.mjs';
+import { importKnightRecord, knightExportFilename, loadRecord, saveRecord, storageKey } from './platform/record-storage.mjs';
 import { trace } from './platform/trace.mjs';
 import { chapterHistory, eventJournal, eventRecap, yearRecap } from './views/event-views.mjs';
 import { knightDeathText, knightSheet } from './views/knight-sheet-view.mjs';
@@ -25,12 +25,14 @@ const main = document.querySelector('main');
 const navLinks = [...document.querySelectorAll('.site-nav [data-view]')];
 const storageError = document.querySelector('#storage-error');
 const confirmDialog = document.querySelector('#confirm-dialog');
+const importInput = document.querySelector('#knight-import');
 let record = blankRecord();
 let sandboxRecord;
 let sandboxStatus = SANDBOX_DEFAULT_STATUS;
 let canSave = true;
 let tableBackSteps = history.state?.tableBackSteps ?? 0;
 let chapterBeforeReference;
+let pendingImport;
 
 const currentRoute = () => {
   const [pageStr = '', detailStr = '', stepStr = ''] = location.hash.slice(1).split('/');
@@ -437,6 +439,8 @@ function onMainClick(eventObj) {
     }
     save();
   } else if (control.dataset.action === 'delete-knight') confirmDelete();
+  else if (control.dataset.action === 'import-knight') importInput.click();
+  else if (control.dataset.action === 'export-knight') exportKnight();
 }
 
 function openPhaseStep(stepStr) {
@@ -462,17 +466,89 @@ async function copyYear(control) {
 }
 
 function confirmDelete() {
-  confirmDialog.querySelector('h2').textContent = 'Delete ' + knightName(record.knight) + '?';
+  confirmKnightAction({
+    title:'Delete ' + knightName(record.knight) + '?',
+    message:'This removes the knight, saved years, and campaign history from this browser.',
+    action:'delete', label:'Delete knight'
+  });
+}
+
+function confirmKnightAction({ title, message, action, label }) {
+  confirmDialog.querySelector('h2').textContent = title;
+  confirmDialog.querySelector('#confirm-message').textContent = message;
+  const confirmButton = confirmDialog.querySelector('[data-confirm-action]');
+  confirmButton.value = action;
+  confirmButton.textContent = label;
   confirmDialog.returnValue = 'cancel';
   confirmDialog.showModal();
 }
 
+function completeKnightAction() {
+  const incoming = pendingImport;
+  pendingImport = undefined;
+  if (confirmDialog.returnValue === 'delete') deleteKnight();
+  if (confirmDialog.returnValue === 'import' && incoming) {
+    if (incoming.current !== record) {
+      reportStorage('The current knight changed. Select the file again to confirm the replacement.');
+      return;
+    }
+    replaceKnight(incoming.candidate);
+  }
+}
+
 function deleteKnight() {
-  if (confirmDialog.returnValue !== 'delete') return;
   trace('knight deleted', { year:record.activeYear });
   record = blankRecord();
   save();
   openPage('play');
+}
+
+async function selectKnightImport() {
+  const file = importInput.files[0];
+  importInput.value = '';
+  if (!file) return;
+  const current = record;
+  try {
+    const candidate = importKnightRecord(await file.text());
+    if (current !== record) throw new Error('The current knight changed. Select the file again.');
+    if (!current.knight) {
+      replaceKnight(candidate);
+      return;
+    }
+    pendingImport = { current, candidate };
+    confirmKnightAction({
+      title:'Replace ' + knightName(current.knight) + '?',
+      message:'Importing ' + knightName(candidate.knight) + ' replaces the current knight, saved years, and campaign history in this browser.',
+      action:'import', label:'Replace knight'
+    });
+  } catch (error) {
+    reportStorage(error.message);
+  }
+}
+
+function replaceKnight(candidateObj) {
+  try {
+    saveRecord(localStorage, candidateObj);
+  } catch {
+    reportStorage('Browser storage could not save the import. The current record was kept.');
+    return;
+  }
+  record = candidateObj;
+  canSave = true;
+  reportStorage('');
+  openPage('play');
+}
+
+function exportKnight() {
+  const file = new Blob([JSON.stringify(record, null, 2)], { type:'application/json' });
+  const url = URL.createObjectURL(file);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = knightExportFilename(record);
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function restoreRecord() {
@@ -575,7 +651,8 @@ function bindEvents() {
     eventObj.preventDefault();
     main.focus();
   });
-  confirmDialog.addEventListener('close', deleteKnight);
+  confirmDialog.addEventListener('close', completeKnightAction);
+  importInput.addEventListener('change', selectKnightImport);
   window.addEventListener('hashchange', onRouteChange);
   window.addEventListener('error', (eventObj) => {
     trace('browser error', { year:record.activeYear, error:eventObj.message, file:eventObj.filename, line:eventObj.lineno });

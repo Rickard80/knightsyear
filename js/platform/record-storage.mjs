@@ -1,4 +1,4 @@
-import { blankRecord } from '../domain/playbook.mjs';
+import { blankRecord, challengeSetup, knightName } from '../domain/playbook.mjs';
 import { migrateHouseholdSkills } from '../domain/household-skills.mjs';
 import { tables } from '../domain/tables.mjs';
 
@@ -6,8 +6,16 @@ export const storageKey = 'pendragon-yearbook-v1';
 
 export function loadRecord(storageObj) {
   const raw = storageObj.getItem(storageKey);
-  if (!raw) return blankRecord();
-  const candidate = JSON.parse(raw);
+  return raw ? parseRecord(raw) : blankRecord();
+}
+
+function parseRecord(rawStr) {
+  let candidate;
+  try {
+    candidate = JSON.parse(rawStr);
+  } catch {
+    throw new Error('The saved record is not valid JSON.');
+  }
   if (!isRecord(candidate)) throw new Error('Saved data could not be read.');
   if (!Object.values(candidate.years).every(isYear)) throw new Error('Saved chapters could not be read.');
   const { knight } = candidate;
@@ -19,8 +27,36 @@ export function loadRecord(storageObj) {
   for (const year of Object.values(candidate.years)) {
     const household = year.phase?.rolls?.household?.fields;
     if (household) migrateHouseholdSkills(household);
+    for (const group of year.groups) {
+      const chapter = group.chapters.at(-1);
+      if (chapter.id === '28' && chapter.step === 'wager' && !chapter.resolved && !chapter.pending &&
+          challengeSetup(group, group.chapters.length - 1).stakes) {
+        chapter.step = 'outcome';
+      }
+    }
   }
   return candidate;
+}
+
+export function importKnightRecord(rawStr) {
+  const record = parseRecord(rawStr);
+  const { knight } = record;
+  const validYears = Object.entries(record.years).every(([key, year]) => key === String(year.year));
+  if (!knight || typeof knight.firstName !== 'string' || !knight.firstName.trim() ||
+      typeof knight.title !== 'string' || !['Knight','Landed'].includes(knight.status) ||
+      ![knight.glory, knight.pounds, knight.denarii, ...Object.values(knight.abilities)].every(Number.isFinite) || !validYears) {
+    throw new Error('Choose a JSON file exported from a knight’s playbook.');
+  }
+  return record;
+}
+
+export function knightExportFilename(recordObj, date = new Date()) {
+  const name = knightName(recordObj.knight).normalize('NFC').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '');
+  const years = Object.values(recordObj.years);
+  const lastYear = years.length ? Math.max(...years.map(({ year }) => year)) : 'no-year';
+  const timestamp = [date.getFullYear() % 100, date.getMonth() + 1, date.getDate()]
+    .map((part) => String(part).padStart(2, '0')).join('');
+  return `${name}-${lastYear}-${timestamp}.json`;
 }
 
 export function saveRecord(storageObj, recordObj) {
