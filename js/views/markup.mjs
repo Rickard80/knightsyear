@@ -6,28 +6,39 @@ export function escape(value) {
   })[character]);
 }
 
-export function tableMarkup(tableObj) {
-  return '<div class="table-wrap"><table><caption>' + escape(tableObj.title) + '</caption><thead><tr>' +
-    tableObj.headings.map((heading) => '<th scope="col">' + escape(heading) + '</th>').join('') +
-    '</tr></thead><tbody>' + tableObj.rows.map(([first, ...cells]) => '<tr><th scope="row">' + escape(first) + '</th>' +
-      cells.map((cell) => '<td>' + escape(cell) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>';
+export function hiddenAttribute(isHidden) {
+  return isHidden ? ' hidden' : '';
 }
 
-export const button = (labelStr, actionStr, styleStr = '') => '<button type="button" class="button ' + styleStr + '" data-action="' + actionStr + '">' + escape(labelStr) + '</button>';
-export const option = (valueStr, current, labelStr = valueStr) => '<option value="' + escape(valueStr) + '"' + (valueStr === current ? ' selected' : '') + '>' + escape(labelStr) + '</option>';
-export const numberField = (labelStr, nameStr, value, attributesStr = '') => '<label class="field"><span>' + escape(labelStr) + '</span><input class="input" type="number" name="' + escape(nameStr) + '" value="' + escape(value) + '" ' + attributesStr + '></label>';
+export function disabledAttribute(isDisabled) {
+  return isDisabled ? ' disabled' : '';
+}
+
+export function tableMarkup(tableObj) {
+  return `<div class="table-wrap"><table><caption>${escape(tableObj.title)}</caption><thead><tr>${tableObj.headings.map((heading) => `<th scope="col">${escape(heading)}</th>`).join('')}</tr></thead><tbody>${tableObj.rows.map(([first, ...cells]) => `<tr><th scope="row">${escape(first)}</th>${cells.map((cell) => `<td>${escape(cell)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+}
+
+export const button = (labelStr, actionStr, styleStr = '') => `<button type="button" class="button ${styleStr}" data-action="${actionStr}">${escape(labelStr)}</button>`;
+export const option = (valueStr, current, labelStr = valueStr) => `<option value="${escape(valueStr)}"${valueStr === current ? ' selected' : ''}>${escape(labelStr)}</option>`;
+const NO_INPUT_ATTRIBUTES = '';
+export const numberField = ({ label:labelStr, name:nameStr, value, attributes:attributesStr = NO_INPUT_ATTRIBUTES }) => `<label class="field"><span>${escape(labelStr)}</span><input class="input" type="number" name="${escape(nameStr)}" value="${escape(value)}" ${attributesStr}></label>`;
+
+export function selectField({ label:labelStr, name:nameStr, options:optionsArr, selected:selectedStr, isRequired = false }) {
+  const choices = optionsArr.map(([valueStr, textStr]) => option(valueStr, selectedStr, textStr)).join('');
+  const required = isRequired ? ' required' : '';
+  return `<label class="field"><span>${escape(labelStr)}</span><select name="${escape(nameStr)}"${required}>${choices}</select></label>`;
+}
 
 export function checkbox(labelStr, nameStr, checked) {
-  return '<label class="tick"><input type="checkbox" name="' + escape(nameStr) + '"' + (checked ? ' checked' : '') +
-    '><span>' + escape(labelStr) + '</span></label>';
+  return `<label class="tick"><input type="checkbox" name="${escape(nameStr)}"${checked ? ' checked' : ''}><span>${escape(labelStr)}</span></label>`;
 }
 export const tableRoute = (idStr, stepStr) => 'tables/' + encodeURIComponent(idStr) + (stepStr ? '/' + encodeURIComponent(stepStr) : '');
 export const tableLink = (idStr, textStr, stepStr) =>
-  '<a href="#' + tableRoute(idStr, stepStr) + '">' + escape(textStr || tables[idStr].title) + '</a>';
+  `<a href="#${tableRoute(idStr, stepStr)}">${escape(textStr || tables[idStr].title)}</a>`;
 const namedTables = { summer:'Solo', yearly:'Yearly' };
 export const tableLabel = (idStr) => 'Table ' + (namedTables[idStr] ?? idStr);
 export const switchYearLink = (year, labelStr = 'Campaign year ' + year) =>
-  '<a class="year-link" href="#play/new" aria-label="Switch year, campaign year ' + escape(year) + '">' + escape(labelStr) + '</a>';
+  `<a class="year-link" href="#play/new" aria-label="Switch year, campaign year ${escape(year)}">${escape(labelStr)}</a>`;
 export const targetId = (spec) => typeof spec === 'object' ? spec.id : String(spec);
 
 const motifs = Object.freeze({
@@ -59,9 +70,7 @@ export function folioOrnament(idStr, variantStr = '') {
 }
 
 export function ornamentMarkup(motifStr, variantStr = '', accentStr = '') {
-  return '<span class="folio-ornament' + (variantStr === 'mini' ? ' folio-ornament-mini' : '') +
-    '" data-motif="' + escape(motifStr) + '" aria-hidden="true">' +
-    (accentStr ? '<span class="folio-seal" data-motif="' + escape(accentStr) + '"></span>' : '') + '</span>';
+  return `<span class="folio-ornament${variantStr === 'mini' ? ' folio-ornament-mini' : ''}" data-motif="${escape(motifStr)}" aria-hidden="true">${accentStr ? `<span class="folio-seal" data-motif="${escape(accentStr)}"></span>` : ''}</span>`;
 }
 
 const pageMotifs = Object.freeze({
@@ -79,12 +88,10 @@ export function coverMarkup({ title: titleStr, page: pageStr, motif: motifStr, t
   const artwork = tableStr ? tableArtwork(tableStr) : motifStr || pageMotifs[pageStr];
   const variant = variantStr ? ' ' + escape(variantStr) : '';
   const label = yearOnly ? (year == null ? '' : switchYearLink(year)) : escape(labelStr);
-  const kicker = kickerStr ?? (label ? '<p class="kicker">' + label + '</p>' : '');
-  const heading = '<h1' + (idStr ? ' id="' + escape(idStr) + '"' : '') + ' tabindex="-1">' + escape(titleStr) + '</h1>';
-  const cover = '<page-cover class="cover' + (yearOnly ? '' : variant) +
-    '" data-ornaments="' + escape(artwork) + '">' +
-    kicker + (yearOnly ? '' : heading) + '</page-cover>';
-  return yearOnly ? '<header class="year-cover-heading' + variant + '">' + cover + heading + '</header>' : cover;
+  const kicker = kickerStr ?? (label ? `<p class="kicker">${label}</p>` : '');
+  const heading = `<h1${idStr ? ' id="' + escape(idStr) + '"' : ''} tabindex="-1">${escape(titleStr)}</h1>`;
+  const cover = `<page-cover class="cover${yearOnly ? '' : variant}" data-ornaments="${escape(artwork)}">${kicker}${yearOnly ? '' : heading}</page-cover>`;
+  return yearOnly ? `<header class="year-cover-heading${variant}">${cover}${heading}</header>` : cover;
 }
 
 function tableArtwork(idStr) {

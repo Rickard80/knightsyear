@@ -1,3 +1,5 @@
+import { KNIGHT_STATUS, MARRIAGE_STATUS } from './campaign-options.mjs';
+import { ROLL_MODIFIER, STATUS_BONUSES, PLUNDER_BONUS_PER_TRAIT } from './roll-modifiers.mjs';
 import { ability, abilityKind, challengeStakes, knightAttributes, rollMarker, tables } from './tables.mjs';
 import { agingChanges, experienceChanges } from './phase-changes.mjs';
 
@@ -6,7 +8,7 @@ export function blankRecord() {
 }
 
 export function createKnight({ firstName, title, status }) {
-  return { firstName: firstName.trim(), title, status, marriage: 'Unwed', courtship: 'Not courting', roundTable: false,
+  return { firstName: firstName.trim(), title, status, marriage: MARRIAGE_STATUS.Unwed, courtship: 'Not courting', roundTable: false,
     abilities: {}, glory: 0, pounds: 0, denarii: 0, notes: '', cleared: {} };
 }
 
@@ -35,7 +37,7 @@ export function beginYear(recordObj, year, modeStr) {
 
 export const SANDBOX_YEAR = 500;
 export const SANDBOX_BIRTH_YEAR = 450;
-export const SANDBOX_DEFAULT_STATUS = 'Knight';
+export const SANDBOX_DEFAULT_STATUS = KNIGHT_STATUS.Knight;
 
 export function createSandboxRecord(tableIdStr, statusStr = SANDBOX_DEFAULT_STATUS) {
   const record = blankRecord();
@@ -86,17 +88,20 @@ export function stepFor(chapterObj, variantStr, isAlternative = false) {
 }
 
 export function statusModifier(knightObj, chapterObj, stepObj, optionsObj = {}) {
-  const status = chapterObj.context.beneficiary ? optionsObj.beneficiaryStatus : knightObj.status;
-  const isLanded = status === 'Landed';
-  const modifiers = {
-    knightStatus: isLanded ? 4 : 2,
-    fortune: isLanded ? 10 : 5,
-    questing: (chapterObj.context.beneficiary ? status === 'Round Table' : knightObj.roundTable) ? 4 : 2,
-    bliss: Number(optionsObj.bliss || 0),
-    plunder: optionsObj.plunder?.length || 0,
-    carry: chapterObj.context.lootBonus || 0
-  };
-  return modifiers[stepObj.modifier] || 0;
+  const modifierStr = stepObj.modifier;
+  const statusBonuses = STATUS_BONUSES[modifierStr];
+  if (statusBonuses) {
+    const forHeir = Boolean(chapterObj.context.beneficiary);
+    const knightStatus = modifierStr === ROLL_MODIFIER.Questing
+      ? (knightObj.roundTable ? KNIGHT_STATUS.RoundTable : KNIGHT_STATUS.Knight)
+      : knightObj.status;
+    const statusStr = forHeir ? optionsObj.beneficiaryStatus : knightStatus;
+    return Object.hasOwn(statusBonuses, statusStr) ? statusBonuses[statusStr] : statusBonuses[KNIGHT_STATUS.Knight];
+  }
+  if (modifierStr === ROLL_MODIFIER.Love) return Number(optionsObj.bliss || 0) || 0;
+  if (modifierStr === ROLL_MODIFIER.Plunder) return (optionsObj.plunder?.length || 0) * PLUNDER_BONUS_PER_TRAIT;
+  if (modifierStr === ROLL_MODIFIER.Carry) return chapterObj.context.lootBonus || 0;
+  return 0;
 }
 
 export function matchRows(rowsArr, total) {
@@ -133,7 +138,7 @@ function dieEntry({ step:stepObj, chapter:chapterObj, knight:knightObj, submissi
   const candidate = choices[submissionObj.candidate ?? 0];
   if (!candidate) throw new Error('Choose one of the rolled results.');
 
-  const isPlunder = stepObj.modifier === 'plunder';
+  const isPlunder = stepObj.modifier === ROLL_MODIFIER.Plunder;
   const entry = isPlunder && plunder?.length ?
     { ...candidate.entry, checks:[...candidate.entry.checks, ...plunder.map((name) => ({ name, count:1 }))] } : candidate.entry;
   return { entry, label:candidate.key, choices, rollDescription,
@@ -145,8 +150,8 @@ function validateTableRoll(stepObj, chapterObj, submissionObj) {
   if (faces?.length !== stepObj.count || faces.some((face) => !isDieFace(face, stepObj.die))) {
     throw new Error('Enter each die result as a whole number in range.');
   }
-  if (chapterObj.context.beneficiary && ['knightStatus','fortune','questing'].includes(stepObj.modifier) &&
-      !['Knight','Landed','Round Table'].includes(beneficiaryStatus)) {
+  if (chapterObj.context.beneficiary && Object.hasOwn(STATUS_BONUSES, stepObj.modifier) &&
+      !Object.values(KNIGHT_STATUS).includes(beneficiaryStatus)) {
     throw new Error('Choose the heir’s status for the table modifier.');
   }
 }
@@ -359,7 +364,7 @@ export function outcomeText(entryObj, faces) {
   return entryObj.text.replace(rollMarker, (marker) => amounts?.[index++] ?? marker.slice(2, -2));
 }
 
-function finalEffects(chapterObj, entryObj, resolutionObj, labelStr, amounts) {
+function finalEffects({ chapter:chapterObj, entry:entryObj, resolution:resolutionObj, label:labelStr, amounts:amountsArr }) {
   const forward = chapterObj.context.followOnResult;
   const isChallengeSetup = chapterObj.id === '28' && chapterObj.step !== 'outcome';
   const lossEffects = !isChallengeSetup && forward && !forward.wins.includes(labelStr) ? forward.onLossEffects || [] : [];
@@ -368,7 +373,7 @@ function finalEffects(chapterObj, entryObj, resolutionObj, labelStr, amounts) {
     if (!effect) return;
     const label = entryObj.nameEffect ? ability(resolutionObj.effectName?.trim() || '') : effect.label;
     if (!label) throw new Error('Name the affected ability.');
-    effects.push({ ...effect, label, amount:amounts[index] * sign });
+    effects.push({ ...effect, label, amount:amountsArr[index] * sign });
   });
   if (resolutionObj.note) effects.push({ kind:'Event', label:resolutionObj.note });
   if (resolutionObj.extra?.label) effects.push(resolutionObj.extra);
@@ -452,7 +457,7 @@ export function resolveChapter({ group: groupObj, index, knight: knightObj, subm
     withOutcomeDice(current, picked, submissionObj).outcomeDice[submissionObj.candidate ?? 0] : undefined;
   const resolutionObj = entry.dice ? { ...inputResolution, effectFaces } : inputResolution;
   const amounts = entry.dice ? outcomeAmounts(entry, effectFaces) : [];
-  const effects = finalEffects(current, entry, resolutionObj, picked.label, amounts);
+  const effects = finalEffects({ chapter:current, entry, resolution:resolutionObj, label:picked.label, amounts });
   const awarded = awardedChecks(current, entry, resolutionObj);
   const forward = current.context.followOnResult;
   const handoff = forward?.wins.includes(picked.label) ? forward.onWinHandoff : undefined;
@@ -529,10 +534,7 @@ export function totals(recordObj, startingScoreFn = () => undefined) {
 }
 
 export function setScore(recordObj, nameStr, score, excludeSourceStr) {
-  const name = ability(nameStr.trim());
-  if (!name || !Number.isSafeInteger(score) || score < 0) throw new Error('Enter an ability and a non-negative whole-number score.');
-  const delta = abilityDelta(recordObj, name, undefined, excludeSourceStr);
-  recordObj.knight.abilities = { ...recordObj.knight.abilities, [name]: score - delta };
+  saveBaseScore({ record:recordObj, name:nameStr, score, excludeSource:excludeSourceStr, scoreField:'abilities' });
 }
 
 export function heirScores(recordObj) {
@@ -546,15 +548,22 @@ export function heirScores(recordObj) {
 }
 
 export function setHeirScore(recordObj, nameStr, score, excludeSourceStr) {
-  const name = ability(nameStr.trim());
-  if (!name || !Number.isSafeInteger(score) || score < 0) throw new Error('Enter an ability and a non-negative whole-number score.');
-  const delta = abilityDelta(recordObj, name, 'Heir', excludeSourceStr);
-  recordObj.knight.heirAbilities = { ...recordObj.knight.heirAbilities, [name]: score - delta };
+  saveBaseScore({
+    record:recordObj, name:nameStr, score, excludeSource:excludeSourceStr, scoreField:'heirAbilities', beneficiary:'Heir'
+  });
 }
 
-function abilityDelta(recordObj, nameStr, beneficiary, excludeSourceStr) {
+function saveBaseScore({ record:recordObj, name:nameStr, score, excludeSource:excludeSourceStr, scoreField:scoreFieldStr, beneficiary:beneficiaryStr }) {
+  const name = ability(nameStr.trim());
+  if (!name || !Number.isSafeInteger(score) || score < 0) throw new Error('Enter an ability and a non-negative whole-number score.');
+  const delta = abilityDelta(recordObj, { name, beneficiary:beneficiaryStr, excludeSource:excludeSourceStr });
+  const knight = recordObj.knight;
+  knight[scoreFieldStr] = { ...knight[scoreFieldStr], [name]:score - delta };
+}
+
+function abilityDelta(recordObj, { name:nameStr, beneficiary:beneficiaryStr, excludeSource:excludeSourceStr }) {
   return records(recordObj).filter(({ kind, label, id, beneficiary:owner }) =>
-    kind === 'Ability' && label === nameStr && owner === beneficiary && (!excludeSourceStr || !id.startsWith(excludeSourceStr)))
+    kind === 'Ability' && label === nameStr && owner === beneficiaryStr && (!excludeSourceStr || !id.startsWith(excludeSourceStr)))
     .reduce((sum, entry) => sum + entry.amount, 0);
 }
 

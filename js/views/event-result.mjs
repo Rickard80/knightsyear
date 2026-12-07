@@ -1,9 +1,10 @@
+import { MARRIAGE_STATUS } from '../domain/campaign-options.mjs';
 import { describeEffect } from '../domain/playbook.mjs';
 import { abilityKind, tables } from '../domain/tables.mjs';
 import { escape as h } from './markup.mjs';
 
 export function eventTitle(chapterObj, submissionObj = chapterObj.resolved?.submission) {
-  if (chapterObj.id === '39' && chapterObj.step === 'marriage' && submissionObj?.variant === 'Married') return 'Lover';
+  if (chapterObj.id === '39' && chapterObj.step === 'marriage' && submissionObj?.variant === MARRIAGE_STATUS.Married) return 'Lover';
   return tables[chapterObj.id].title;
 }
 
@@ -38,10 +39,10 @@ export function eventResult(resolvedObj) {
 export function eventResultMarkup(resolvedObj) {
   const { roll, text, entries } = eventResult(resolvedObj);
   return rollNotice(roll) +
-    (text ? '<p class="event-outcome">' + h(text) + '</p>' : '') +
-    (entries.length ? '<ul class="result-list">' + entries.map((entry) => '<li>' + h(entry) + '</li>').join('') + '</ul>' : '');
+    (text ? `<p class="event-outcome">${h(text)}</p>` : '') +
+    (entries.length ? `<ul class="result-list">${entries.map((entry) => `<li>${h(entry)}</li>`).join('')}</ul>` : '');
 }
 
 export function rollNotice(rollStr) {
-  return rollStr ? '<p class="notice roll-notice">' + h(rollStr) + '</p>' : '';
+  return rollStr ? `<p class="notice roll-notice">${h(rollStr)}</p>` : '';
 }

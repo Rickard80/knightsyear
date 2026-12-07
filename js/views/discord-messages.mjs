@@ -1,3 +1,4 @@
+import { PHASE_ROLL } from '../domain/campaign-options.mjs';
 import { phaseRollResults, rollGroups } from '../domain/phase-rolls.mjs';
 import { EVENT_STEP, phaseEntry, phaseSteps, stepById } from '../domain/winter-phase.mjs';
 import { eventResult, eventTitle } from './event-result.mjs';
@@ -43,7 +44,7 @@ function phaseNotes(recordObj, yearObj) {
 }
 
 function phaseResultMarkdown(groupStr, { name, title, detail, tone }) {
-  if (groupStr === 'experience') {
+  if (groupStr === PHASE_ROLL.Experience) {
     const roll = detail.match(/^d20 rolled (\d+) against (\d+)(?: · Natural 20)?$/);
     if (roll) {
       const [, face, score] = roll;
@@ -51,7 +52,7 @@ function phaseResultMarkdown(groupStr, { name, title, detail, tone }) {
       return '• ' + name + ' ' + score + ', 1d20 = ' + face + ' · ' + outcome;
     }
   }
-  if (groupStr === 'marriage' && tone === 'success' && detail.startsWith('Courtesy ')) {
+  if (groupStr === PHASE_ROLL.Marriage && tone === 'success' && detail.startsWith('Courtesy ')) {
     return detail + '\n• ' + title;
   }
   return '• ' + [name, title, detail].filter(Boolean).join(' · ');

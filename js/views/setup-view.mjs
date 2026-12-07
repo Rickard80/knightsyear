@@ -5,26 +5,39 @@ import { knightForm } from './knight-fields.mjs';
 export function setupView(recordObj, pageStr = 'play') {
   const isKnightSheet = pageStr === 'knight';
   const title = isKnightSheet ? 'Knight Sheet' : recordObj.knight ? 'Open a Campaign Year' : 'Winter Phase';
-  return '<div class="home-spread">' + yearCoverMarkup({ title, page:pageStr, variant:'setup-cover' }) +
-    '<section class="setup">' + (recordObj.knight ? yearForm(recordObj) : knightForm()) + '</section></div>';
+  return `<div class="home-spread">${yearCoverMarkup({ title, page:pageStr, variant:'setup-cover' })}<section class="setup">${recordObj.knight ? yearForm(recordObj) : knightForm()}</section></div>`;
 }
 
 function yearForm(recordObj) {
   const years = Object.values(recordObj.years).sort((first, second) => second.year - first.year);
   const suggestedYear = years.length && years[0].year < 9999 ? years[0].year + 1 : '';
-  const previousYears = years.length ? '<label class="field"><span>Previous years</span><select id="saved-years">' + option('', '', 'Choose a year') +
-    years.map((year) => option(String(year.year), '', year.year + (phaseProgress(year) === phaseSteps.length ? ' · Complete' : ' · In progress'))).join('') + '</select></label>' : '';
+  const previousYears = years.length ? `<label class="field"><span>Previous years</span><select id="saved-years">${option('', '', 'Choose a year')}${years.map((year) => option(String(year.year), '', year.year + (phaseProgress(year) === phaseSteps.length ? ' · Complete' : ' · In progress'))).join('')}</select></label>` : '';
   const modes = [
     ['yearly','I attended','Yearly Event'],
     ['missed','I missed the year','Summer Solo, then Yearly Event']
   ];
-  return '<form data-form="begin-year" class="form-stack">' +
-    previousYears + '<div><label class="field"><span>Campaign year</span>' +
-    '<input class="input" id="campaign-year" type="text" name="year" inputmode="numeric" pattern="0*[1-9][0-9]*" maxlength="4" placeholder="485" value="' +
-    suggestedYear + '" aria-describedby="campaign-year-warning" required></label>' +
-    '<p class="error hint" id="campaign-year-warning" role="status"></p></div>' +
-    '<fieldset><legend>Were you part of the year’s adventures?</legend><div class="radio-pair">' +
-    modes.map(([id, label, hint], index) => '<label class="option"><input type="radio" name="mode" value="' + id + '"' + (index === 0 ? ' checked' : '') +
-      '><span class="option-text">' + h(label) + '<small>' + h(hint) + '</small></span></label>').join('') +
-    '</div></fieldset><p class="error" data-form-error role="alert" hidden></p><button class="button wide" type="submit">Open the year</button></form>';
+  const attendanceOptions = modes.map(([idStr, labelStr, hintStr], index) => `
+    <label class="option">
+      <input type="radio" name="mode" value="${idStr}"${index === 0 ? ' checked' : ''}>
+      <span class="option-text">${h(labelStr)}<small>${h(hintStr)}</small></span>
+    </label>`).join('');
+
+  return `
+    <form data-form="begin-year" class="form-stack">
+      ${previousYears}
+      <div>
+        <label class="field">
+          <span>Campaign year</span>
+          <input class="input" id="campaign-year" type="text" name="year" inputmode="numeric" pattern="0*[1-9][0-9]*"
+            maxlength="4" placeholder="485" value="${suggestedYear}" aria-describedby="campaign-year-warning" required>
+        </label>
+        <p class="error hint" id="campaign-year-warning" role="status"></p>
+      </div>
+      <fieldset>
+        <legend>Were you part of the year’s adventures?</legend>
+        <div class="radio-pair">${attendanceOptions}</div>
+      </fieldset>
+      <p class="error" data-form-error role="alert" hidden></p>
+      <button class="button wide" type="submit">Open the year</button>
+    </form>`;
 }

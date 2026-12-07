@@ -37,11 +37,12 @@
 
     const showLocalNavigation = isDebugMode();
     document.getElementById('site-nav').innerHTML = `
-      ${showLocalNavigation ? '<a href="#tables" data-view="tables">Table Index</a>' : ''}
+      ${showLocalNavigation ? `<a href="#tables" data-view="tables">Table Index</a>` : ''}
       <a href="#knight" data-view="knight">Knight Sheet</a>
       <a href="#play" data-view="play">Play</a>
       <a href="#reference" data-view="reference">Reference</a>
-      ${showLocalNavigation ? '<a href="#sandbox" data-view="sandbox">Sandbox</a>' : ''}`
+      ${showLocalNavigation ? `<a href="#sandbox" data-view="sandbox">Sandbox</a>` : ''}
+    `;
   </script>
   <script type="module" src="./js/app.mjs"></script>
 </body>

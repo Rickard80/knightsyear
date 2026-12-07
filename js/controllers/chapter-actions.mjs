@@ -1,3 +1,5 @@
+import { PHASE_ROLL } from '../domain/campaign-options.mjs';
+import { CHAPTER_ACTION } from './chapter-action-names.mjs';
 import { tables } from '../domain/tables.mjs';
 import { records, resolveChapter, setHeirScore, setScore } from '../domain/playbook.mjs';
 import { extraAgingRolls } from '../domain/phase-changes.mjs';
@@ -10,25 +12,25 @@ export function applyChapterAction({ record:recordObj, year:yearObj, detail:deta
   const group = yearObj.groups[groupIndex];
   const chapter = group.chapters[index];
   switch (detailObj.action) {
-    case 'score':
-      saveChapterScore(recordObj, chapter, detailObj);
+    case CHAPTER_ACTION.Score:
+      saveChapterScore({ record:recordObj, chapter, score:detailObj });
       trace('ability saved', { ...scopeObj, ability:detailObj.name, value:detailObj.value });
       break;
-    case 'stage':
+    case CHAPTER_ACTION.Stage:
       chapter.pending = detailObj.submission;
       trace('result awaiting details', { ...scopeObj, submission:detailObj.submission, ...detailObj.outcome });
       break;
-    case 'clear-pending':
+    case CHAPTER_ACTION.ClearPending:
       delete chapter.pending;
       trace('result entry reopened', scopeObj);
       break;
-    case 'resolve':
+    case CHAPTER_ACTION.Resolve:
       recordResult({ record:recordObj, year:yearObj, group, index, detail:detailObj, scope:scopeObj });
       break;
   }
 }
 
-function saveChapterScore(recordObj, chapterObj, { name: nameStr, value }, excludeSourceStr) {
+function saveChapterScore({ record:recordObj, chapter:chapterObj, score:{ name:nameStr, value }, excludeSource:excludeSourceStr }) {
   const saveScore = chapterObj.context.beneficiary === 'Heir' ? setHeirScore : setScore;
   saveScore(recordObj, nameStr, value, excludeSourceStr);
 }
@@ -38,11 +40,12 @@ function recordResult({ record:recordObj, year:yearObj, group:groupObj, index, d
   const previous = chapter.resolved;
   const { submission, resolution } = detailObj;
   const result = resolveChapter({ group:groupObj, index, knight:recordObj.knight, submission, resolution });
-  for (const score of detailObj.scores || []) saveChapterScore(recordObj, chapter, score, chapter.idempotencyKey + ':effect:');
+  const excludeSource = `${chapter.idempotencyKey}:effect:`;
+  for (const score of detailObj.scores || []) saveChapterScore({ record:recordObj, chapter, score, excludeSource });
   if (previous !== result) {
     reopenEventEntry(yearObj);
     updateAgingEntry(recordObj, yearObj);
-    reopenPendingEntry(recordObj, yearObj, 'family', 'affair');
+    reopenPendingEntry({ record:recordObj, year:yearObj, step:'family', roll:PHASE_ROLL.Affair });
   }
   clearObsoleteChecks(recordObj);
   const follow = groupObj.chapters[index + 1];
@@ -62,10 +65,10 @@ function updateAgingEntry(recordObj, yearObj) {
     const active = new Set(extra.map(({ id }) => id));
     aging.results = aging.results.filter(({ id }) => id === 'age' || active.has(id));
   }
-  if (extra.length) reopenPendingEntry(recordObj, yearObj, 'aging', 'aging');
+  if (extra.length) reopenPendingEntry({ record:recordObj, year:yearObj, step:PHASE_ROLL.Aging, roll:PHASE_ROLL.Aging });
 }
 
-function reopenPendingEntry(recordObj, yearObj, stepStr, groupStr) {
+function reopenPendingEntry({ record:recordObj, year:yearObj, step:stepStr, roll:groupStr }) {
   const { complete, note } = phaseEntry(yearObj, stepStr);
   if (complete && isPhaseRollPending(recordObj, yearObj, groupStr)) {
     const activeStep = currentPhaseStep(yearObj).id;

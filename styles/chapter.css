@@ -213,9 +213,13 @@
   display: none;
 }
 
-.roll-notice[data-consequence] {
-  display: block;
-  margin: var(--space-sm) auto 0;
+[data-consequence] {
+  display: grid;
+  gap: var(--space-md);
+
+  & > .notice {
+    margin-block: 0;
+  }
 }
 
 .award-grid {

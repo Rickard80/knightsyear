@@ -28,8 +28,8 @@ export function outcomeMarkup(entryObj) {
       losses.length && 'On a loss, ' + losses.join(', ')].filter(Boolean);
   });
   const effects = entryObj.effects.map(describeEffect).filter((effect) => effect !== entryObj.text);
-  return h(outcomeText(entryObj)) + (effects.length ? '<small class="hint">' + h(effects.join(' · ')) + '</small>' : '') +
-    (checkText.length ? '<small class="hint">Experience checks · ' + h(checkText.join(' · ')) + '</small>' : '') +
-    (follow.length ? '<small class="hint">Follow ' + follow.join(', ') + '</small>' : '') +
-    (conditions.length ? '<small class="hint">' + conditions.join('. ') + '</small>' : '');
+  return h(outcomeText(entryObj)) + (effects.length ? `<small class="hint">${h(effects.join(' · '))}</small>` : '') +
+    (checkText.length ? `<small class="hint">Experience checks · ${h(checkText.join(' · '))}</small>` : '') +
+    (follow.length ? `<small class="hint">Follow ${follow.join(', ')}</small>` : '') +
+    (conditions.length ? `<small class="hint">${conditions.join('. ')}</small>` : '');
 }

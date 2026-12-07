@@ -1,3 +1,5 @@
+import { savedRollFieldValue } from '../platform/form-controls.mjs';
+import { PHASE_ROLL } from '../domain/campaign-options.mjs';
 import { addHouseholdSkill, removeHouseholdSkill } from '../domain/household-skills.mjs';
 import { householdFields, rollFields, saveHouseholdFields, saveRollFields, spouseId } from '../domain/phase-rolls.mjs';
 import { emptyHousehold, householdSkillMarkup, personMarkup, personSummary } from '../views/household-markup.mjs';
@@ -33,12 +35,12 @@ export function updateHouseholdField(recordObj, yearObj, field) {
   const id = person.dataset.person;
   const isSkill = Boolean(field.closest('[data-household-skill]'));
   if ((isSkill || id === spouseId) && !field.validity.valid && !field.validity.valueMissing) return false;
-  const value = field.type === 'checkbox' ? (field.checked ? 'on' : '') : field.value;
+  const value = savedRollFieldValue(field);
   const fields = { ...householdFields(recordObj, yearObj), [field.name]:value };
   saveHouseholdFields(recordObj, yearObj, fields);
   if (field.name === 'spouse:gender') recordObj.knight.spouseGender = value;
   if (field.name === 'spouse:birth') {
-    if (yearObj) saveRollFields(yearObj, 'marriage', { ...rollFields(recordObj, yearObj, 'marriage'), spouseBirth:value });
+    if (yearObj) saveRollFields(yearObj, PHASE_ROLL.Marriage, { ...rollFields(recordObj, yearObj, PHASE_ROLL.Marriage), spouseBirth:value });
     else recordObj.knight.spouseBirth = value;
   }
   if (isSkill) return true;
@@ -62,7 +64,7 @@ export function editHouseholdSkills(recordObj, yearObj, button) {
   } else {
     const skill = addHouseholdSkill(fields, personId, { id:crypto.randomUUID() });
     const list = editor.querySelector('[data-household-skill-list]');
-    list.insertAdjacentHTML('beforeend', householdSkillMarkup(skill, button.form.dataset.roll === 'advancement'));
+    list.insertAdjacentHTML('beforeend', householdSkillMarkup(skill, button.form.dataset.roll === PHASE_ROLL.Advancement));
     list.lastElementChild.querySelector('input').focus();
   }
   saveHouseholdFields(recordObj, yearObj, fields);
