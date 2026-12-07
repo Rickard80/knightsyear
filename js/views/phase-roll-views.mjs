@@ -24,11 +24,11 @@ export function phaseActivity(recordObj, yearObj, stepStr) {
 function experienceForm(recordObj, yearObj) {
   const notice = noMarksNotice(yearObj);
   const checks = experienceChecks(yearObj);
-  if (!checks.length) return notice || `<p class="phase-activity">No experience checks have been recorded in Events for this year. Roll for your skills in Roll20 or in Discord.</p>`;
+  if (!checks.length) return notice || `<p class="stack prose-width text-start">No experience checks have been recorded in Events for this year. Roll for your skills in Roll20 or in Discord.</p>`;
   const fields = rollFields(recordObj, yearObj, PHASE_ROLL.Experience);
   const rows = checks.map(({ id, name, kind, beneficiary, sources }) => {
     const label = beneficiary ? beneficiary + ' · ' + name : name;
-    return `<label class="phase-score-row"><span><strong>${h(label)}</strong><small>${h([kind, ...sources].join(' · '))}</small></span><input class="input" type="number" name="${h(id)}" aria-label="Current score for ${h(label)}" ${scoreRange} value="${h(fields[id])}"></label>`;
+    return `<label class="phase-score-row"><span><strong>${h(label)}</strong><small>${h([kind, ...sources].join(' · '))}</small></span><input type="number" name="${h(id)}" aria-label="Current score for ${h(label)}" ${scoreRange} value="${h(fields[id])}"></label>`;
   }).join('');
   return notice + rollForm({
     record:recordObj, year:yearObj, group:PHASE_ROLL.Experience, action:'Roll experience',
@@ -42,7 +42,7 @@ function noMarksNotice(yearObj) {
     const chapterIndex = group.chapters.findIndex((chapter) =>
       chapter.id === '39' && !chapter.context.beneficiary && chapter.resolved?.text === NO_TRAINING_RESULT);
     if (chapterIndex < 0) continue;
-    return `<p class="notice phase-activity">The knight receives no marks this year. <button class="text-button" type="button" data-group="${groupIndex}" data-chapter="${chapterIndex}">Bad Fortune · ${h(NO_TRAINING_RESULT)}</button></p>`;
+    return `<p class="notice stack prose-width text-start">The knight receives no marks this year. <button class="text-button" type="button" data-group="${groupIndex}" data-chapter="${chapterIndex}">Bad Fortune · ${h(NO_TRAINING_RESULT)}</button></p>`;
   }
   return '';
 }
@@ -50,15 +50,15 @@ function noMarksNotice(yearObj) {
 function agingForm(recordObj, yearObj) {
   const age = ageInYear(recordObj.knight?.birthYear, yearObj.year);
   if (age === undefined) {
-    return `<form class="phase-activity" data-form="aging-birth-year"><div class="phase-instructions"><p>${h(knightAgeText(age))}</p></div><div class="aging-birth-row">${numberField({ label:'Birth year', name:'birth', value:'', attributes:birthRange(yearObj.year) })}<button class="button" type="submit">Update</button></div></form>`;
+    return `<form class="stack prose-width text-start" data-form="aging-birth-year"><div class="prose-width phase-instructions"><p>${h(knightAgeText(age))}</p></div><div class="aging-birth-row">${numberField({ label:'Birth year', name:'birth', value:'', attributes:birthRange(yearObj.year) })}<button class="button" type="submit">Update</button></div></form>`;
   }
   const hasResult = phaseRollResults(recordObj, yearObj, PHASE_ROLL.Aging).length > 0;
   const extraRollCount = extraAgingRolls(yearObj).length;
   return `${rollForm({
     record:recordObj, year:yearObj, group:PHASE_ROLL.Aging, action:'Roll aging',
     hideButton:!isPhaseRollPending(recordObj, yearObj, PHASE_ROLL.Aging),
-    fields:hasResult && !extraRollCount ? '' : `<div class="phase-instructions"><p>${h(knightAgeText(age, extraRollCount))}</p></div>`
-  })}<section class="phase-activity result-box" data-aging-scores>${agingScoreFields(recordObj, yearObj)}</section>`;
+    fields:hasResult && !extraRollCount ? '' : `<div class="prose-width phase-instructions"><p>${h(knightAgeText(age, extraRollCount))}</p></div>`
+  })}<section class="result-box prose-width text-start" data-aging-scores>${agingScoreFields(recordObj, yearObj)}</section>`;
 }
 
 function knightAgeText(age, extraRollCount = 0) {
@@ -79,7 +79,7 @@ export function agingScoreFields(recordObj, yearObj) {
   const rows = [...losses].map(([label, loss]) => {
     const after = scores[label];
     if (after === undefined) {
-      return `<label class="phase-score-row"><strong>${h(label)} before aging</strong><input class="input" type="number" name="${h(label)}" ${scoreRange} form="phase-entry-aging" required></label>`;
+      return `<label class="phase-score-row"><strong>${h(label)} before aging</strong><input type="number" name="${h(label)}" ${scoreRange} form="phase-entry-aging" required></label>`;
     }
     return `<div class="phase-score-row"><strong>${h(label)}</strong><span>${h(after + loss)} → ${h(after)}</span></div>`;
   }).join('');
@@ -91,11 +91,11 @@ function householdActivity(recordObj, yearObj) {
     record:recordObj, year:yearObj, group:PHASE_ROLL.Household, action:'Roll survival',
     hideButton:!isPhaseRollPending(recordObj, yearObj, PHASE_ROLL.Household),
     secondaryAction:addHouseholdButton,
-    fields:`<p>Add your household members and employees, then roll for their survival. Enter spouse details here when married.</p><div class="phase-person-list" data-household-list>${householdList(recordObj, yearObj)}</div>`
+    fields:`<p>Add your household members and employees, then roll for their survival. Enter spouse details here when married.</p><div class="stack" data-household-list>${householdList(recordObj, yearObj)}</div>`
   });
-  const advancement = `<div class="phase-activity" data-household-advancement>${householdAdvancement(recordObj, yearObj)}</div>`;
+  const advancement = `<div class="stack prose-width text-start" data-household-advancement>${householdAdvancement(recordObj, yearObj)}</div>`;
   return `<household-editor>
-    <ul class="accordion-list phase-activities household-workflow">${phaseAccordionSection('Roster', roster, true)}${phaseAccordionSection('Advancement', advancement)}</ul>
+    <ul class="accordion-list household-workflow prose-width text-start">${phaseAccordionSection('Roster', roster, true)}${phaseAccordionSection('Advancement', advancement)}</ul>
   </household-editor>`;
 }
 
@@ -106,10 +106,10 @@ function familyActivity(recordObj, yearObj) {
   const rollLabelStr = marriageRollLabel(marriage.status);
 
   return `
-    <family-rolls class="phase-activities">
+    <family-rolls>
       <p>Ask the GM about this year’s family event.</p>
       ${marriageForm(recordObj, yearObj, marriage)}
-      <div class="phase-roll-actions family-roll-actions">
+      <div class="actions align-stretch">
         ${marriageRollButton(recordObj, yearObj, rollLabelStr)}
       </div>
       ${affairSectionMarkup}
@@ -117,12 +117,12 @@ function familyActivity(recordObj, yearObj) {
 }
 
 function phaseAccordionSection(titleStr, bodyStr, isOpen = false) {
-  return `<li><details${isOpen ? ' open' : ''}><summary><h2>${h(titleStr)}</h2></summary><div class="sheet-section-body">${bodyStr}</div></details></li>`;
+  return `<li><details${isOpen ? ' open' : ''}><summary><h2>${h(titleStr)}</h2></summary><div class="accordion-body">${bodyStr}</div></details></li>`;
 }
 
 function affairSection(recordObj, yearObj) {
   const [result] = phaseRollResults(recordObj, yearObj, PHASE_ROLL.Affair);
-  if (result?.ended) return `<li><div class="phase-roll-output">${rollOutput(recordObj, yearObj, PHASE_ROLL.Affair)}</div></li>`;
+  if (result?.ended) return `<li><div data-roll-output>${rollOutput(recordObj, yearObj, PHASE_ROLL.Affair)}</div></li>`;
   if (!result && !isPhaseRollPending(recordObj, yearObj, PHASE_ROLL.Affair)) return '';
   return phaseAccordionSection('Affair', rollForm({
     record:recordObj, year:yearObj, group:PHASE_ROLL.Affair, action:'Roll Affair', disableButton:!!result,
@@ -160,7 +160,7 @@ function marriageForm(recordObj, yearObj, fieldsObj) {
   const pregnancyNotice = canGiveBirth ? '' : `<p data-marriage-notice${hiddenAttribute(!isMarried)}>${h(notice)}</p>`;
   const controls = `
     ${pregnancyNotice}
-    <div class="family-marriage-fields"${hiddenAttribute(hasResult)}>
+    <div class="stack" data-marriage-controls${hiddenAttribute(hasResult)}>
       <div class="family-marriage-row">
         ${statusField}
         <fieldset data-marriage-fields="${MARRIAGE_STATUS.Unwed}"${disabledAttribute(isMarried)}>
@@ -170,12 +170,12 @@ function marriageForm(recordObj, yearObj, fieldsObj) {
           ${birthField}
         </fieldset>
       </div>
-      <fieldset class="family-marriage-checks" data-marriage-fields="${MARRIAGE_STATUS.Married}"${canGiveBirth ? '' : ' data-pregnancy-unavailable'}${disabledAttribute(!showPregnancyOptions)}>
+      <fieldset class="family-marriage-checks wrap" data-marriage-fields="${MARRIAGE_STATUS.Married}"${canGiveBirth ? '' : ' data-pregnancy-unavailable'}${disabledAttribute(!showPregnancyOptions)}>
         ${checkbox('Gave birth last year', 'birthLastYear', fieldsObj.birthLastYear === 'on')}
         ${checkbox('Would be the first child', 'firstChild', fieldsObj.firstChild === 'on')}
       </fieldset>
     </div>
-    <div class="family-marriage-help" data-marriage-help${hiddenAttribute(isMarried || hasResult)}>
+    <div data-marriage-help${hiddenAttribute(isMarried || hasResult)}>
       <p>On success, tell the GM.</p>
       <p>On failure, may marry a commoner for 10 Glory and a £1d6 dowry.</p>
     </div>`;
@@ -200,8 +200,8 @@ export function householdAdvancement(recordObj, yearObj) {
   const awaitingSurvival = isPhaseRollPending(recordObj, yearObj, PHASE_ROLL.Household);
   const people = survivingHousehold(recordObj, yearObj);
   if (awaitingSurvival || !people.length) {
-    return (awaitingSurvival ? `<p class="caption">Roll survival to advance the survivors’ skills.</p>`
-      : `<p class="caption">No household members are eligible for advancement.</p>`) + rollOutput(recordObj, yearObj, PHASE_ROLL.Advancement);
+    return (awaitingSurvival ? `<p class="muted text-small">Roll survival to advance the survivors’ skills.</p>`
+      : `<p class="muted text-small">No household members are eligible for advancement.</p>`) + rollOutput(recordObj, yearObj, PHASE_ROLL.Advancement);
   }
   const fields = householdFields(recordObj, yearObj);
   const rolled = new Set(phaseRollResults(recordObj, yearObj, PHASE_ROLL.Advancement).map(({ id }) => id));
@@ -212,7 +212,7 @@ export function householdAdvancement(recordObj, yearObj) {
   return rollForm({
     record:recordObj, year:yearObj, group:PHASE_ROLL.Advancement, action:'Roll advancement',
     hideButton:!isPhaseRollPending(recordObj, yearObj, PHASE_ROLL.Advancement),
-    fields:`<p>Add key skills or Passions for the surviving members. Scores below 15 improve automatically. Scores of 15–19 improve on a 6 on 1d6. Scores of 20 or more improve on a 20 on 1d20.</p><div class="phase-person-list">${rows}</div>`
+    fields:`<p>Add key skills or Passions for the surviving members. Scores below 15 improve automatically. Scores of 15–19 improve on a 6 on 1d6. Scores of 20 or more improve on a 20 on 1d20.</p><div class="stack">${rows}</div>`
   });
 }
 
@@ -234,8 +234,8 @@ function economyMarkup(recordObj, yearObj) {
     const value = unit === 'd' ? Math.abs(amount) + 'd' : '£' + Math.abs(amount);
     return (amount < 0 ? '−' : amount > 0 ? '+' : '') + value;
   });
-  return `<div class="phase-activity phase-economy">${current.length ? accordion('This year’s equipment and money',
-      (net.length ? `<p class="caption">Net cash change ${h(net.join(' · '))}</p>` : '') + changeList(current), '', true) :
+  return `<div class="phase-economy stack prose-width text-start">${current.length ? accordion('This year’s equipment and money',
+      (net.length ? `<p class="muted text-small">Net cash change ${h(net.join(' · '))}</p>` : '') + changeList(current), '', true) :
       `<p>No equipment or money changes recorded this year.</p>`}</div>`;
 }
 
@@ -259,22 +259,22 @@ function rollForm({ record:recordObj, year:yearObj, group:groupStr, action:actio
   const isRollDisabled = hideButton || disableButton;
   const rollButton = `<button class="button" type="submit"${householdRollAttribute}${disabledAttribute(isRollDisabled)}>${h(actionStr)}</button>`;
   const actions = formId ? '' : `
-    <div class="phase-roll-actions" data-roll-actions>
+    <div class="actions align-stretch" data-roll-actions>
       ${secondaryAction}
       ${rollButton}
     </div>`;
   const formIdAttribute = formId ? ` id="${h(formId)}"` : '';
   return `
-    <form class="phase-activity phase-roll" data-form="phase-roll" data-roll="${groupStr}"${formIdAttribute} novalidate>
+    <form class="stack prose-width text-start" data-form="phase-roll" data-roll="${groupStr}"${formIdAttribute} novalidate>
       ${fieldsStr}
       ${actions}
       <p class="error" data-form-error role="alert" hidden></p>
-      <div class="phase-roll-output" data-roll-output aria-live="polite">${rollOutput(recordObj, yearObj, groupStr)}</div>
+      <div data-roll-output aria-live="polite">${rollOutput(recordObj, yearObj, groupStr)}</div>
     </form>`;
 }
 
 function accordion(titleStr, bodyStr, nameStr = '', isOpen = false) {
-  return `<details class="phase-accordion"${nameStr ? ' name="' + h(nameStr) + '"' : ''}${isOpen ? ' open' : ''}><summary>${h(titleStr)}</summary><div class="phase-accordion-body">${bodyStr}</div></details>`;
+  return `<details class="phase-accordion"${nameStr ? ' name="' + h(nameStr) + '"' : ''}${isOpen ? ' open' : ''}><summary>${h(titleStr)}</summary><div class="details-body">${bodyStr}</div></details>`;
 }
 
 function birthRange(year) {

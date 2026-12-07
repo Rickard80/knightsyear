@@ -1,6 +1,10 @@
 .home-spread {
   display: grid;
   justify-items: center;
+
+  & > header h1 {
+    font-size: var(--font-size-display);
+  }
 }
 
 .setup {
@@ -39,14 +43,14 @@
   justify-self: end;
   width: min(100%, 13rem);
   padding: var(--space-sm);
-  border-radius: var(--space-sm);
+  border-radius: var(--radius-md);
   background: var(--canvas-wash);
 
   & .kicker {
     text-align: center;
   }
 
-  & .caption {
+  & .progress-count {
     margin: var(--space-xs) 0 var(--space-sm);
     text-align: center;
   }
@@ -80,7 +84,7 @@
     width: 100%;
     padding: var(--space-sm);
     border: 0;
-    border-radius: var(--space-sm);
+    border-radius: var(--radius-md);
     background: none;
     color: var(--ink);
     font-size: var(--font-size-sm);
@@ -118,7 +122,7 @@
     padding: var(--space-sm) var(--space-md) var(--space-md);
   }
 
-  .phase-steps, .phase-rail-switch {
+  .phase-steps {
     display: none;
   }
 
@@ -127,33 +131,17 @@
   }
 }
 
-.rail-number {
-  color: var(--muted);
-  font: var(--font-size-xs)/1 var(--mono);
-}
-
 .rail-check {
   margin-inline-start: auto;
   color: var(--accent-hover);
 }
 
-.rail-reference {
-  padding-inline: var(--space-sm);
-  font-size: var(--font-size-sm);
-}
-
 .phase-focus {
   position: relative;
-  width: min(100%, var(--reading));
-  margin-inline: auto;
   isolation: isolate;
-
 }
 
 .phase-instructions {
-  width: min(100%, var(--prose-width));
-  margin: 0 auto;
-
   & h3 {
     margin-top: var(--space-lg);
   }
@@ -166,28 +154,19 @@
 
 .training-options {
   width: fit-content;
-  text-align: left;
+  text-align: start;
 }
 
 .training-options li + li {
   margin-top: var(--space-sm);
 }
 
-.phase-entry {
-  width: min(100%, 30rem);
-  margin: var(--space-lg) auto;
-}
-
 .phase-notes {
   margin-bottom: var(--space-md);
   text-align: start;
 
-  & h2 {
-    font-size: var(--font-size-xl);
-  }
-
   & p {
-    border-radius: var(--space-xs);
+    border-radius: var(--radius-sm);
     cursor: text;
     overflow-wrap: anywhere;
     white-space: pre-wrap;
@@ -197,10 +176,6 @@
   & p:hover {
     background: var(--surface);
   }
-}
-
-.phase-note-dialog {
-  text-align: start;
 }
 
 .phase-tables {
@@ -218,7 +193,7 @@
     padding: 0 0 var(--space-sm);
     color: var(--muted);
     font-size: var(--font-size-sm);
-    text-align: left;
+    text-align: start;
   }
 }
 
@@ -274,50 +249,20 @@
   letter-spacing: normal;
 }
 
-.event-log, .chapter-history {
-  width: min(100%, 35rem);
-}
-
 .event-log {
   text-align: start;
-}
 
-.chapter-history ul {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-}
+  &:not(.prose-width) {
+    width: min(100%, 35rem);
+  }
 
-.event-log details + details {
-  margin-top: var(--space-xs);
-}
-
-.phase-view {
-  display: block;
-}
-
-.phase-play .phase-entry {
-  margin-block: var(--space-md);
-}
-
-.phase-activity, .phase-activities, .discord-recap {
-  width: min(100%, var(--prose-width));
-  margin-inline: auto;
-  text-align: start;
-}
-
-.phase-activity {
-  display: grid;
-  gap: var(--space-sm);
-
-  & fieldset p {
-    margin: 0;
+  & details + details {
+    margin-top: var(--space-xs);
   }
 }
 
-.phase-activities, .phase-person-list, .discord-recap {
-  display: grid;
-  gap: var(--space-sm);
+.notice.prose-width {
+  width: min(100%, var(--prose-width));
 }
 
 @media (width > 57rem) and (pointer: fine) {
@@ -325,7 +270,7 @@
     padding-block-end: var(--space-md);
   }
 
-  .phase-score-list, .phase-roll-output, .phase-economy .phase-accordion-body {
+  .phase-score-list, [data-roll-output], .phase-economy .details-body {
     max-block-size: 13rem;
     overflow: auto;
     scrollbar-width: thin;
@@ -355,7 +300,7 @@
   padding: var(--space-xs) 0;
 
   & > span {
-    text-align: right;
+    text-align: end;
   }
 }
 
@@ -372,7 +317,7 @@
 
   & li {
     padding: var(--space-sm) var(--space-md);
-    border-radius: var(--space-xs);
+    border-radius: var(--radius-sm);
     background: var(--panel);
     overflow-wrap: anywhere;
   }
@@ -397,31 +342,15 @@
   color: var(--muted);
 }
 
-.phase-roll-actions {
-  display: flex;
-  justify-content: flex-end;
-  flex-wrap: wrap;
-  gap: var(--space-sm);
-  margin-top: var(--space-md);
-}
-
-[data-roll="aging"] [data-roll-actions]:has(button:disabled),
-[data-roll="advancement"] [data-roll-actions]:has(button:disabled) {
+:is([data-roll="aging"], [data-roll="advancement"]) [data-roll-actions]:has(button:disabled) {
   display: none;
 }
 
-.phase-roll-output:empty {
+[data-roll-output]:empty {
   display: none;
 }
 
-.phase-economy h3 {
-  margin: var(--space-sm) 0;
-}
-
-.discord-message {
-  display: grid;
-  gap: var(--space-sm);
-
+[data-discord-message] {
   .discord-recap > & {
     padding: var(--space-md);
   }
@@ -436,10 +365,6 @@
 }
 
 .discord-message-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
   gap: var(--space-xs) var(--space-sm);
 
   & label {

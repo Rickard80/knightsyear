@@ -1,6 +1,9 @@
-.family-marriage-fields {
+family-rolls {
   display: grid;
   gap: var(--space-sm);
+  width: min(100%, var(--prose-width));
+  margin-inline: auto;
+  text-align: start;
 }
 
 .family-marriage-row {
@@ -11,12 +14,10 @@
 }
 
 .family-marriage-checks {
-  display: flex;
-  flex-wrap: wrap;
   gap: var(--space-xs) var(--space-md);
 }
 
-.family-marriage-help > p {
+[data-marriage-help] > p {
   margin: 0;
 }
 
@@ -27,6 +28,6 @@
 
 /* Inactive fields must stay out of form validation and submission. */
 [data-marriage-fields]:disabled,
-.family-roll-actions:has(button:disabled) {
+family-rolls > .actions:has(> button:disabled) {
   display: none;
 }

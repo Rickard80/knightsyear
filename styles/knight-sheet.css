@@ -1,24 +1,19 @@
-.sheet-section-body {
-  padding: 0 var(--space-sm) var(--space-md);
-
-  & > h3 {
-    margin: var(--space-md) 0 var(--space-sm);
-  }
+.sheet-accordion .accordion-body > h3 {
+  margin: var(--space-md) 0 var(--space-sm);
 }
 
-.sheet-score {
+.sheet-accordion [data-sheet-score] {
   max-width: var(--number-field-width);
 }
 
-.household-list {
-  display: grid;
+.sheet-year-switch {
+  margin: var(--space-md);
 }
 
 .stat-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0,1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-sm);
-  text-align: center;
 
   & strong {
     display: block;
@@ -30,9 +25,4 @@
 .inline-check {
   display: flex;
   gap: var(--space-sm);
-  align-items: center;
-}
-
-.history-result, .break-text {
-  overflow-wrap: anywhere;
 }

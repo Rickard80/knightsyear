@@ -1,4 +1,4 @@
-.cover {
+page-cover {
   display: grid;
   justify-items: center;
   gap: var(--space-sm);
@@ -8,13 +8,17 @@
   & > .folio-ornament {
     margin-bottom: var(--space-xs);
   }
+
+  & > h1 {
+    font-size: var(--cover-title-size, var(--font-size-title));
+  }
 }
 
 .year-cover-heading {
   margin-bottom: var(--space-lg);
   text-align: center;
 
-  & .cover {
+  & > page-cover {
     margin-bottom: var(--space-sm);
   }
 }
@@ -22,73 +26,41 @@
 :is(.folio-ornament, .folio-seal) {
   background: #e6dfca url("../assets/folio-ornaments.jpg") no-repeat 0% 0% / 300% 300%;
 
-  &[data-motif="birds"] {
+  &:is([data-motif="birds"], [data-motif="goblet"]) {
     background-position: 50% 0%;
   }
 
-  &[data-motif="stag"] {
+  &:is([data-motif="stag"], [data-motif="tower"]) {
     background-position: 100% 0%;
   }
 
-  &[data-motif="rider"] {
+  &:is([data-motif="rider"], [data-motif="lances"]) {
     background-position: 0% 50%;
   }
 
-  &[data-motif="rosette"] {
+  &:is([data-motif="rosette"], [data-motif="rings"]) {
     background-position: 50% 50%;
   }
 
-  &[data-motif="hounds"] {
+  &:is([data-motif="hounds"], [data-motif="broken"]) {
     background-position: 100% 50%;
   }
 
-  &[data-motif="cross"] {
+  &:is([data-motif="cross"], [data-motif="coins"]) {
     background-position: 0% 100%;
   }
 
-  &[data-motif="arch"] {
+  &:is([data-motif="arch"], [data-motif="scroll"]) {
     background-position: 50% 100%;
   }
 
-  &[data-motif="serpent"] {
+  &:is([data-motif="serpent"], [data-motif="spurs"]) {
     background-position: 100% 100%;
   }
 
   &:is([data-motif="comet"], [data-motif="goblet"], [data-motif="tower"], [data-motif="lances"],
     [data-motif="rings"], [data-motif="broken"], [data-motif="coins"], [data-motif="scroll"], [data-motif="spurs"]) {
     background-image: url("../assets/folio-ornaments-2.jpg");
-  }
-
-  &[data-motif="goblet"] {
-    background-position: 50% 0%;
-  }
-
-  &[data-motif="tower"] {
-    background-position: 100% 0%;
-  }
-
-  &[data-motif="lances"] {
-    background-position: 0% 50%;
-  }
-
-  &[data-motif="rings"] {
-    background-position: 50% 50%;
-  }
-
-  &[data-motif="broken"] {
-    background-position: 100% 50%;
-  }
-
-  &[data-motif="coins"] {
-    background-position: 0% 100%;
-  }
-
-  &[data-motif="scroll"] {
-    background-position: 50% 100%;
-  }
-
-  &[data-motif="spurs"] {
-    background-position: 100% 100%;
   }
 }
 
@@ -97,15 +69,15 @@
   flex: none;
   width: clamp(5rem, 10vw, 8rem);
   aspect-ratio: 1;
-  border-radius: var(--space-sm);
+  border-radius: var(--radius-md);
   box-shadow: 0 0 0 var(--space-xs) var(--surface),
     0 0 0 calc(var(--space-xs) + 1px) var(--line);
   position: relative;
 }
 
-.folio-ornament-mini {
+.folio-ornament.mini {
   width: 2rem;
-  border-radius: var(--space-xs);
+  border-radius: var(--radius-sm);
   box-shadow: none;
 }
 
@@ -117,10 +89,6 @@
   vertical-align: middle;
 }
 
-.setup-cover h1 {
-  font-size: var(--font-size-display);
-}
-
 .folio-seal {
   position: absolute;
   right: calc(-1 * var(--space-sm));
@@ -128,6 +96,6 @@
   width: 37%;
   aspect-ratio: 1;
   border: 2px solid var(--surface);
-  border-radius: var(--space-xs);
+  border-radius: var(--radius-sm);
   box-shadow: 0 0 0 1px var(--line);
 }

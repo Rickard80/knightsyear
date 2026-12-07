@@ -5,7 +5,7 @@ import { knightForm } from './knight-fields.mjs';
 export function setupView(recordObj, pageStr = 'play') {
   const isKnightSheet = pageStr === 'knight';
   const title = isKnightSheet ? 'Knight Sheet' : recordObj.knight ? 'Open a Campaign Year' : 'Winter Phase';
-  return `<div class="home-spread">${yearCoverMarkup({ title, page:pageStr, variant:'setup-cover' })}<section class="setup">${recordObj.knight ? yearForm(recordObj) : knightForm()}</section></div>`;
+  return `<div class="home-spread">${yearCoverMarkup({ title, page:pageStr })}<section class="setup">${recordObj.knight ? yearForm(recordObj) : knightForm()}</section></div>`;
 }
 
 function yearForm(recordObj) {
@@ -23,12 +23,12 @@ function yearForm(recordObj) {
     </label>`).join('');
 
   return `
-    <form data-form="begin-year" class="form-stack">
+    <form data-form="begin-year" class="stack">
       ${previousYears}
       <div>
         <label class="field">
           <span>Campaign year</span>
-          <input class="input" id="campaign-year" type="text" name="year" inputmode="numeric" pattern="0*[1-9][0-9]*"
+          <input id="campaign-year" type="text" name="year" inputmode="numeric" pattern="0*[1-9][0-9]*"
             maxlength="4" placeholder="485" value="${suggestedYear}" aria-describedby="campaign-year-warning" required>
         </label>
         <p class="error hint" id="campaign-year-warning" role="status"></p>

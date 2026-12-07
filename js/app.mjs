@@ -25,7 +25,7 @@ import { referenceHeader, referenceView, sandboxIndexView, sandboxTable } from '
 import { setupView } from './views/setup-view.mjs';
 
 const main = document.querySelector('main');
-const navLinks = [...document.querySelectorAll('.site-nav [data-view]')];
+const navLinks = [...document.querySelectorAll('#site-nav [data-view]')];
 const storageError = document.querySelector('#storage-error');
 const confirmDialog = document.querySelector('#confirm-dialog');
 const importInput = document.querySelector('#knight-import');
@@ -98,7 +98,7 @@ function renderSandbox(idStr) {
     `${heading('Event results')}<div class="event-log">${eventJournal(year)}</div>`;
   const abilities = totals(sandboxRecord, sandboxStartingScore).abilities;
   main.innerHTML = `
-    <section class="reference-detail" id="reference-detail" data-sandbox-reference="${h(idStr)}" aria-labelledby="reference-title">
+    <section class="reading-width surface" id="reference-detail" data-sandbox-reference="${h(idStr)}" aria-labelledby="reference-title">
       ${body}
     </section>
     ${sandboxTable(tableId)}
@@ -131,7 +131,7 @@ function renderEvents(yearObj) {
   const chapter = group?.chapters[chapterIndex];
   trace('chapter displayed', { ...chapterScope(yearObj, chapter),
     state:chapter?.pending ? 'awaiting details' : chapter?.resolved ? 'resolved' : chapter ? 'awaiting entry' : 'recap' });
-  const body = chapter ? `<section class="play-event"><div data-chapter-slot></div>${chapterHistory(yearObj)}</section>` :
+  const body = chapter ? `<section class="play-event surface"><div data-chapter-slot></div>${chapterHistory(yearObj)}</section>` :
     eventRecap(yearObj);
   main.innerHTML = phaseLayout(yearObj, body) + abilityDatalist(totals(record).abilities);
   if (chapter) mountChapter({ year:yearObj, group, chapter });
@@ -144,7 +144,6 @@ function mountChapter({ year:yearObj, group:groupObj, chapter:chapterObj, record
     return;
   }
   const content = document.createElement('book-chapter');
-  content.className = 'book-chapter';
   const challenge = chapterObj.id === '28' && chapterObj.step === 'outcome' ? challengeSetup(groupObj, yearObj.cursor[1]) : undefined;
   content.configure({ chapter:chapterObj, groupTitle:tables[groupObj.id].title, year:yearObj.year, knight:recordObj.knight,
     heading, startingScore, challenge,

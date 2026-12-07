@@ -122,7 +122,7 @@ export function updateRollOutput(recordObj, yearObj, form) {
     const isPending = isPhaseRollPending(recordObj, yearObj, group);
     familyButton.disabled = !isPending;
     const hasResult = Boolean(markup);
-    form.querySelector('.family-marriage-fields').hidden = hasResult;
+    form.querySelector('[data-marriage-controls]').hidden = hasResult;
     form.querySelector('[data-marriage-help]').hidden = hasResult || form.elements.status.value === MARRIAGE_STATUS.Married;
   }
   if (group === PHASE_ROLL.Aging || group === PHASE_ROLL.Advancement) {

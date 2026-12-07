@@ -21,7 +21,12 @@ customElements.define('dice-entry', DiceEntry);
 
 export function diceControlsMarkup({ digitalButton:digitalButtonStr, manualFields:manualFieldsStr, submit:submitStr,
   hints:hintsStr = NO_MARKUP }) {
-  return `<dice-entry class="roll-controls">${digitalButtonStr}<div class="dice-entry">${manualFieldsStr}${submitStr}</div>${hintsStr}</dice-entry>`;
+  return `
+    <dice-entry>
+      ${digitalButtonStr}
+      <div class="manual-roll wrap center">${manualFieldsStr}${submitStr}</div>
+      ${hintsStr}
+    </dice-entry>`;
 }
 
 export function tableDiceMarkup({ die, count, prefix:prefixStr, values:valuesArr, bonus, submit:submitStr }) {

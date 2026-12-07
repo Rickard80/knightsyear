@@ -530,7 +530,7 @@ test('Play offers an unmodified Yearly Event roll before the modified Saga Event
     assert.match(solo.innerHTML,/<p class="kicker"><a href="#tables\/summer">Table Solo<\/a> · <a[^>]*>Year 485<\/a><\/p>/);
     assert.match(yearly.innerHTML,/data-action="roll" data-prefix="face">Roll 1d20<\/button>/);
     assert.match(yearly.innerHTML,/name="face0" value=""/);
-    assert.match(yearly.innerHTML,/data-prefix="face">Roll 1d20<\/button><div class="dice-entry">.*data-submit-roll type="submit">Use entered roll/);
+    assert.match(yearly.innerHTML,/<dice-entry>\s*<button[^>]*data-prefix="face">Roll 1d20<\/button>\s*<div[^>]*>.*data-submit-roll type="submit">Use entered roll/);
     yearly.emit = (action, { submission, resolution }) => {
       assert.equal(action,'resolve');
       assert.equal(submission.tableBonus,0);
@@ -542,7 +542,7 @@ test('Play offers an unmodified Yearly Event roll before the modified Saga Event
     const component = chapter(1);
     assert.match(component.innerHTML,/<page-cover[^>]*><p class="kicker"><a href="#tables\/37">Table 37<\/a> · <a[^>]*>Year 485<\/a><\/p>/);
     assert.match(component.innerHTML,/Roll 1d20\+10/);
-    assert.match(component.innerHTML,/<p class="roll-modifier">\+10 · Landed<\/p>/);
+    assert.match(component.innerHTML,/<p[^>]*>\+10 · Landed<\/p>/);
     assert.doesNotMatch(component.innerHTML,/Table modifier|Preview|Copy for Discord/);
     const actions = [];
     component.emit = (action, data) => actions.push({action,...data});
@@ -754,7 +754,7 @@ test('Family Rolls uses the preceding year’s birth as a default and hides comp
   const skippedYear = beginYear(record,487,'yearly');
   const family = () => guideStepMarkup(next,stepById('family'),record);
   assert.match(family(),/name="birthLastYear" checked/);
-  assert.match(family(),/class="family-marriage-fields">/);
+  assert.match(family(),/data-marriage-controls>/);
   assert.doesNotMatch(family(),/Marriage details|<details/);
   assert.equal(rollFields(record,skippedYear,'marriage').birthLastYear,undefined);
   assert.doesNotMatch(family(),/Marriage and children/);
@@ -765,7 +765,7 @@ test('Family Rolls uses the preceding year’s birth as a default and hides comp
   assert.doesNotMatch(family(),/name="birthLastYear" checked/);
   rollPhase(record,next,'marriage',() => 5);
   assert.match(family(),/id="roll-marriage" form="family-marriage" disabled/);
-  assert.match(family(),/class="family-marriage-fields" hidden/);
+  assert.match(family(),/data-marriage-controls hidden/);
   assert.match(family(),/No birth this year/);
   assert.doesNotMatch(family(),/Special circumstance ·/);
   assert.match(family(),/data-form="phase-entry" data-step="family">/);
@@ -1011,7 +1011,7 @@ test('each shared household skill advances independently and only once per year'
   assert.throws(() => rollPhase(record,year,'advancement'),/Roll survival before advancing/);
   rollPhase(record,year,'household',() => 20);
   assert.match(play(),/name="a:skill:hunt:value" value="12"/);
-  assert.match(play(),/class="phase-person-list">/);
+  assert.match(play(),/<div[^>]*data-household-advancement>[\s\S]*?<div data-person="a">/);
   assert.doesNotMatch(play(),/Legacy skill/);
 
   const dice = [];
@@ -1030,7 +1030,7 @@ test('each shared household skill advances independently and only once per year'
   saveHouseholdFields(record,year,{
     ...householdFields(record,year), 'a:skill:new:label':'Awareness', 'a:skill:new:value':'2'
   });
-  assert.match(play(),/class="phase-person-list">/);
+  assert.match(play(),/<div[^>]*data-household-advancement>[\s\S]*?name="a:skill:new:value"/);
   rollPhase(record,year,'advancement',() => assert.fail('Only the new skill advances, automatically'));
   assert.deepEqual(householdSkills(householdFields(record,year),'a').map(({ value }) => value),['13','17','21','3']);
 });
@@ -1262,9 +1262,9 @@ test('the reference grids group Yearly Events and Summer Solo with their numbere
   assert.equal(buttons.length,references.length);
   const labels = new Map(buttons.map(([,id,label]) => [id,label]));
   assert.equal(labels.size,references.length);
-  assert.match(labels.get('34'),/data-motif="wheel"[^>]*><\/span><span class="reference-label"><span>Good Fortune<\/span><span class="reference-number">Table 34/);
-  assert.match(labels.get('yearly'),/data-motif="wheel"[^>]*><\/span><span class="reference-label"><span>Yearly Events<\/span><span class="reference-number">Events<\/span><\/span>$/);
-  assert.match(labels.get('summer'),/<span>Summer Solo<\/span><span class="reference-number">Solo<\/span>/);
+  assert.match(labels.get('34'),/data-motif="wheel"[^>]*><\/span><span[^>]*><span>Good Fortune<\/span><span[^>]*>Table 34/);
+  assert.match(labels.get('yearly'),/data-motif="wheel"[^>]*><\/span><span[^>]*><span>Yearly Events<\/span><span[^>]*>Events<\/span><\/span>$/);
+  assert.match(labels.get('summer'),/<span>Summer Solo<\/span><span[^>]*>Solo<\/span>/);
 
   const numbered = references.filter(({id}) => /^\d+$/.test(id)).map(({id}) => id).sort((a,b) => Number(a) - Number(b));
   const groups = [...page.matchAll(/<div class="reference-grid">([\s\S]*?)<\/div>/g)].map(([, grid]) =>
@@ -1284,7 +1284,7 @@ test('opening a reference shows its details and navigates in the same order as t
   assert.match(referenceView('3'),/<p class="kicker">Table 3<\/p>/);
   assert.match(detail,/href="#tables\/yearly" aria-label="Previous table, Yearly Events"/);
   assert.match(detail,/href="#tables\/35" aria-label="Next table, Friend"/);
-  assert.match(detail,/<nav class="reference-paging"[^>]*><a[^>]*>[\s\S]*?<\/a><p class="kicker">Table 34<\/p><a/);
+  assert.match(detail,/<nav[^>]*aria-label="Table paging"[^>]*><a[^>]*>[\s\S]*?<\/a><p class="kicker">Table 34<\/p><a/);
   assert.match(detail,/data-action="back-from-reference" aria-label="Back" title="Back"><svg/);
   assert.match(detail,/Report to the GM for a Luck roll\./);
   assert.equal(referenceView('luck'), referenceView());
@@ -1315,7 +1315,7 @@ test('page covers use distinct folio artwork for navigation, phase steps, and ta
     ...Object.values(tables).filter(({ retired }) => !retired).map(({ id }) => referenceView(id))];
 
   const artworks = pages.map((markup) => {
-    const cover = markup.match(/<page-cover class="cover[\w -]*" data-ornaments="([a-z ]+)">/);
+    const cover = markup.match(/<page-cover data-ornaments="([a-z ]+)">/);
     assert.ok(cover, markup.match(/<h1[^>]*>([^<]+)/)?.[1]);
     return cover[1];
   });

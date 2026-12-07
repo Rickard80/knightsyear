@@ -4,7 +4,7 @@ import { householdFields, householdGenders, householdPeople, spouseId } from '..
 import { checkbox, escape as h, numberField, selectField } from './markup.mjs';
 
 export const addHouseholdButton = `<button type="button" class="button secondary" data-household-add>Add household member</button>`;
-export const emptyHousehold = `<p class="caption">No household members entered.</p>`;
+export const emptyHousehold = `<p class="muted text-small" data-household-empty>No household members entered.</p>`;
 
 export function householdList(recordObj, yearObj, isSheet = false) {
   const fields = householdFields(recordObj, yearObj);
@@ -31,7 +31,7 @@ export function personMarkup({ person:personObj, year, isOpen = false, isSheet =
     ${checkbox('Married woman (employee)', `${id}:married`, married)}
     ${checkbox('Squire', `${id}:squire`, squire)}`;
   const memberActions = isSpouse ? '' : `
-    <div class="household-options">
+    <div class="household-options wrap align-center text-small">
       ${survivalOptions}
       <button type="button" class="text-button" data-household-remove="${h(id)}">Remove member</button>
     </div>`;
@@ -44,10 +44,10 @@ export function personMarkup({ person:personObj, year, isOpen = false, isSheet =
   return `
     <details class="phase-accordion" name="household-people" data-person="${h(id)}"${isOpen ? ' open' : ''}>
       <summary>${h(personSummary(personObj, year))}</summary>
-      <div class="phase-accordion-body household-fields">
+      <div class="details-body household-fields">
         <label class="field">
           <span>Name</span>
-          <input class="input" name="${h(`${id}:name`)}" value="${h(name)}" maxlength="90" pattern=".*\\S.*"${required}>
+          <input name="${h(`${id}:name`)}" value="${h(name)}" maxlength="90" pattern=".*\\S.*"${required}>
         </label>
         ${birthField}
         ${genderField}
@@ -60,9 +60,9 @@ export function personMarkup({ person:personObj, year, isOpen = false, isSheet =
 export function householdSkillEditor(skillsArr, { label = 'Key skills', isRequired = false } = {}) {
   const skillRows = skillsArr.map((skillObj) => householdSkillMarkup(skillObj, isRequired)).join('');
   return `
-    <fieldset class="household-skills">
+    <fieldset class="household-skills stack">
       <legend>${h(label)}</legend>
-      <div class="household-skill-list" data-household-skill-list>${skillRows}</div>
+      <div class="stack" data-household-skill-list>${skillRows}</div>
       <button type="button" class="button secondary" data-household-skill-add>Add skill</button>
     </fieldset>`;
 }
@@ -75,10 +75,10 @@ export function householdSkillMarkup({ fieldPrefix, name, value }, isRequired = 
     attributes:`min="0" max="${maximum}" step="1" aria-label="Skill value"${required}`
   });
   return `
-    <div class="household-skill-row" data-household-skill="${h(fieldPrefix)}">
+    <div data-household-skill="${h(fieldPrefix)}">
       <label class="field">
         <span>Name</span>
-        <input class="input" aria-label="Skill name" name="${h(`${fieldPrefix}:label`)}" value="${h(name)}" maxlength="90" pattern=".*\\S.*"${required}>
+        <input aria-label="Skill name" name="${h(`${fieldPrefix}:label`)}" value="${h(name)}" maxlength="90" pattern=".*\\S.*"${required}>
       </label>
       ${scoreField}
       <button type="button" class="text-button" aria-label="Remove skill" data-household-skill-remove>Remove</button>

@@ -82,7 +82,7 @@ export class BookChapter extends HTMLElement {
   }
 
   resolvedMarkup(resolvedObj) {
-    return `<section class="result-box" aria-label="Result">${eventResultMarkup(resolvedObj)}<div class="actions chapter-actions">${button('Change result', CHAPTER_ACTION.Edit, secondary)}${button('Continue', CHAPTER_ACTION.Next)}</div></section>`;
+    return `<section class="result-box" aria-label="Result">${eventResultMarkup(resolvedObj)}<div class="actions align-stretch chapter-actions">${button('Change result', CHAPTER_ACTION.Edit, secondary)}${button('Continue', CHAPTER_ACTION.Next)}</div></section>`;
   }
 
   entryMarkup({ original:originalObj, step:stepObj, variant:variantStr, snapshot:snapshotObj }) {
@@ -97,7 +97,7 @@ export class BookChapter extends HTMLElement {
         <div class="details-body">${h(table.note)}</div>
       </details>` : '';
     return `
-      <form class="form-stack" data-form="action" data-variant="${h(variantStr)}">
+      <form class="stack" data-form="action" data-variant="${h(variantStr)}">
         ${situation}
         <div data-controls>${this.controls(stepObj, snapshotObj)}</div>
         ${cancelChange}
@@ -114,7 +114,7 @@ export class BookChapter extends HTMLElement {
     if (usesTableDice) return instructions + this.tableDiceFields(stepObj, snapshotObj, submit);
     if (usesAbilityDice) return instructions + this.abilityFields(stepObj, snapshotObj, submit);
     if (stepObj.type === 'opposed') return instructions + this.challengeFields(snapshotObj?.challenge);
-    return `${instructions + this.choiceFields(stepObj, snapshotObj)}<div class="actions chapter-actions">${this.alternative ? button('Use dice instead', CHAPTER_ACTION.Normal, secondary) : ''}${submit}</div>`;
+    return `${instructions + this.choiceFields(stepObj, snapshotObj)}<div class="actions align-stretch chapter-actions">${this.alternative ? button('Use dice instead', CHAPTER_ACTION.Normal, secondary) : ''}${submit}</div>`;
   }
 
   challengeFields(previousObj) {
@@ -123,7 +123,7 @@ export class BookChapter extends HTMLElement {
     const signedModifier = modifier < 0 ? '−' + Math.abs(modifier) : '+' + modifier;
     return `${(terms ? `<p><strong>Terms</strong> ${h(terms)}</p>` : '') +
       (wager ? `<p><strong>Wager</strong> ${h(wager)}</p>` : '') +
-      (modifier ? `<p class="roll-modifier">Opponent’s skill modifier ${h(signedModifier)}</p>` : '')}<div class="form-pair"><label class="field"><span>Knight’s weapon skill</span><input class="input" name="challengeWeapon" list="known-abilities" maxlength="90" pattern=".*\\S.*" required value="${h(name)}"></label><div data-challenge-score>${this.scoreInput(name, 0, previousObj?.value)}</div></div><div class="actions chapter-actions"><button class="button" type="submit">Roll both d20s</button></div>`;
+      (modifier ? `<p class="muted text-small no-margin">Opponent’s skill modifier ${h(signedModifier)}</p>` : '')}<div class="form-pair"><label class="field"><span>Knight’s weapon skill</span><input name="challengeWeapon" list="known-abilities" maxlength="90" pattern=".*\\S.*" required value="${h(name)}"></label><div data-challenge-score>${this.scoreInput(name, 0, previousObj?.value)}</div></div><div class="actions align-stretch chapter-actions"><button class="button" type="submit">Roll both d20s</button></div>`;
   }
 
   abilityFields(stepObj, snapshotObj, submitMarkup) {
@@ -184,7 +184,7 @@ export class BookChapter extends HTMLElement {
   scoreFields({ name:nameStr, index, value, previousName:previousNameStr }) {
     if (!nameStr) return '';
     if (specialAbilities[nameStr]?.length === 0) {
-      return `<label class="field"><span>Name the ${h(nameStr.toLowerCase())} ability</span><input class="input" name="custom${index}" list="known-abilities" required maxlength="90" pattern=".*\\S.*" value="${h(previousNameStr)}"></label><div data-named-score>${this.scoreInput(previousNameStr || '', index, value)}</div>`;
+      return `<label class="field"><span>Name the ${h(nameStr.toLowerCase())} ability</span><input name="custom${index}" list="known-abilities" required maxlength="90" pattern=".*\\S.*" value="${h(previousNameStr)}"></label><div data-named-score>${this.scoreInput(previousNameStr || '', index, value)}</div>`;
     }
     return this.scoreInput(nameStr, index, value);
   }
@@ -489,7 +489,7 @@ export class BookChapter extends HTMLElement {
   }
 
   resolutionForm({ entry:entryObj, previous:previousObj, needsRuling }) {
-    return `<form data-form="resolution"><div class="form-stack">${effectFields(entryObj, previousObj, this.affectedScoreFields(entryObj, previousObj))}${awardFields(entryObj.checks, previousObj?.awardFields)}${needsRuling ? this.rulingFields(entryObj, previousObj) : ''}</div><div class="actions chapter-actions">${button(this.editing ? 'Cancel change' : 'Change entry', CHAPTER_ACTION.ReopenResult, secondary)}<button class="button" type="submit">Record result</button></div></form>`;
+    return `<form data-form="resolution"><div class="stack">${effectFields(entryObj, previousObj, this.affectedScoreFields(entryObj, previousObj))}${awardFields(entryObj.checks, previousObj?.awardFields)}${needsRuling ? this.rulingFields(entryObj, previousObj) : ''}</div><div class="actions align-stretch chapter-actions">${button(this.editing ? 'Cancel change' : 'Change entry', CHAPTER_ACTION.ReopenResult, secondary)}<button class="button" type="submit">Record result</button></div></form>`;
   }
 
   missingAffectedScores(entryObj) {
@@ -504,7 +504,7 @@ export class BookChapter extends HTMLElement {
       numberField({ label:name + ' before this result', name:'affected:' + name, value:'', attributes:'min="0" max="9007199254740991"' })).join('');
     const named = entryObj.currentScoreMax === undefined ? '' :
       `<div data-named-effect-score>${this.namedEffectScore(entryObj, previousObj?.effectName)}</div>`;
-    return (fixed ? `<fieldset class="form-stack"><legend>Current ability scores</legend>${fixed}</fieldset>` : '') + named;
+    return (fixed ? `<fieldset class="stack"><legend>Current ability scores</legend>${fixed}</fieldset>` : '') + named;
   }
 
   namedEffectScore(entryObj, nameStr = '') {
@@ -525,7 +525,7 @@ export class BookChapter extends HTMLElement {
   rulingFields(entryObj, previousObj) {
     const kinds = ['','Glory','Money','Ability','Item','Relationship','Event'];
     return `<label class="field"><span>Gamemaster ruling</span><textarea name="note" required maxlength="3000" placeholder="Record what happens and any changes.">${h(previousObj?.note)}</textarea></label>${entryObj.outsideRows ? `<label class="field"><span>GM follow-up table</span><select name="followup">${option('', previousObj?.followup || '', 'End this branch')}${Object.values(tables).filter((table) => !table.helper)
-          .map((table) => option(table.id, previousObj?.followup, table.title)).join('')}</select></label>` : ''}<details><summary>Record a mechanical change</summary><div class="details-body form-stack"><label class="field"><span>Change type</span><select name="extraKind">${kinds.map((kind) => option(kind, previousObj?.extra?.kind || '', kind || 'No extra change')).join('')}</select></label><div class="form-pair"><label class="field"><span>What changed?</span><input class="input" name="extraLabel" maxlength="100" value="${h(previousObj?.extra?.label)}"></label>${numberField({ label:'Amount or score change', name:'extraAmount', value:previousObj?.extra?.amount ?? '' })}</div><div data-extra-score>${this.extraScoreField(previousObj?.extra?.kind, previousObj?.extra?.label)}</div></div></details>`;
+          .map((table) => option(table.id, previousObj?.followup, table.title)).join('')}</select></label>` : ''}<details><summary>Record a mechanical change</summary><div class="details-body stack"><label class="field"><span>Change type</span><select name="extraKind">${kinds.map((kind) => option(kind, previousObj?.extra?.kind || '', kind || 'No extra change')).join('')}</select></label><div class="form-pair"><label class="field"><span>What changed?</span><input name="extraLabel" maxlength="100" value="${h(previousObj?.extra?.label)}"></label>${numberField({ label:'Amount or score change', name:'extraAmount', value:previousObj?.extra?.amount ?? '' })}</div><div data-extra-score>${this.extraScoreField(previousObj?.extra?.kind, previousObj?.extra?.label)}</div></div></details>`;
   }
 
   finish(form) {
@@ -601,7 +601,7 @@ function modifierFields({ step:stepObj, chapter:chapterObj, knight:knightObj, sn
   }
   if (statusBonuses) {
     const source = stepObj.modifier === ROLL_MODIFIER.Questing ? (knightObj.roundTable ? KNIGHT_STATUS.RoundTable : 'Quest bonus') : knightObj.status;
-    return `<p class="roll-modifier">+${bonus} · ${h(source)}</p>`;
+    return `<p class="muted text-small no-margin">+${bonus} · ${h(source)}</p>`;
   }
   if (stepObj.modifier === ROLL_MODIFIER.Love) {
     return `<label class="field"><span>Love modifier</span><select name="bliss">${[[LOVE_BONUSES.None,'No Love bonus'], [LOVE_BONUSES.Love,`Love +${LOVE_BONUSES.Love}`], [LOVE_BONUSES.MutualLove,`Mutual Love +${LOVE_BONUSES.MutualLove}`]].map(([value,label]) => option(String(value), String(snapshotObj?.bliss || 0), label)).join('')}</select></label>`;
@@ -618,7 +618,7 @@ function awardFields(checksArr, savedArr) {
       .map(({ name, condition, label }, index) => {
         const saved = savedArr?.[index];
         if (name) return `<label class="tick check-row"><span><input type="checkbox" name="award${index}" value="${h(name)}" ${(saved ?? (condition ? '' : name)) === name ? 'checked' : ''}> ${h(label)}</span>${condition ? `<small class="hint">${h(condition)}</small>` : ''}</label>`;
-        return `<label class="field check-row"><span>${h(label)}</span><input class="input" name="award${index}" list="known-abilities" maxlength="90" value="${h(saved || '')}" placeholder="Ability name"${condition ? '' : ' required'}>${condition ? `<small class="hint">${h(condition)}</small>` : ''}</label>`;
+        return `<label class="field check-row"><span>${h(label)}</span><input name="award${index}" list="known-abilities" maxlength="90" value="${h(saved || '')}" placeholder="Ability name"${condition ? '' : ' required'}>${condition ? `<small class="hint">${h(condition)}</small>` : ''}</label>`;
       }).join('')}</div></fieldset>`;
 }
 
@@ -629,7 +629,7 @@ function candidateSelect(choicesArr, current, isSample) {
 }
 
 function effectFields(entryObj, previousObj, scoreFieldsStr) {
-  const nameField = entryObj.nameEffect ? `<label class="field"><span>Affected ${h(entryObj.nameEffect.toLowerCase())}</span><input class="input" name="effectName" list="known-abilities" required maxlength="90" value="${h(previousObj?.effectName)}"></label>` : '';
+  const nameField = entryObj.nameEffect ? `<label class="field"><span>Affected ${h(entryObj.nameEffect.toLowerCase())}</span><input name="effectName" list="known-abilities" required maxlength="90" value="${h(previousObj?.effectName)}"></label>` : '';
   return nameField + scoreFieldsStr;
 }
 

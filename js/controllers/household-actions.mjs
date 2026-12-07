@@ -21,7 +21,7 @@ export function editHousehold(recordObj, yearObj, button) {
     fields[newId + ':gender'] = gender;
     const openPerson = list.querySelector('details[open]');
     if (openPerson) openPerson.open = false;
-    list.querySelector(':scope > .caption')?.remove();
+    list.querySelector('[data-household-empty]')?.remove();
     list.insertAdjacentHTML('beforeend', personMarkup({
       person:{ id:newId, gender }, year:yearObj?.year, isOpen:true, isSheet:form.dataset.form === 'edit-household'
     }));

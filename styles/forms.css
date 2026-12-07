@@ -14,11 +14,6 @@ legend {
   font-weight: 680;
 }
 
-.form-stack {
-  display: grid;
-  gap: var(--space-sm);
-}
-
 .form-pair {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -29,19 +24,19 @@ legend {
   display: block;
   min-width: 0;
 
-  & > span:first-child:not(.option-text) {
+  & > span:first-child {
     display: block;
     margin-bottom: var(--space-xs);
     font-weight: 670;
   }
 }
 
-.input, select, textarea {
+input:where(:not([type]), [type="text"], [type="number"]), select, textarea {
   width: 100%;
   min-height: var(--control-size);
   padding: var(--space-sm);
-  border: 1px solid #8f735c;
-  border-radius: var(--space-sm);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-md);
   background-color: var(--surface);
   color: var(--ink);
 }
@@ -65,24 +60,19 @@ input[type=checkbox], input[type=radio] {
   align-items: flex-start;
   gap: var(--space-sm);
 
-}
-
-.space-between {
-  justify-content: space-between;
+  & input {
+    margin: var(--space-xs) 0 0;
+  }
 }
 
 .option {
   padding: var(--space-sm);
-  border-radius: var(--space-sm);
-  text-align: left;
+  border-radius: var(--radius-md);
+  text-align: start;
 
   &:has(input:checked) {
     background: var(--highlight);
   }
-}
-
-.option input, .tick input {
-  margin: var(--space-xs) 0 0;
 }
 
 .option-text {
@@ -124,7 +114,7 @@ input[type=checkbox], input[type=radio] {
 
 .button {
   padding: var(--space-sm) var(--space-md);
-  border-radius: var(--space-xl);
+  border-radius: var(--radius-pill);
   background: var(--accent);
   color: white;
   text-decoration: none;
@@ -137,19 +127,19 @@ input[type=checkbox], input[type=radio] {
   &.secondary {
     color: var(--accent-hover);
     background: var(--highlight);
-  }
 
-  &.secondary:hover {
-    background: var(--highlight-hover);
+    &:hover {
+      background: var(--highlight-hover);
+    }
   }
 
   &.danger {
     color: var(--danger);
     background: #a84b3221;
-  }
 
-  &.danger:hover {
-    background: #a84b3238;
+    &:hover {
+      background: #a84b3238;
+    }
   }
 
   &.wide {
@@ -176,15 +166,19 @@ input[type=checkbox], input[type=radio] {
   margin-top: var(--space-md);
 }
 
-.knight-file-actions {
+.space-between {
   justify-content: space-between;
+}
+
+.align-stretch {
+  align-items: stretch;
 }
 
 .notice {
   width: min(100%, 31rem);
   margin: 0 auto var(--space-md);
   padding: var(--space-sm) var(--space-md);
-  border-radius: var(--space-sm);
+  border-radius: var(--radius-md);
   background: var(--highlight);
   color: var(--muted);
   font-size: var(--font-size-sm);

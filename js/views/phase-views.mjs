@@ -16,26 +16,26 @@ const stepMotifs = Object.freeze({
 });
 
 export function phaseLayout(yearObj, bodyStr) {
-  return `<div class="phase-layout">${phaseContents(yearObj)}<div class="phase-focus">${bodyStr}</div></div>`;
+  return `<div class="phase-layout">${phaseContents(yearObj)}<div class="phase-focus reading-width">${bodyStr}</div></div>`;
 }
 
 function phaseContents(yearObj) {
   const current = currentPhaseStep(yearObj).id;
   const progress = phaseProgress(yearObj);
   const steps = playSteps.map((step) => {
-    const number = step.number ? `<span class="rail-number">${padded(step.number)}</span>` : '';
+    const number = step.number ? `<span class="mono-label muted">${padded(step.number)}</span>` : '';
     const complete = phaseEntry(yearObj, step.id).complete ? `<span class="rail-check" role="img" aria-label="Complete">✓</span>` : '';
     return `<li><button type="button" ${step.id === RECAP_STEP ? ' class="bold"' : ''} data-phase-step="${step.id}"${step.id === current ? ' aria-current="step"' : ''}>${number}<span>${h(step.short)}</span>${complete}</button></li>`;
   }).join('');
   const jump = `<label class="phase-jump field"><span>Winter Phase step</span><select data-phase-jump>${playSteps.map(({ id, short }) => option(id, current, short)).join('')}</select></label>`;
-  return `<nav class="phase-rail" aria-label="Winter Phase progress"><div class="rail-heading"><p class="kicker">Progress</p><p class="caption">${progress} of ${phaseSteps.length} complete</p></div>${jump}<ol class="phase-steps">${steps}</ol><div class="center hint">${switchYearLink(yearObj.year, 'Switch year')}</div></nav>`;
+  return `<nav class="phase-rail" aria-label="Winter Phase progress"><div class="rail-heading"><p class="kicker">Progress</p><p class="progress-count muted text-small">${progress} of ${phaseSteps.length} complete</p></div>${jump}<ol class="phase-steps">${steps}</ol><div class="center hint">${switchYearLink(yearObj.year, 'Switch year')}</div></nav>`;
 }
 
 export function guideStepMarkup(yearObj, stepObj, recordObj = {}) {
   const activity = phaseActivity(recordObj, yearObj, stepObj.id);
   const showInstructions = !activity || stepObj.id === 'economy';
   const hideEntryActions = hasPendingPhaseRoll(recordObj, yearObj, stepObj.id);
-  return `<section class="phase-view phase-play">${yearCoverMarkup({ title:stepObj.title, page:'events', motif:stepMotifs[stepObj.id], year:yearObj.year })}${showInstructions ? `<div class="phase-instructions">${sectionsMarkup(stepObj)}</div>` : ''}${activity}${phaseEntryForm(yearObj, stepObj, hideEntryActions)}</section>`;
+  return `<section class="phase-play">${yearCoverMarkup({ title:stepObj.title, page:'events', motif:stepMotifs[stepObj.id], year:yearObj.year })}${showInstructions ? `<div class="prose-width phase-instructions">${sectionsMarkup(stepObj)}</div>` : ''}${activity}${phaseEntryForm(yearObj, stepObj, hideEntryActions)}</section>`;
 }
 
 function sectionsMarkup(stepObj) {
@@ -57,21 +57,21 @@ export function phaseEntryForm(yearObj, stepObj, hideActions = false) {
     : '';
   return `
     <div data-phase-entry="${stepObj.id}">
-      <section class="phase-instructions phase-notes" data-phase-notes${hiddenAttribute(!note)}>
+      <section class="prose-width phase-instructions phase-notes" data-phase-notes${hiddenAttribute(!note)}>
         <h3>Notes</h3>
         <p contenteditable="plaintext-only" role="textbox" aria-label="Notes" aria-multiline="true" data-phase-note>${h(note)}</p>
       </section>
-      <form class="actions compact"${isAgingStep ? ' id="phase-entry-aging"' : ''} data-form="phase-entry" data-step="${stepObj.id}"${hiddenAttribute(hideActions)}>
+      <form class="actions"${isAgingStep ? ' id="phase-entry-aging"' : ''} data-form="phase-entry" data-step="${stepObj.id}"${hiddenAttribute(hideActions)}>
         <button class="button secondary" type="button" data-action="add-phase-note" aria-haspopup="dialog">Add note</button>
         ${reopenButton}
         <button class="button" name="operation" value="complete" type="submit">${completeLabel}</button>
       </form>
-      <dialog class="phase-note-dialog" aria-labelledby="phase-note-title">
+      <dialog class="text-start" aria-labelledby="phase-note-title">
         <h2 id="phase-note-title">Add note</h2>
-        <form class="form-stack" data-form="phase-note" data-step="${stepObj.id}">
+        <form class="stack" data-form="phase-note" data-step="${stepObj.id}">
           <small>Write notes to give extra details to game master.</small>
           <textarea aria-label="Note" name="note" rows="5" maxlength="3000" autofocus></textarea>
-          <div class="actions compact">
+          <div class="actions">
             <button class="text-button" type="button" data-action="cancel-phase-note">Cancel</button>
             <button class="button secondary" name="operation" value="save" type="submit">Save</button>
             <button class="button" name="operation" value="complete" type="submit">Complete &amp; Continue</button>
@@ -82,10 +82,10 @@ export function phaseEntryForm(yearObj, stepObj, hideActions = false) {
 }
 
 export function phaseReference(yearObj, openStepStr = '') {
-  return `<div class="phase-focus">${yearCoverMarkup({ title:'Reference', page:'reference', year:yearObj?.year })}<ol class="accordion-list phase-summary">${phaseSteps.map((step) => referenceStep(yearObj, step, step.id === openStepStr)).join('')}</ol></div>`;
+  return `<div class="phase-focus reading-width">${yearCoverMarkup({ title:'Reference', page:'reference', year:yearObj?.year })}<ol class="accordion-list phase-summary">${phaseSteps.map((step) => referenceStep(yearObj, step, step.id === openStepStr)).join('')}</ol></div>`;
 }
 
 function referenceStep(yearObj, stepObj, isOpen) {
   const { complete } = phaseEntry(yearObj, stepObj.id);
-  return `<li id="phase-${stepObj.id}"><details name="winter-phase-steps"${isOpen ? ' open' : ''}><summary><h2><span class="summary-number">${padded(stepObj.number)}</span><span>${h(stepObj.title)}</span>${yearObj ? `<span class="summary-status">${complete ? 'Complete' : 'Open'}</span>` : ''}</h2></summary><div class="summary-step-body"><div class="phase-instructions">${sectionsMarkup(stepObj)}</div>${yearObj ? `<button type="button" class="text-button" data-phase-step="${stepObj.id}">Open step</button>` : ''}</div></details></li>`;
+  return `<li id="phase-${stepObj.id}"><details name="winter-phase-steps"${isOpen ? ' open' : ''}><summary><h2><span class="summary-number">${padded(stepObj.number)}</span><span>${h(stepObj.title)}</span>${yearObj ? `<span class="summary-status">${complete ? 'Complete' : 'Open'}</span>` : ''}</h2></summary><div class="summary-step-body"><div class="prose-width phase-instructions">${sectionsMarkup(stepObj)}</div>${yearObj ? `<button type="button" class="text-button" data-phase-step="${stepObj.id}">Open step</button>` : ''}</div></details></li>`;
 }

@@ -17,10 +17,10 @@ export function knightSheet(recordObj, openSectionStr = '') {
     ['household', 'Household', householdEditor(recordObj)],
     ['history', 'Campaign history', historyMarkup(history)]
   ];
-  return `${yearCoverMarkup({ page:'knight', year:recordObj.activeYear, title:knightName(knight) })}<p class="error center" data-knight-death role="status"${hiddenAttribute(!summary.death)}>${h(knightDeathText(summary.death))}</p><ul class="accordion-list sheet-accordion">${sections.map(([id, title, body]) => {
+  return `${yearCoverMarkup({ page:'knight', year:recordObj.activeYear, title:knightName(knight) })}<p class="error center" data-knight-death role="status"${hiddenAttribute(!summary.death)}>${h(knightDeathText(summary.death))}</p><ul class="accordion-list sheet-accordion reading-width">${sections.map(([id, title, body]) => {
       const sectionId = 'knight-' + id;
-      return `<li><details id="${sectionId}" name="knight-sheet-sections"${sectionId === openSectionStr ? ' open' : ''}><summary><h2>${h(title)}</h2></summary><div class="sheet-section-body">${body}</div></details></li>`;
-    }).join('')}</ul><div class="center" style="margin: var(--space-md);">${switchYearLink(recordObj.activeYear, 'Switch year')}</div>`;
+      return `<li><details id="${sectionId}" name="knight-sheet-sections"${sectionId === openSectionStr ? ' open' : ''}><summary><h2>${h(title)}</h2></summary><div class="accordion-body">${body}</div></details></li>`;
+    }).join('')}</ul><div class="sheet-year-switch center">${switchYearLink(recordObj.activeYear, 'Switch year')}</div>`;
 }
 
 export function knightDeathText(death) {
@@ -32,8 +32,8 @@ function householdEditor(recordObj) {
   const year = recordObj.years[recordObj.activeYear];
   return `
     <household-editor>
-      <form class="form-stack" data-form="edit-household">
-        <div class="household-list" data-household-list>${householdList(recordObj, year, true)}</div>
+      <form class="stack" data-form="edit-household">
+        <div data-household-list>${householdList(recordObj, year, true)}</div>
         <div class="actions">${addHouseholdButton}</div>
       </form>
     </household-editor>`;
@@ -51,11 +51,11 @@ function identityForm(knightObj, year) {
     label:'Courtship', name:'courtship', options:[['Not courting'], ['Courting']], selected:knightObj.courtship
   });
 
-  return `<form class="form-stack" data-form="edit-knight">${identityFields(knightObj)}<div class="tick space-between">${roundTableButton}${birth}</div>${statusFields(knightObj.status)}<div class="form-pair">${maritalStatus}${courtship}</div><div class="actions knight-file-actions">${button('Import knight','import-knight','secondary')}${button('Delete knight','delete-knight','danger')}${button('Export knight','export-knight','secondary')}</div></form>`;
+  return `<form class="stack" data-form="edit-knight">${identityFields(knightObj)}<div class="tick space-between">${roundTableButton}${birth}</div>${statusFields(knightObj.status)}<div class="form-pair">${maritalStatus}${courtship}</div><div class="actions space-between">${button('Import knight','import-knight','secondary')}${button('Delete knight','delete-knight','danger')}${button('Export knight','export-knight','secondary')}</div></form>`;
 }
 
 function treasuryForm({ glory, pounds, denarii }) {
-  return `<div class="stat-grid"><div class="stat"><strong>${glory}</strong>Glory</div><div class="stat"><strong>£${pounds}</strong>Pounds</div><div class="stat"><strong>${denarii}d</strong>Denarii</div></div><form class="form-stack" data-form="edit-totals"><p class="hint">Set the current totals to include changes made outside these tables.</p>${numberField({ label:'Glory', name:'glory', value:glory, attributes:'required' })}${numberField({ label:'Pounds', name:'pounds', value:pounds, attributes:'required' })}${numberField({ label:'Denarii', name:'denarii', value:denarii, attributes:'required' })}<button class="button" type="submit">Save totals</button></form>`;
+  return `<div class="stat-grid center"><div><strong>${glory}</strong>Glory</div><div><strong>£${pounds}</strong>Pounds</div><div><strong>${denarii}d</strong>Denarii</div></div><form class="stack" data-form="edit-totals"><p class="hint">Set the current totals to include changes made outside these tables.</p>${numberField({ label:'Glory', name:'glory', value:glory, attributes:'required' })}${numberField({ label:'Pounds', name:'pounds', value:pounds, attributes:'required' })}${numberField({ label:'Denarii', name:'denarii', value:denarii, attributes:'required' })}<button class="button" type="submit">Save totals</button></form>`;
 }
 
 function abilitySheet(recordObj, scoresObj, historyArr) {
@@ -70,7 +70,7 @@ function abilitySheet(recordObj, scoresObj, historyArr) {
     const score = scoresObj[name];
     byKind[kind].push(abilityRow({ name, kind, score:score < 0 && knightAttributes.includes(name) ? 0 : score, unrolled, sources, cleared }));
   }
-  if (!labels.length) return `<p class="caption">Ability scores and earned checks appear here as you play.</p>`;
+  if (!labels.length) return `<p class="muted text-small">Ability scores and earned checks appear here as you play.</p>`;
   return Object.entries(byKind).filter(([, rows]) => rows.length).map(([kind, rows]) =>
     `<h3>${kind}s</h3><div class="table-wrap"><table><thead><tr><th scope="col">Ability</th><th scope="col">Score</th>${kind === 'Attribute' ? '' : `<th scope="col">Pending experience</th>`}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`).join('');
 }
@@ -78,6 +78,6 @@ function abilitySheet(recordObj, scoresObj, historyArr) {
 function abilityRow({ name, kind, score, unrolled, sources, cleared }) {
   const label = abilityDisplayName(name);
   const pending = unrolled.some(({ id }) => !cleared[id]);
-  const checks = unrolled.length ? `<label class="inline-check"><input type="checkbox" data-pending="${h(name)}" aria-label="Pending experience check for ${h(name)}"${pending ? ' checked' : ''}><span>${unrolled.length} award${unrolled.length === 1 ? '' : 's'}</span></label>` : sources.length ? 'Rolled' : '—';
-  return `<tr><td>${h(label)}</td><td><input class="input sheet-score" aria-label="Score for ${h(label)}" type="number" min="0" max="9007199254740991" data-sheet-score="${h(name)}" value="${h(score)}" placeholder="—"></td>${kind === 'Attribute' ? '' : `<td>${checks}</td>`}</tr>`;
+  const checks = unrolled.length ? `<label class="inline-check align-center"><input type="checkbox" data-pending="${h(name)}" aria-label="Pending experience check for ${h(name)}"${pending ? ' checked' : ''}><span>${unrolled.length} award${unrolled.length === 1 ? '' : 's'}</span></label>` : sources.length ? 'Rolled' : '—';
+  return `<tr><td>${h(label)}</td><td><input aria-label="Score for ${h(label)}" type="number" min="0" max="9007199254740991" data-sheet-score="${h(name)}" value="${h(score)}" placeholder="—"></td>${kind === 'Attribute' ? '' : `<td>${checks}</td>`}</tr>`;
 }

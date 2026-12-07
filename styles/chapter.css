@@ -1,33 +1,28 @@
 .play-event {
   padding: clamp(var(--space-md), 3vw, var(--space-lg));
-  border-radius: var(--space-sm);
-  background: var(--surface);
 }
 
-.book-chapter {
+book-chapter {
   display: block;
   text-align: center;
 
-  & .cover {
+  & page-cover {
+    --cover-title-size: var(--font-size-event-title);
     gap: var(--space-md);
   }
 
-  & .cover > .folio-ornament {
+  & page-cover > .folio-ornament {
     width: clamp(5.5rem, 18vw, 8.5rem);
     margin-bottom: var(--space-sm);
   }
 
-  & .cover h1 {
-    font-size: var(--font-size-event-title);
-  }
-
-  & .form-stack {
+  & .stack {
     width: min(100%, 33rem);
     margin-inline: auto;
-  }
 
-  & .form-stack:empty {
-    display: none;
+    &:empty {
+      display: none;
+    }
   }
 
   & .field:has(select) {
@@ -55,12 +50,6 @@
   }
 }
 
-.roll-modifier {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--font-size-sm);
-}
-
 .result-box {
   display: grid;
   gap: var(--space-md);
@@ -79,15 +68,15 @@
     margin-inline: min(2.5vw, var(--space-lg));
   }
 
-  & > form > .form-stack {
+  & > form > .stack {
     text-align: start;
   }
 
-  & > .chapter-actions, & > form > .chapter-actions {
+  & > .actions, & > form > .actions {
     margin-top: 0;
   }
 
-  & .form-stack:not(:empty) + .chapter-actions {
+  & .stack:not(:empty) + .actions {
     margin-top: var(--space-md);
   }
 }
@@ -123,53 +112,18 @@
   margin-top: var(--space-xs);
 }
 
-.chapter-actions {
-  align-items: stretch;
-
-  & .button {
-    min-width: min(100%, 7rem);
-  }
+.chapter-actions .button {
+  min-width: min(100%, 7rem);
 }
 
 .chapter-history {
-  margin-top: var(--space-md);
-}
-
-.roll-controls {
-  display: grid;
-  justify-items: center;
-  gap: var(--space-md);
+  width: min(100%, 35rem);
   margin-top: var(--space-md);
 
-  & > .button {
-    min-width: min(100%, 8rem);
-  }
-}
-
-.dice-entry {
-  display: flex;
-  width: 100%;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: end;
-  gap: var(--space-sm);
-
-  & > :is(.field, .manual-die) {
-    width: clamp(4.5rem, 18vw, var(--number-field-width));
-  }
-
-  & .field > span {
-    color: var(--muted);
-    font: 650 var(--font-size-xs)/1.4 var(--mono);
-    text-align: center;
-  }
-
-  & input {
-    text-align: center;
-  }
-
-  & > .button {
-    flex: 0 1 auto;
+  & ul {
+    list-style: none;
+    padding: 0;
+    margin: 0;
   }
 }
 
@@ -188,7 +142,7 @@
 .ability-card {
   padding: 0 var(--space-sm) var(--space-sm);
   border: 1px solid var(--line);
-  border-radius: var(--space-sm);
+  border-radius: var(--radius-md);
   text-align: start;
 
   & legend {

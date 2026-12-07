@@ -12,6 +12,7 @@
   --panel: #f1e2cdd9;
   --line: #bca88f;
   --danger: #842b24;
+  --control-border: #8f735c;
   --sans: "Geist", "Avenir Next", system-ui, sans-serif;
   --mono: ui-monospace, "SF Mono", Consolas, monospace;
   --font-size-xs: .75rem;
@@ -37,6 +38,10 @@
   --space-md: 1rem;
   --space-lg: 2rem;
   --space-xl: 4rem;
+  --radius-sm: .25rem;
+  --radius-md: .5rem;
+  --radius-lg: 1rem;
+  --radius-pill: 4rem;
   --hover-duration: 200ms;
   --background-start-percentage: 30%;
   --background-end-percentage: 60%;
@@ -73,23 +78,23 @@ body {
     background-repeat: no-repeat;
     background-size: cover;
 
-    &:has(.site-nav [data-view="tables"][aria-current="page"]) {
+    &:has(#site-nav [data-view="tables"][aria-current="page"]) {
       --tab-art: url("../assets/background-table-index.webp");
       --tab-art-position: center top;
     }
 
-    &:has(.site-nav [data-view="sandbox"][aria-current="page"]) {
+    &:has(#site-nav [data-view="sandbox"][aria-current="page"]) {
       --tab-art: url("../assets/background-sandbox.webp");
       --tab-art-position: center top;
     }
 
-    &:has(.site-nav [data-view="knight"][aria-current="page"]) {
+    &:has(#site-nav [data-view="knight"][aria-current="page"]) {
       --tab-art: url("../assets/background-knight.webp");
       --tab-art-position: center center;
     }
   }
 
-  &[data-knight-death-art]:has(.site-nav :is([data-view="knight"], [data-view="play"], [data-view="reference"])[aria-current="page"]) {
+  &[data-knight-death-art]:has(#site-nav :is([data-view="knight"], [data-view="play"], [data-view="reference"])[aria-current="page"]) {
     --death-art: url("../assets/background-death-procession.webp");
     --death-art-position: center bottom;
   }
@@ -194,7 +199,60 @@ a {
   text-align: center;
 }
 
-.site-nav {
+.text-start {
+  text-align: start;
+}
+
+.break-text {
+  overflow-wrap: anywhere;
+}
+
+.muted, .hint {
+  color: var(--muted);
+}
+
+.text-small, .hint {
+  font-size: var(--font-size-sm);
+}
+
+.mono-label {
+  font: var(--font-size-xs)/1 var(--mono);
+}
+
+.no-margin {
+  margin: 0;
+}
+
+.stack {
+  display: grid;
+  gap: var(--space-sm);
+}
+
+.wrap {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.align-center {
+  align-items: center;
+}
+
+.reading-width {
+  width: min(100%, var(--reading));
+  margin-inline: auto;
+}
+
+.prose-width {
+  width: min(100%, var(--prose-width));
+  margin-inline: auto;
+}
+
+.surface {
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+#site-nav {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
@@ -205,7 +263,7 @@ a {
     flex: 1 1 0;
     max-width: 120px;
     padding: var(--space-sm);
-    border-radius: var(--space-xl);
+    border-radius: var(--radius-pill);
     color: var(--muted);
     font-size: var(--font-size-sm);
     font-weight: 650;
@@ -245,7 +303,7 @@ main {
   }
 }
 
-main > :is(.cover, .form-stack, .sheet-accordion) {
+main > page-cover {
   width: min(100%, var(--reading));
   margin-inline: auto;
 }
@@ -258,33 +316,15 @@ main > :is(.cover, .form-stack, .sheet-accordion) {
   text-transform: uppercase;
 }
 
-.kicker .year-link {
+.kicker a[href="#play/new"] {
   color: inherit;
   text-decoration: underline;
   text-underline-offset: .18em;
 }
 
-.section-lead, .quiet, .hint, .caption, .metadata {
-  color: var(--muted);
-}
-
-.section-lead {
-  margin-inline: auto;
-  max-width: 45ch;
-}
-
 .hint {
   display: block;
   margin: var(--space-xs) 0 0;
-  font-size: var(--font-size-sm);
-}
-
-.caption, .metadata {
-  font-size: var(--font-size-sm);
-}
-
-.metadata a {
-  color: inherit;
 }
 
 details summary {
@@ -293,15 +333,19 @@ details summary {
   font-weight: 665;
 }
 
-details > :is(.details-body, .phase-accordion-body),
-.phase-accordion > .discord-message {
+details > .details-body,
+.phase-accordion > [data-discord-message] {
   padding: var(--space-sm) var(--space-sm) var(--space-md);
   background: var(--panel);
-  border-radius: var(--space-sm);
+  border-radius: var(--radius-md);
+}
+
+.accordion-body {
+  padding: 0 var(--space-sm) var(--space-md);
 }
 
 .accordion-list {
-  margin: var(--space-lg) 0 0;
+  margin-block: var(--space-lg) 0;
   list-style: none;
 
   & > li {
@@ -382,7 +426,7 @@ details > :is(.details-body, .phase-accordion-body),
   text-align: start;
 
   & > summary {
-    border-radius: var(--space-sm);
+    border-radius: var(--radius-md);
     background: var(--panel);
     overflow-wrap: anywhere;
     transition: background-color var(--hover-duration);
@@ -416,7 +460,7 @@ th, td {
   padding: var(--space-sm);
   border-bottom: 1px solid var(--line);
   vertical-align: top;
-  text-align: left;
+    text-align: start;
 
   @media (max-width: 29rem) {
     & {
@@ -444,7 +488,7 @@ dialog {
   max-height: 90vh;
   padding: var(--space-md);
   border: 1px solid var(--line);
-  border-radius: var(--space-md);
+  border-radius: var(--radius-lg);
   background: var(--surface);
   color: var(--ink);
 
