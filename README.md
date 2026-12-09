@@ -15,7 +15,7 @@ Use the same address in the same browser profile to reopen a saved knight and ye
 - A knight who missed the year starts with Summer Solo. Roll an unmodified d20 for the Yearly Event using the app or enter a die result. A 7 leads to Friend. The +2 Knight and +4 Landed modifiers on page 1 belong to Friend.
 - Roll one d20 per listed ability. Each success or critical contributes one to the numbered result. Printed critical and fumble consequences apply separately. Basic d20 outcomes use the supplied 5.2 rulebook, printed pages 112–116.
 - Treat a trailing plus in `1d6+` or `2d6+` as an ordinary roll. Explicit amounts such as `2d6+6` still apply.
-- Each ability has one pending experience check. The sheet lists every source separately. Clear the checkbox when the check has been used at the table.
+- Each ability can receive one experience roll per campaign year. Mark checks on the Knight Sheet and roll them in Experience. Event awards and rolled checks are locked on the sheet. Campaign history lists their sources.
 - Luck, kin events, and kin survival go to the GM. Other gaps, such as the eligibility of a shield beside an outcome-neutral instruction, are flagged where they come up. Table numbers 30 and 33 do not appear in the folio.
 
 ## Winter Phase guide

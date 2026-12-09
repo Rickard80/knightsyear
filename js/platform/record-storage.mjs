@@ -2,7 +2,7 @@ import { blankRecord, challengeSetup, knightName, outcomeText, preview } from '.
 import { migrateHouseholdSkills } from '../domain/household-skills.mjs';
 import { KNIGHT_STATUS } from '../domain/campaign-options.mjs';
 import { stepById } from '../domain/winter-phase.mjs';
-import { tables } from '../domain/tables.mjs';
+import { abilityKind, customAbilityKinds, tables } from '../domain/tables.mjs';
 
 export const storageKey = 'pendragon-yearbook-v1';
 
@@ -77,6 +77,7 @@ function isRecord(candidateObj) {
   const { knight, years, activeYear } = candidateObj;
   if (knight === null) return activeYear === null && Object.keys(years).length === 0;
   if (!isObject(knight) || !isObject(knight.abilities) || !isObject(knight.cleared)) return false;
+  if (!isAbilityKindMap(knight.customAbilities, customAbilityKinds)) return false;
   if (knight.heirAbilities !== undefined && !isObject(knight.heirAbilities)) return false;
   if (knight.household !== undefined && !isStringMap(knight.household)) return false;
   return activeYear === null || Object.hasOwn(years, activeYear);
@@ -84,7 +85,13 @@ function isRecord(candidateObj) {
 
 function isYear(yearObj) {
   return Number.isSafeInteger(yearObj?.year) && Array.isArray(yearObj.groups) && yearObj.groups.length > 0 &&
-    yearObj.groups.every(isGroup) && isCursor(yearObj) && isPhase(yearObj.phase);
+    yearObj.groups.every(isGroup) && isCursor(yearObj) && isPhase(yearObj.phase) &&
+    isAbilityKindMap(yearObj.manualChecks, [...customAbilityKinds, 'Passion']);
+}
+
+function isAbilityKindMap(value, kindsArr) {
+  return value === undefined || (isObject(value) && Object.entries(value).every(([name, kind]) =>
+    name.trim() && abilityKind(name.trim()) !== 'Attribute' && kindsArr.includes(kind)));
 }
 
 function isPhase(phaseObj) {

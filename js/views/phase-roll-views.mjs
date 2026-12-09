@@ -3,7 +3,7 @@ import { describeEffect, totals, yearRecords } from '../domain/playbook.mjs';
 import { NO_TRAINING_RESULT } from '../domain/tables.mjs';
 import { ageInYear, agingChanges, extraAgingRolls, visibleAge } from '../domain/phase-changes.mjs';
 import { householdSkills } from '../domain/household-skills.mjs';
-import { experienceChecks, householdFields, isPhaseRollPending, isSpouseDeceased, phaseRollResults, rollFields, spouseGender, survivingHousehold } from '../domain/phase-rolls.mjs';
+import { activeExperienceChecks, canRollExperience, householdFields, isPhaseRollPending, isSpouseDeceased, phaseRollResults, rollFields, spouseGender, survivingHousehold } from '../domain/phase-rolls.mjs';
 import { phaseTables } from '../domain/winter-phase.mjs';
 import { addHouseholdButton, householdList, householdSkillEditor } from './household-markup.mjs';
 import { checkbox, escape as h, numberField, selectField, tableMarkup, disabledAttribute, hiddenAttribute } from './markup.mjs';
@@ -23,17 +23,21 @@ export function phaseActivity(recordObj, yearObj, stepStr) {
 
 function experienceForm(recordObj, yearObj) {
   const notice = noMarksNotice(yearObj);
-  const checks = experienceChecks(yearObj);
-  if (!checks.length) return notice || `<p class="stack prose-width text-start">No experience checks have been recorded in Events for this year. Roll for your skills in Roll20 or in Discord.</p>`;
+  const checks = activeExperienceChecks(recordObj, yearObj);
+  if (!checks.length) return notice || `<p class="prose-width text-start">No experience checks recorded for this year. Mark a check on the <a href="#knight">Knight Sheet</a> to add one.</p>`;
   const fields = rollFields(recordObj, yearObj, PHASE_ROLL.Experience);
-  const rows = checks.map(({ id, name, kind, beneficiary, sources }) => {
+  const isPending = checks.some(({ result }) => !result);
+  const rows = checks.map(({ id, name, kind, beneficiary, sources, result }) => {
     const label = beneficiary ? beneficiary + ' · ' + name : name;
-    return `<label class="phase-score-row"><span><strong>${h(label)}</strong><small>${h([kind, ...sources].join(' · '))}</small></span><input type="number" name="${h(id)}" aria-label="Current score for ${h(label)}" ${scoreRange} value="${h(fields[id])}"></label>`;
+    return `
+      <label class="phase-score-row">
+        <span><strong>${h(label)}</strong><small>${h([kind, ...new Set(sources)].join(' · '))}</small></span>
+        <input type="number" name="${h(id)}" aria-label="Current score for ${h(label)}" ${scoreRange} value="${h(fields[id])}" data-experience-score${disabledAttribute(Boolean(result))}>
+      </label>`;
   }).join('');
   return notice + rollForm({
-    record:recordObj, year:yearObj, group:PHASE_ROLL.Experience, action:'Roll experience',
-    fields:`<p>Enter current scores for the checks you want to roll. A roll over the score or a natural 20 raises it by 1.</p>${accordion('Event checks · ' + checks.length, `<div class="phase-score-list">${rows}</div>`, '',
-        !phaseRollResults(recordObj, yearObj, PHASE_ROLL.Experience).length)}`
+    record:recordObj, year:yearObj, group:PHASE_ROLL.Experience, action:'Roll experience', hideButton:!canRollExperience(recordObj, yearObj),
+    fields:`<p>Enter current scores for the checks you want to roll. A roll over the score or a natural 20 raises it by 1.</p>${accordion('Checks · ' + checks.length, `<div class="phase-score-list">${rows}</div>`, '', isPending)}`
   });
 }
 

@@ -22,6 +22,7 @@ const attributeNames = {
 };
 const attributes = Object.keys(attributeNames);
 export const knightAttributes = attributes.filter((name) => name !== 'HP');
+export const customAbilityKinds = ['Trait', 'Skill'];
 const traits = 'Chaste Energetic Valorous Lustful Temperate Proud Humble Just Prudent Forgiving Merciful Indulgent Trusting Selfish Suspicious Pious Generous Modest Vengeful Arbitrary Lazy Cruel Worldly Deceitful Honest'.split(' ');
 const canonicalNames = new Map([...attributes, ...traits].map((name) => [name.toLowerCase(), name]));
 for (const [name, label] of Object.entries(attributeNames)) canonicalNames.set(label.toLowerCase(), name);

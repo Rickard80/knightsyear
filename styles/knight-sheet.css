@@ -1,5 +1,36 @@
-.sheet-accordion .accordion-body > h3 {
+.sheet-ability-group {
   margin: var(--space-md) 0 var(--space-sm);
+
+  & td:first-child {
+    overflow-wrap: anywhere;
+  }
+}
+
+.sheet-ability-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-sm);
+
+  & h3 {
+    margin: 0;
+  }
+
+  & button {
+    flex: none;
+  }
+}
+
+.knight-identity-row {
+  grid-template-columns: minmax(0, .85fr) minmax(0, 1.5fr) minmax(0, 1fr);
+  align-items: end;
+
+  @media (max-width: 29rem) {
+    & {
+      gap: var(--space-sm);
+    }
+  }
 }
 
 .sheet-accordion [data-sheet-score] {
@@ -22,7 +53,12 @@
   }
 }
 
-.inline-check {
-  display: flex;
-  gap: var(--space-sm);
+.sheet-experience-check {
+  text-align: center;
+  vertical-align: middle;
+
+  & input {
+    margin: 0;
+    vertical-align: middle;
+  }
 }

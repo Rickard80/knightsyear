@@ -45,6 +45,7 @@ function recordResult({ record:recordObj, year:yearObj, group:groupObj, index, d
   if (previous !== result) {
     reopenEventEntry(yearObj);
     updateAgingEntry(recordObj, yearObj);
+    reopenPendingEntry({ record:recordObj, year:yearObj, step:'experience', roll:PHASE_ROLL.Experience });
     reopenPendingEntry({ record:recordObj, year:yearObj, step:'family', roll:PHASE_ROLL.Affair });
   }
   clearObsoleteChecks(recordObj);

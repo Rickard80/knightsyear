@@ -1,6 +1,6 @@
 import { savedRollFieldValue } from '../platform/form-controls.mjs';
 import { MARRIAGE_STATUS, PHASE_ROLL } from '../domain/campaign-options.mjs';
-import { householdFields, isPhaseRollPending, phaseRollResults, rollFields, rollPhase, saveHouseholdFields, saveRollFields, spouseId } from '../domain/phase-rolls.mjs';
+import { canRollExperience, householdFields, isPhaseRollPending, phaseRollResults, rollFields, rollPhase, saveHouseholdFields, saveRollFields, spouseId } from '../domain/phase-rolls.mjs';
 import { agingChanges } from '../domain/phase-changes.mjs';
 import { householdSkills } from '../domain/household-skills.mjs';
 import { setScore, totals } from '../domain/playbook.mjs';
@@ -36,7 +36,8 @@ export function submitPhaseRoll(recordObj, yearObj, form) {
     return true;
   }
   updateRollOutput(recordObj, yearObj, form);
-  if (group === PHASE_ROLL.Aging || group === PHASE_ROLL.Marriage || group === PHASE_ROLL.Household || group === PHASE_ROLL.Affair) {
+  if (group === PHASE_ROLL.Experience || group === PHASE_ROLL.Aging || group === PHASE_ROLL.Marriage ||
+      group === PHASE_ROLL.Household || group === PHASE_ROLL.Affair) {
     const output = form.querySelector('[data-roll-output]');
     if (group === PHASE_ROLL.Affair) {
       const [result] = phaseRollResults(recordObj, yearObj, group);
@@ -47,7 +48,8 @@ export function submitPhaseRoll(recordObj, yearObj, form) {
     revealInAccordion(output, () => output.focus());
   }
   const openInputs = form.querySelector('details[open]');
-  if (openInputs) openInputs.open = false;
+  const hasUnrolledExperience = group === PHASE_ROLL.Experience && form.querySelector('[data-experience-score]:enabled');
+  if (openInputs && !hasUnrolledExperience) openInputs.open = false;
   return true;
 }
 
@@ -69,6 +71,7 @@ function revealInAccordion(element, onReveal) {
 }
 
 export function updatePhaseRollField(recordObj, yearObj, field) {
+  if (field.disabled) return;
   const form = field.form;
   const group = form.dataset.roll;
   if (group === PHASE_ROLL.Household || group === PHASE_ROLL.Advancement) {
@@ -125,9 +128,14 @@ export function updateRollOutput(recordObj, yearObj, form) {
     form.querySelector('[data-marriage-controls]').hidden = hasResult;
     form.querySelector('[data-marriage-help]').hidden = hasResult || form.elements.status.value === MARRIAGE_STATUS.Married;
   }
-  if (group === PHASE_ROLL.Aging || group === PHASE_ROLL.Advancement) {
+  if (group === PHASE_ROLL.Experience || group === PHASE_ROLL.Aging || group === PHASE_ROLL.Advancement) {
     const rollButton = form.querySelector('[data-roll-actions] button');
-    rollButton.disabled = !isPhaseRollPending(recordObj, yearObj, group);
+    const canRoll = group === PHASE_ROLL.Experience ? canRollExperience(recordObj, yearObj) : isPhaseRollPending(recordObj, yearObj, group);
+    rollButton.disabled = !canRoll;
+  }
+  if (group === PHASE_ROLL.Experience) {
+    const rolledIds = new Set(phaseRollResults(recordObj, yearObj, group).map(({ id }) => id));
+    for (const field of form.querySelectorAll('[data-experience-score]')) field.disabled = rolledIds.has(field.name);
   }
   if (group === PHASE_ROLL.Advancement) refreshRosterSpouseSkills(recordObj, yearObj, form);
   if (group === PHASE_ROLL.Aging) {

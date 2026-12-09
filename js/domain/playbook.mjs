@@ -1,7 +1,7 @@
 import { KNIGHT_STATUS, MARRIAGE_STATUS } from './campaign-options.mjs';
 import { ROLL_MODIFIER, STATUS_BONUSES, PLUNDER_BONUS_PER_TRAIT } from './roll-modifiers.mjs';
 import { ability, abilityKind, challengeStakes, knightAttributes, rollMarker, tables } from './tables.mjs';
-import { agingChanges, experienceChanges } from './phase-changes.mjs';
+import { agingChanges, experienceChanges, experienceCheckId } from './phase-changes.mjs';
 
 export function blankRecord() {
   return { version: 1, knight: null, years: {}, activeYear: null };
@@ -458,7 +458,7 @@ export function resolveChapter({ group: groupObj, index, knight: knightObj, subm
   const resolutionObj = entry.dice ? { ...inputResolution, effectFaces } : inputResolution;
   const amounts = entry.dice ? outcomeAmounts(entry, effectFaces) : [];
   const effects = finalEffects({ chapter:current, entry, resolution:resolutionObj, label:picked.label, amounts });
-  const awarded = awardedChecks(current, entry, resolutionObj);
+  const awarded = awardedChecks({ chapter:current, entry, resolution:resolutionObj, knight:knightObj });
   const forward = current.context.followOnResult;
   const handoff = forward?.wins.includes(picked.label) ? forward.onWinHandoff : undefined;
   const nextArr = handoff ? [] : nextSteps({ chapter:current, entry, preview:picked, resolution:resolutionObj, amounts, stakes });
@@ -485,16 +485,26 @@ export function records(recordObj) {
   });
 }
 
-function awardedChecks(chapterObj, entryObj, resolutionObj) {
+function awardedChecks({ chapter:chapterObj, entry:entryObj, resolution:resolutionObj, knight:knightObj }) {
   const kinds = entryObj.checks.flatMap(({ count, kind }) => Array(count).fill(kind));
-  return (resolutionObj.awardFields || resolutionObj.checks || []).flatMap((name, index) => name && abilityKind(name) !== 'Attribute' ? [{
-    name:ability(name), kind:(resolutionObj.awardFields && kinds[index]) || abilityKind(name),
-    beneficiary:chapterObj.context.beneficiary
-  }] : []);
+  return (resolutionObj.awardFields || resolutionObj.checks || []).flatMap((name, index) => {
+    if (!name || abilityKind(name) === 'Attribute') return [];
+    const beneficiary = chapterObj.context.beneficiary;
+    const label = beneficiary ? ability(name) : knightAbilityName(knightObj, name);
+    const customKinds = beneficiary ? {} : knightObj.customAbilities || {};
+    const kind = Object.hasOwn(customKinds, label) ? customKinds[label] :
+      (resolutionObj.awardFields && kinds[index]) || abilityKind(label);
+    return [{ name:label, kind, beneficiary }];
+  });
 }
 
 export function yearRecords(yearObj) {
-  return yearObj.groups.flatMap((group) => group.chapters.flatMap((chapterObj) => chapterRecords(yearObj.year, chapterObj)));
+  const events = yearObj.groups.flatMap((group) => group.chapters.flatMap((chapterObj) => chapterRecords(yearObj.year, chapterObj)));
+  const checks = Object.entries(yearObj.manualChecks || {}).map(([label, abilityKind]) => ({
+    id:'manual:' + yearObj.year + ':' + experienceCheckId({ label }), year:yearObj.year,
+    table:'Sheet', kind:'Check', label, abilityKind, isManual:true
+  }));
+  return [...events, ...checks];
 }
 
 function chapterRecords(year, chapterObj) {
@@ -554,11 +564,16 @@ export function setHeirScore(recordObj, nameStr, score, excludeSourceStr) {
 }
 
 function saveBaseScore({ record:recordObj, name:nameStr, score, excludeSource:excludeSourceStr, scoreField:scoreFieldStr, beneficiary:beneficiaryStr }) {
-  const name = ability(nameStr.trim());
+  const knight = recordObj.knight;
+  const name = beneficiaryStr ? ability(nameStr.trim()) : knightAbilityName(knight, nameStr.trim());
   if (!name || !Number.isSafeInteger(score) || score < 0) throw new Error('Enter an ability and a non-negative whole-number score.');
   const delta = abilityDelta(recordObj, { name, beneficiary:beneficiaryStr, excludeSource:excludeSourceStr });
-  const knight = recordObj.knight;
   knight[scoreFieldStr] = { ...knight[scoreFieldStr], [name]:score - delta };
+}
+
+function knightAbilityName(knightObj, nameStr) {
+  const key = nameStr.toLowerCase();
+  return Object.keys(knightObj.customAbilities || {}).find((name) => name.toLowerCase() === key) || ability(nameStr);
 }
 
 function abilityDelta(recordObj, { name:nameStr, beneficiary:beneficiaryStr, excludeSource:excludeSourceStr }) {

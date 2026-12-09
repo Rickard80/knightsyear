@@ -4,10 +4,10 @@ import './components/book-chapter.mjs';
 import { applyChapterAction } from './controllers/chapter-actions.mjs';
 import './components/household-editor.mjs';
 import './components/family-rolls.mjs';
-import { registerKnight, updateAbility, updateIdentity, updatePendingCheck, updateTotals } from './controllers/knight-actions.mjs';
+import { addCustomAbility, registerKnight, updateAbility, updateIdentity, updatePendingCheck, updateTotals } from './controllers/knight-actions.mjs';
 import { saveAgingScores, submitPhaseRoll, updatePhaseRollField } from './controllers/phase-actions.mjs';
 import { knightAttributes, tables } from './domain/tables.mjs';
-import { beginYear, blankRecord, challengeSetup, createSandboxRecord, heirScores, knightName, nextCursor,
+import { beginYear, blankRecord, challengeSetup, createSandboxRecord, heirScores, knightName, nextCursor, records,
   SANDBOX_DEFAULT_STATUS, sandboxStartingScore, totals } from './domain/playbook.mjs';
 import { hasPendingPhaseRoll } from './domain/phase-rolls.mjs';
 import { EVENT_STEP, RECAP_STEP, currentPhaseStep, followingPhaseStep, phaseEntry, savePhaseEntry, selectPhaseStep } from './domain/winter-phase.mjs';
@@ -16,11 +16,11 @@ import { isDebugMode } from './platform/location.mjs';
 import { importKnightRecord, knightExportFilename, loadRecord, saveRecord, storageKey } from './platform/record-storage.mjs';
 import { trace } from './platform/trace.mjs';
 import { chapterHistory, eventJournal, eventRecap, yearRecap } from './views/event-views.mjs';
-import { knightDeathText, knightSheet } from './views/knight-sheet-view.mjs';
+import { abilitySheet, knightDeathText, knightSheet, knightSheetAgeText } from './views/knight-sheet-view.mjs';
 import { escape as h } from './views/markup.mjs';
 import { guideStepMarkup, phaseLayout, phaseReference } from './views/phase-views.mjs';
 import { agingBirthLabel } from './views/phase-roll-views.mjs';
-import { abilityDatalist } from './views/record-markup.mjs';
+import { abilityDatalist, historyMarkup } from './views/record-markup.mjs';
 import { referenceHeader, referenceView, sandboxIndexView, sandboxTable } from './views/reference-views.mjs';
 import { setupView } from './views/setup-view.mjs';
 
@@ -259,6 +259,15 @@ function onForm(eventObj) {
   eventObj.preventDefault();
   if (form.dataset.form === 'edit-knight') return;
   try {
+    if (form.dataset.form === 'add-ability') {
+      const { name, score } = Object.fromEntries(new FormData(form));
+      const label = addCustomAbility(record, { name, score, kind:form.dataset.kind });
+      form.closest('dialog').close();
+      refreshAbilitySheet();
+      main.querySelector(`[data-sheet-score="${CSS.escape(label)}"]`).focus();
+      save();
+      return;
+    }
     if (form.dataset.form === 'phase-roll') {
       const year = activeYear();
       if (submitPhaseRoll(record, year, form)) {
@@ -352,18 +361,42 @@ function onChange(eventObj) {
     if (field.reportValidity()) saveIdentityField(field);
   } else if (field.matches('[data-household-skill] input[type="number"]')) field.reportValidity();
   else if (field.dataset.pending) {
-    updatePendingCheck(record, field.dataset.pending, field.checked);
+    if (!updatePendingCheck(record, field.dataset.pending, field.checked)) return;
+    refreshKnightHistory();
     save();
   }
 }
 
 function saveIdentityField(field) {
-  const value = field.type === 'checkbox' ? field.checked : field.value;
+  const isBirthYear = field.name === 'birthYear';
+  const value = isBirthYear ? (field.value ? field.valueAsNumber : undefined) :
+    field.type === 'checkbox' ? field.checked : field.value;
   if (!updateIdentity(record, field.name, value)) return;
   if (field.name === 'firstName' || field.name === 'title') {
     main.querySelector('.year-cover-heading h1').textContent = knightName(record.knight);
   }
+  if (isBirthYear) {
+    main.querySelector('[data-knight-age]').textContent = knightSheetAgeText(record.knight, Number(record.activeYear));
+    refreshKnightDeath();
+    refreshKnightHistory();
+    refreshAbilitySheet();
+  }
   save();
+}
+
+function refreshAbilitySheet() {
+  main.querySelector('[data-sheet-abilities]').innerHTML = abilitySheet(record);
+}
+
+function refreshKnightHistory() {
+  main.querySelector('[data-sheet-history]').innerHTML = historyMarkup(records(record).reverse());
+}
+
+function refreshKnightDeath() {
+  const status = main.querySelector('[data-knight-death]');
+  const { death } = totals(record);
+  status.textContent = knightDeathText(death);
+  status.hidden = !death;
 }
 
 function savePhaseNote(field) {
@@ -420,9 +453,22 @@ function onMainClick(eventObj) {
   else if (control.dataset.action === 'copy-year') copyYear(control);
   else if (control.dataset.action === 'add-phase-note') openPhaseNote(control);
   else if (control.dataset.action === 'cancel-phase-note') control.closest('dialog').close();
+  else if (control.dataset.addAbility) openAddAbilityDialog(control);
+  else if (control.dataset.action === 'cancel-add-ability') control.closest('dialog').close();
   else if (control.dataset.action === 'delete-knight') confirmDelete();
   else if (control.dataset.action === 'import-knight') importInput.click();
   else if (control.dataset.action === 'export-knight') exportKnight();
+}
+
+function openAddAbilityDialog(control) {
+  const dialog = main.querySelector('[data-add-ability-dialog]');
+  const form = dialog.querySelector('form');
+  form.reset();
+  form.dataset.kind = control.dataset.addAbility;
+  const feedback = form.querySelector('[data-form-error]');
+  if (feedback) feedback.hidden = true;
+  dialog.querySelector('h2').textContent = control.textContent;
+  dialog.showModal();
 }
 
 function openPhaseStep(stepStr) {
@@ -590,17 +636,14 @@ function onMainInput(eventObj) {
     updatePhaseRollField(record, year, field);
     updatePhaseEntryActions(year);
     save();
-  } else if (field.form?.dataset.form === 'edit-knight' && field.name) {
+  } else if (field.form?.dataset.form === 'edit-knight' && field.name && field.name !== 'birthYear') {
     const isReady = !eventObj.isComposing && field.validity.valid;
     if (isReady) saveIdentityField(field);
   } else if (field.matches('[data-phase-note]')) {
     if (!eventObj.isComposing) savePhaseNote(field);
   } else if (field.dataset.sheetScore && field.validity.valid && field.value !== '') {
     updateAbility(record, field.dataset.sheetScore, field.valueAsNumber);
-    const status = main.querySelector('[data-knight-death]');
-    const { death } = totals(record);
-    status.textContent = knightDeathText(death);
-    status.hidden = !death;
+    refreshKnightDeath();
     save();
   }
 }

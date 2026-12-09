@@ -19,7 +19,7 @@ import { ageInYear } from '../js/domain/phase-changes.mjs';
 import { experienceChecks, householdFields, isPhaseRollPending, phaseRollResults, rollFields, rollPhase,
   saveHouseholdFields, saveRollFields } from '../js/domain/phase-rolls.mjs';
 import { applyChapterAction } from '../js/controllers/chapter-actions.mjs';
-import { updateIdentity } from '../js/controllers/knight-actions.mjs';
+import { addCustomAbility, updateIdentity, updatePendingCheck } from '../js/controllers/knight-actions.mjs';
 import { saveAgingScores, updatePhaseRollField } from '../js/controllers/phase-actions.mjs';
 
 globalThis.crypto ??= webcrypto;
@@ -693,6 +693,8 @@ test('Play hides step actions until the applicable rolls are resolved', () => {
   assert.match(householdMarkup(), /data-household-roll disabled/);
   assert.match(householdMarkup(), /data-household-add>Add household member<\/button>/);
   assert.equal(actionsHidden('experience'),false);
+  const experienceMarkup = () => guideStepMarkup(year,stepById('experience'),record);
+  assert.doesNotMatch(experienceMarkup(),/>Roll experience<\/button>/);
   assert.equal(actionsHidden('aging'),true);
   const agingMarkup = () => guideStepMarkup(year,stepById('aging'),record);
   assert.match(agingMarkup(),/Enter your knight’s birth year\.<\/p><\/div><div class="aging-birth-row">/);
@@ -716,11 +718,14 @@ test('Play hides step actions until the applicable rolls are resolved', () => {
   resolve(0,1,{faces:[17]},{checks:['Awareness']});
   const [check] = experienceChecks(year);
   assert.equal(actionsHidden('experience'),true);
-  saveRollFields(year,'experience',{ [check.id]:'10' });
+  assert.match(experienceMarkup(),/<button[^>]* disabled>Roll experience<\/button>/);
+  saveRollFields(year,'experience',{ [check.id]:'0' });
+  assert.match(experienceMarkup(),/<button class="button" type="submit">Roll experience<\/button>/);
   rollPhase(record,year,'experience',() => 3);
   assert.equal(actionsHidden('experience'),false);
+  assert.match(experienceMarkup(),/<button[^>]* disabled>Roll experience<\/button>/);
   saveRollFields(year,'experience',{ [check.id]:'12' });
-  assert.equal(actionsHidden('experience'),true);
+  assert.equal(actionsHidden('experience'),false);
 
   const household = {
     'a:name':'Elain', 'a:birth':'465', 'a:gender':'Female',
@@ -1070,6 +1075,48 @@ test('experience validates the whole batch and applies each event ability once',
   resolve(0,1,{faces:[17]},{checks:['Merciful','Honor']});
   assert.equal(totals(record).abilities.Awareness,10);
   assert.equal(phaseRollResults(record,year,'experience').length,2);
+});
+
+test('manual marks and event awards share one locked roll per ability and year', () => {
+  const { record, year, resolve } = campaign('missed');
+  addCustomAbility(record,{ name:'Steadfast', kind:'Trait', score:'8' });
+  addCustomAbility(record,{ name:'Woodcraft', kind:'Skill', score:'10' });
+  assert.throws(() => addCustomAbility(record,{ name:'woodcraft', kind:'Trait', score:'4' }),/already/);
+
+  savePhaseEntry(year,{ id:'experience', note:'Keep this note.', complete:true });
+  selectPhaseStep(year,'aging');
+  assert.equal(updatePendingCheck(record,'Steadfast',true),true);
+  assert.equal(updatePendingCheck(record,'Steadfast',false),true);
+  assert.equal(updatePendingCheck(record,'Woodcraft',true),true);
+  assert.deepEqual(phaseEntry(year,'experience'),{ note:'Keep this note.', complete:false });
+  assert.equal(currentPhaseStep(year).id,'aging');
+  resolve(0,0,{ faces:[1] },{ checks:['woodcraft'] });
+  resolve(1,0,{ faces:[1] },{ checks:['Awareness'] });
+  assert.equal(updatePendingCheck(record,'Woodcraft',false),false);
+  assert.equal(updatePendingCheck(record,'Awareness',false),false);
+  assert.match(knightSheet(record),/data-pending="Woodcraft"[^>]* checked disabled/);
+  assert.match(knightSheet(record),/data-pending="Awareness"[^>]* checked disabled/);
+  assert.deepEqual(experienceChecks(year).map(({ name, sources }) => [name, sources.length]),[['Woodcraft',2],['Awareness',1]]);
+
+  const loaded = importKnightRecord(JSON.stringify(record));
+  const savedYear = loaded.years[485];
+  assert.equal(loaded.knight.customAbilities.Steadfast,'Trait');
+  rollPhase(loaded,savedYear,'experience',() => 20);
+  assert.equal(totals(loaded).abilities.Woodcraft,11);
+  assert.equal(updatePendingCheck(loaded,'Steadfast',true),true);
+  const markup = guideStepMarkup(savedYear,stepById('experience'),loaded);
+  assert.match(markup,/aria-label="Current score for Woodcraft"[^>]* disabled/);
+  assert.match(markup,/aria-label="Current score for Steadfast"[^>]*value="8"/);
+  setScore(loaded,'Awareness',10);
+  let rolls = 0;
+  rollPhase(loaded,savedYear,'experience',() => { rolls++; return 20; });
+  assert.equal(rolls,2);
+  assert.deepEqual({ ...totals(loaded).abilities },{ Steadfast:9, Woodcraft:11, Awareness:11 });
+  assert.equal(updatePendingCheck(loaded,'Steadfast',false),false);
+
+  const next = beginYear(loaded,486,'yearly');
+  assert.match(knightSheet(loaded),/data-pending="Steadfast"[^>]*aria-label="[^"]+">/);
+  assert.deepEqual(experienceChecks(next),[]);
 });
 
 test('recording a previously unknown attribute alongside a table consequence applies the loss once', () => {

@@ -265,6 +265,21 @@
   width: min(100%, var(--prose-width));
 }
 
+.phase-score-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-md);
+
+  & > label {
+    flex: 1 1 auto;
+  }
+
+  &::after {
+    content: "";
+    flex-grow: 999;
+  }
+}
+
 @media (width > 57rem) and (pointer: fine) {
   main:has(.phase-play) {
     padding-block-end: var(--space-md);
@@ -276,6 +291,10 @@
     scrollbar-width: thin;
     scrollbar-color: var(--line) transparent;
   }
+}
+
+[data-roll="experience"] [data-roll-output] {
+  max-block-size: none;
 }
 
 .aging-birth-row {
@@ -299,13 +318,13 @@
   align-items: center;
   padding: var(--space-xs) 0;
 
-  & > span {
+  & > span:first-child {
+    overflow-wrap: anywhere;
+  }
+
+  & > span:last-child {
     text-align: end;
   }
-}
-
-.phase-score-row + .phase-score-row {
-  border-top: 1px solid var(--line);
 }
 
 .phase-results, .phase-changes {
@@ -342,7 +361,7 @@
   color: var(--muted);
 }
 
-:is([data-roll="aging"], [data-roll="advancement"]) [data-roll-actions]:has(button:disabled) {
+:is([data-roll="experience"], [data-roll="aging"], [data-roll="advancement"]) [data-roll-actions]:has(button:disabled) {
   display: none;
 }
 

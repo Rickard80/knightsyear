@@ -1,7 +1,15 @@
-import { button, escape as h, option } from './markup.mjs';
+import { button, escape as h, numberField, option } from './markup.mjs';
 
-export function identityFields(knightObj) {
-  return `<div class="form-pair"><label class="field"><span>Title</span><select name="title">${['Sir','Lady'].map((name) => option(name, knightObj.title)).join('')}${`</select></label><label class="field"><span>First name</span><input name="firstName" maxlength="60" pattern=".*\\S.*" required value="${h(knightObj.firstName)}" placeholder="e.g. Gawain"></label></div>`}`;
+export function identityFields(knightObj, birthYearMax) {
+  const birthYear = birthYearMax ? numberField({
+    label:'Birth year', name:'birthYear', value:knightObj.birthYear, attributes:`min="1" max="${birthYearMax}" step="1"`
+  }) : '';
+  return `
+    <div class="form-pair${birthYear ? ' knight-identity-row' : ''}">
+      <label class="field"><span>Title</span><select name="title">${['Sir','Lady'].map((name) => option(name, knightObj.title)).join('')}</select></label>
+      <label class="field"><span>First name</span><input name="firstName" maxlength="60" pattern=".*\\S.*" required value="${h(knightObj.firstName)}" placeholder="e.g. Gawain"></label>
+      ${birthYear}
+    </div>`;
 }
 
 export function statusFields(statusStr, legendStr = '') {

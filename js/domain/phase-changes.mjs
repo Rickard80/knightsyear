@@ -8,8 +8,7 @@ export function usedExperienceCheck(yearObj, checkObj) {
   const experience = yearObj?.phase?.rolls?.experience;
   if (!experience) return undefined;
   const id = experienceCheckId(checkObj);
-  return experience.results?.find((result) =>
-    result.id === id && result.signature === JSON.stringify([experience.fields[id]]));
+  return experience.results?.find((result) => result.id === id);
 }
 
 export function experienceChanges(yearObj, eventsArr) {
