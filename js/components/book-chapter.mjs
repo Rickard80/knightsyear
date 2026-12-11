@@ -4,7 +4,7 @@ import { LOVE_BONUSES, PLUNDER_BONUS_PER_TRAIT, ROLL_MODIFIER, STATUS_BONUSES } 
 import { ability, abilityKind, tables } from '../domain/tables.mjs';
 import { abilityRoll, appearanceModifier, outcomeText, preview, rollChallenge, statusModifier, stepFor, withOutcomeDice } from '../domain/playbook.mjs';
 import { eventResultMarkup, eventRollText, eventTitle, rollNotice } from '../views/event-result.mjs';
-import { button, coverMarkup, escape as h, numberField, option, selectField, switchYearLink, tableLabel, tableLink } from '../views/markup.mjs';
+import { button, coverMarkup, disabledAttribute, escape as h, hiddenAttribute, numberField, option, selectField, switchYearLink, tableLabel, tableLink } from '../views/markup.mjs';
 import { trace } from '../platform/trace.mjs';
 import { diceControlsMarkup, diceFields, rollText, tableDiceMarkup } from './dice-entry.mjs';
 
@@ -82,7 +82,14 @@ export class BookChapter extends HTMLElement {
   }
 
   resolvedMarkup(resolvedObj) {
-    return `<section class="result-box" aria-label="Result">${eventResultMarkup(resolvedObj)}<div class="actions align-stretch chapter-actions">${button('Change result', CHAPTER_ACTION.Edit, secondary)}${button('Continue', CHAPTER_ACTION.Next)}</div></section>`;
+    return `
+      <section class="result-box" aria-label="Result">
+        ${eventResultMarkup(resolvedObj)}
+        <div class="actions align-stretch chapter-actions">
+          ${this.model.isDebugMode ? `<button type="button" class="button secondary" data-action="${CHAPTER_ACTION.Edit}">Change result</button>` : ''}
+          ${button('Continue', CHAPTER_ACTION.Next)}
+        </div>
+      </section>`;
   }
 
   entryMarkup({ original:originalObj, step:stepObj, variant:variantStr, snapshot:snapshotObj }) {
@@ -109,7 +116,7 @@ export class BookChapter extends HTMLElement {
     const instruction = stepObj.instruction || (stepObj.type === 'ability' ? 'Use the saved ability score and roll a d20.' : '');
     const usesTableDice = stepObj.type === 'die' || stepObj.type === 'sample';
     const usesAbilityDice = stepObj.type === 'ability' || stepObj.type === 'pool';
-    const submit = entrySubmit(stepObj);
+    const submit = entrySubmit(stepObj, this.model.isDebugMode);
     const instructions = instruction ? `<p class="chapter-instruction">${h(instruction)}</p>` : '';
     if (usesTableDice) return instructions + this.tableDiceFields(stepObj, snapshotObj, submit);
     if (usesAbilityDice) return instructions + this.abilityFields(stepObj, snapshotObj, submit);
@@ -145,17 +152,19 @@ export class BookChapter extends HTMLElement {
         <div class="ability-setup">${cards}</div>
         <p class="hint">${this.scoreSaveHint()}</p>
       </div>
-      ${diceControlsMarkup({ digitalButton, manualFields:dice, submit:submitMarkup, hints:`<div class="ability-roll-hints">${hints}</div>` })}
+      ${diceControlsMarkup({ digitalButton, manualFields:dice, submit:submitMarkup, isDebugMode:this.model.isDebugMode,
+        hints:`<div class="ability-roll-hints">${hints}</div>` })}
       ${poolHint}`;
   }
 
   tableDiceFields(stepObj, snapshotObj, submitMarkup) {
-    const { chapter, knight } = this.model;
+    const { chapter, knight, isDebugMode } = this.model;
     const bonus = statusModifier(knight, chapter, stepObj, rollOptions(snapshotObj));
     const gmChoiceLabel = chapter.id === 'summer' ? 'GM chooses solo' : 'GM chooses result';
     const setup = modifierFields({ step:stepObj, chapter, knight, snapshot:snapshotObj, bonus });
     return (setup ? `<div class="roll-setup">${setup}</div>` : '') +
-      tableDiceMarkup({ die:stepObj.die, count:stepObj.count, prefix:'face', values:snapshotObj?.faces, bonus, submit:submitMarkup }) +
+      tableDiceMarkup({ die:stepObj.die, count:stepObj.count, prefix:'face', values:snapshotObj?.faces, bonus,
+        submit:submitMarkup, isDebugMode }) +
       (stepObj.alternative ? `<div class="actions">${button(gmChoiceLabel, CHAPTER_ACTION.Alternative, secondary)}</div>` : '');
   }
 
@@ -328,8 +337,8 @@ export class BookChapter extends HTMLElement {
   }
 
   focusEntry() {
-    const field = this.querySelector('[data-controls] input:not([type=hidden]), [data-controls] select');
-    (field || this.querySelector('[data-submit-roll]'))?.focus();
+    const field = this.querySelector('[data-controls] :is(input:not([type=hidden]), select):not([hidden] *)');
+    (field || this.querySelector('dice-entry > button, [data-submit-roll]:not([hidden] *)'))?.focus();
   }
 
   rollDigitally(control) {
@@ -582,9 +591,9 @@ function actionLabel(stepObj) {
   return stepObj.type === 'pool' || stepObj.count > 1 ? 'Use entered rolls' : 'Use entered roll';
 }
 
-function entrySubmit(stepObj) {
+function entrySubmit(stepObj, isDebugMode) {
   const isChoice = stepObj.type === 'choice' || stepObj.type === 'manual';
-  return `<button class="button${isChoice ? '' : ' secondary'}" data-submit-roll type="submit">${h(actionLabel(stepObj))}</button>`;
+  return `<button class="button${isChoice ? '' : ' secondary'}" data-submit-roll type="submit"${disabledAttribute(!isChoice && !isDebugMode)}>${h(actionLabel(stepObj))}</button>`;
 }
 
 function choiceControl(rowsArr, selectedStr, headingStr) {

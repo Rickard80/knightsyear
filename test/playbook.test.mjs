@@ -520,8 +520,8 @@ test('Play offers an unmodified Yearly Event roll before the modified Saga Event
     const { BookChapter } = await import('../js/components/book-chapter.mjs');
     const { record, year, resolve } = campaign();
     record.knight.status = 'Landed';
-    const chapter = (index) => new BookChapter().configure({
-      chapter:year.groups[0].chapters[index], knight:record.knight, groupTitle:'Yearly Events', year:year.year
+    const chapter = (index, isDebugMode = false) => new BookChapter().configure({
+      chapter:year.groups[0].chapters[index], knight:record.knight, groupTitle:'Yearly Events', year:year.year, isDebugMode
     });
     const yearly = chapter(0);
     assert.match(yearly.innerHTML,/<page-cover[^>]*><p class="kicker"><a href="#tables\/yearly">Table Yearly<\/a> · <a[^>]*>Year 485<\/a><\/p>/);
@@ -530,15 +530,29 @@ test('Play offers an unmodified Yearly Event roll before the modified Saga Event
     assert.match(solo.innerHTML,/<p class="kicker"><a href="#tables\/summer">Table Solo<\/a> · <a[^>]*>Year 485<\/a><\/p>/);
     assert.match(yearly.innerHTML,/data-action="roll" data-prefix="face">Roll 1d20<\/button>/);
     assert.match(yearly.innerHTML,/name="face0" value=""/);
-    assert.match(yearly.innerHTML,/<dice-entry>\s*<button[^>]*data-prefix="face">Roll 1d20<\/button>\s*<div[^>]*>.*data-submit-roll type="submit">Use entered roll/);
+    assert.match(yearly.innerHTML,/<dice-entry>\s*<button[^>]*data-prefix="face">Roll 1d20<\/button>\s*<div class="manual-roll[^"\n]* debug-mode" hidden>.*data-submit-roll type="submit" disabled>Use entered roll/);
+    assert.match(chapter(0, true).innerHTML,/<div class="manual-roll[^"\n]* debug-mode">.*data-submit-roll type="submit">Use entered roll/);
     yearly.emit = (action, { submission, resolution }) => {
       assert.equal(action,'resolve');
       assert.equal(submission.tableBonus,0);
       resolve(0,0,submission,resolution);
     };
-    yearly.submitAction({dataset:{variant:''},values:[['face0','13']]});
+    const form = {
+      dataset:{ variant:'' }, values:[], elements:[{ validity:{ valid:false } }],
+      querySelectorAll:() => [], requestSubmit:() => yearly.submitAction(form)
+    };
+    const diceEntry = {
+      roll() {
+        form.values.push(['face0','13']);
+        form.elements[0].validity.valid = true;
+        return [{ field:'face0', sides:20, value:13 }];
+      }
+    };
+    yearly.rollDigitally({ form, dataset:{ action:'roll' }, closest:() => diceEntry });
     assert.match(chapter(0).innerHTML,/<p class="notice roll-notice">1d20 = 13<\/p>/);
-    assert.match(chapter(0).innerHTML,/data-action="edit">Change result<\/button>.*data-action="next">Continue<\/button>/);
+    assert.match(chapter(0).innerHTML,/<button[^>]*class="button secondary debug-mode" hidden data-action="edit">Change result<\/button>/);
+    assert.match(chapter(0, true).innerHTML,/<button[^>]*class="button secondary debug-mode" data-action="edit">Change result<\/button>/);
+    assert.match(chapter(0).innerHTML,/<button[^>]*data-action="next">Continue<\/button>/);
     const component = chapter(1);
     assert.match(component.innerHTML,/<page-cover[^>]*><p class="kicker"><a href="#tables\/37">Table 37<\/a> · <a[^>]*>Year 485<\/a><\/p>/);
     assert.match(component.innerHTML,/Roll 1d20\+10/);
@@ -604,9 +618,13 @@ test('ability and heir-status dropdowns start with usable values', async () => {
     const { record } = campaign();
     const knight = { ...record.knight, marriage:'Married' };
     const scores = () => ({ Chaste:13, 'Love (Wife)':17, Flirting:10, Dancing:11, Orate:12 });
-    const component = new BookChapter().configure({ chapter:{ id:'36', context:{} }, knight, scores });
+    const model = { chapter:{ id:'36', context:{} }, knight, scores };
+    const component = new BookChapter().configure(model);
     assert.match(component.innerHTML,/<select name="ability0" required><option value="Chaste" selected>/);
     assert.match(component.innerHTML,/name="score0" value="13"/);
+    assert.match(component.innerHTML,/<div class="manual-roll[^"\n]* debug-mode" hidden>.*name="abilityDie0-0"/);
+    component.configure({ ...model, isDebugMode:true });
+    assert.match(component.innerHTML,/<div class="manual-roll[^"\n]* debug-mode">.*name="abilityDie0-0"/);
 
     component.entrySnapshot = { rolls:[{ name:'Love (Wife)', value:17 }] };
     component.render();

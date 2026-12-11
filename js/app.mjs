@@ -146,7 +146,7 @@ function mountChapter({ year:yearObj, group:groupObj, chapter:chapterObj, record
   const content = document.createElement('book-chapter');
   const challenge = chapterObj.id === '28' && chapterObj.step === 'outcome' ? challengeSetup(groupObj, yearObj.cursor[1]) : undefined;
   content.configure({ chapter:chapterObj, groupTitle:tables[groupObj.id].title, year:yearObj.year, knight:recordObj.knight,
-    heading, startingScore, challenge,
+    heading, startingScore, challenge, isDebugMode:isDebugMode(),
     scores:() => chapterObj.context.beneficiary === 'Heir' ? heirScores(recordObj) : totals(recordObj, startingScore).abilities });
   slot.append(content);
 }

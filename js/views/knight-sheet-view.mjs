@@ -55,7 +55,7 @@ function identityForm(knightObj, year) {
     label:'Courtship', name:'courtship', options:[['Not courting'], ['Courting']], selected:knightObj.courtship
   });
 
-  return `<form class="stack" data-form="edit-knight">${identityFields(knightObj, year || 9999)}<div class="tick space-between">${roundTableButton}<span data-knight-age>${h(knightSheetAgeText(knightObj, year))}</span></div>${statusFields(knightObj.status)}<div class="form-pair">${maritalStatus}${courtship}</div><div class="actions space-between">${button('Import knight','import-knight','secondary')}${button('Delete knight','delete-knight','danger')}${button('Export knight','export-knight','secondary')}</div></form>`;
+  return `<form class="stack" data-form="edit-knight">${identityFields(knightObj, year || 9999)}<div class="tick space-between">${roundTableButton}<span class="bold hint" data-knight-age>${h(knightSheetAgeText(knightObj, year))}</span></div>${statusFields(knightObj.status)}<div class="form-pair">${maritalStatus}${courtship}</div><div class="actions space-between">${button('Import knight','import-knight','secondary')}${button('Delete knight','delete-knight','danger')}${button('Export knight','export-knight','secondary')}</div></form>`;
 }
 
 function treasuryForm({ glory, pounds, denarii }) {

@@ -1,6 +1,6 @@
 import { CHAPTER_ACTION } from '../controllers/chapter-action-names.mjs';
 import { rollDie } from '../domain/playbook.mjs';
-import { numberField } from '../views/markup.mjs';
+import { hiddenAttribute, numberField } from '../views/markup.mjs';
 
 const NO_MARKUP = '';
 const DEFAULT_DIE_LABEL = '';
@@ -20,19 +20,20 @@ class DiceEntry extends HTMLElement {
 customElements.define('dice-entry', DiceEntry);
 
 export function diceControlsMarkup({ digitalButton:digitalButtonStr, manualFields:manualFieldsStr, submit:submitStr,
-  hints:hintsStr = NO_MARKUP }) {
+  isDebugMode = false, hints:hintsStr = NO_MARKUP }) {
   return `
     <dice-entry>
       ${digitalButtonStr}
-      <div class="manual-roll wrap center">${manualFieldsStr}${submitStr}</div>
+      ${isDebugMode ? `<div class="manual-roll wrap center">${manualFieldsStr}${submitStr}</div>` : ''}
       ${hintsStr}
     </dice-entry>`;
 }
 
-export function tableDiceMarkup({ die, count, prefix:prefixStr, values:valuesArr, bonus, submit:submitStr }) {
+export function tableDiceMarkup({ die, count, prefix:prefixStr, values:valuesArr, bonus, submit:submitStr, isDebugMode }) {
   const button = `<button type="button" class="button" data-action="${CHAPTER_ACTION.Roll}" data-prefix="${prefixStr}">${rollText(die, count, bonus)}</button>`;
   return diceControlsMarkup({
-    digitalButton:button, manualFields:diceFields({ die, count, prefix:prefixStr, values:valuesArr }), submit:submitStr
+    digitalButton:button, manualFields:diceFields({ die, count, prefix:prefixStr, values:valuesArr }), submit:submitStr,
+    isDebugMode
   });
 }
 
