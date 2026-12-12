@@ -29,7 +29,7 @@ function eventSections(yearObj) {
 }
 
 function chapterMarkdown(chapterObj, isGroupHeading = false) {
-  const { roll, text, entries } = eventResult(chapterObj.resolved);
+  const { roll, text, entries } = eventResult(chapterObj);
   const title = isGroupHeading ? '' : '**' + eventTitle(chapterObj) + '**';
   return [title, roll, text, ...entries.map((entry) => '• ' + entry)].filter(Boolean).join('\n');
 }

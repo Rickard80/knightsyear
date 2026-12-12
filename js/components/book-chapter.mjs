@@ -2,8 +2,8 @@ import { KNIGHT_STATUS } from '../domain/campaign-options.mjs';
 import { CHAPTER_ACTION } from '../controllers/chapter-action-names.mjs';
 import { LOVE_BONUSES, PLUNDER_BONUS_PER_TRAIT, ROLL_MODIFIER, STATUS_BONUSES } from '../domain/roll-modifiers.mjs';
 import { ability, abilityKind, tables } from '../domain/tables.mjs';
-import { abilityRoll, appearanceModifier, outcomeText, preview, rollChallenge, statusModifier, stepFor, withOutcomeDice } from '../domain/playbook.mjs';
-import { eventResultMarkup, eventRollText, eventTitle, rollNotice } from '../views/event-result.mjs';
+import { abilityRoll, appearanceModifier, describeEffect, outcomeRolls, outcomeText, preview, rollChallenge, statusModifier, stepFor, withOutcomeDice } from '../domain/playbook.mjs';
+import { eventResultMarkup, eventRollText, eventTitle, outcomeRollText, rollNotice } from '../views/event-result.mjs';
 import { button, coverMarkup, disabledAttribute, escape as h, hiddenAttribute, numberField, option, selectField, switchYearLink, tableLabel, tableLink } from '../views/markup.mjs';
 import { trace } from '../platform/trace.mjs';
 import { diceControlsMarkup, diceFields, rollText, tableDiceMarkup } from './dice-entry.mjs';
@@ -69,7 +69,7 @@ export class BookChapter extends HTMLElement {
   chapterBody() {
     const { chapter, knight } = this.model;
     if (this.submission) return '';
-    if (chapter.resolved && !this.editing) return this.resolvedMarkup(chapter.resolved);
+    if (chapter.resolved && !this.editing) return this.resolvedMarkup();
 
     const snapshot = this.entrySnapshot || (this.editing ? chapter.resolved?.submission : null);
     const isAlternative = this.alternative || (!this.editing && chapter.resolved?.submission.alternative);
@@ -81,10 +81,10 @@ export class BookChapter extends HTMLElement {
     return this.entryMarkup({ original, step, variant, snapshot });
   }
 
-  resolvedMarkup(resolvedObj) {
+  resolvedMarkup() {
     return `
       <section class="result-box" aria-label="Result">
-        ${eventResultMarkup(resolvedObj)}
+        ${eventResultMarkup(this.model.chapter)}
         <div class="actions align-stretch chapter-actions">
           ${this.model.isDebugMode ? `<button type="button" class="button secondary" data-action="${CHAPTER_ACTION.Edit}">Change result</button>` : ''}
           ${button('Continue', CHAPTER_ACTION.Next)}
@@ -143,9 +143,10 @@ export class BookChapter extends HTMLElement {
     })).join('');
     const hints = indexes.map((index) => `<p class="hint" data-roll-hint="${index}"></p>`).join('');
     const digitalButton = button(count > 1 ? 'Roll all abilities' : 'Roll 1d20', CHAPTER_ACTION.RollAll);
-    const poolHint = stepObj.type === 'pool'
-      ? `<p class="hint">Each success or critical adds 1 to the result row. Criticals and fumbles are recorded separately.</p>`
-      : '';
+    const rollRules = [
+      stepObj.type === 'pool' && 'Each success or critical adds 1 to the result row.',
+      stepObj.critical && `Gain +${stepObj.critical} Glory for each critical.`
+    ].filter(Boolean).join(' ');
 
     return `
       <div class="roll-setup">
@@ -154,7 +155,7 @@ export class BookChapter extends HTMLElement {
       </div>
       ${diceControlsMarkup({ digitalButton, manualFields:dice, submit:submitMarkup, isDebugMode:this.model.isDebugMode,
         hints:`<div class="ability-roll-hints">${hints}</div>` })}
-      ${poolHint}`;
+      ${rollRules ? `<p class="hint">${h(rollRules)}</p>` : ''}`;
   }
 
   tableDiceFields(stepObj, snapshotObj, submitMarkup) {
@@ -489,16 +490,23 @@ export class BookChapter extends HTMLElement {
     const previous = this.editing && resolved?.label === resultObj.label ? resolved.resolution : undefined;
     const faces = this.submission.outcomeDice?.[this.submission.candidate ?? 0];
     const text = outcomeText(resultObj.entry, faces);
+    const consequenceRoll = faces ? rollNotice(outcomeRollText(outcomeRolls(resultObj.entry, faces))) : '';
     const preview = text === 'Gamemaster ruling recorded.' ? '' : `<p class="notice event-outcome">${h(text)}</p>`;
+    const criticalAwards = this.model.chapter.context.noGlory ? [] :
+      resultObj.entry.effects.filter(({ criticalAbility }) => criticalAbility);
+    const awards = criticalAwards.length ? `<ul class="result-list">${criticalAwards.map((effect) =>
+      `<li>${h(describeEffect(effect))}</li>`).join('')}</ul>` : '';
     const needsRuling = resultObj.entry.ruling || stepObj.type === 'manual';
     this.candidate = resultObj;
     this.querySelector('[data-consequence]').innerHTML = `
+      ${consequenceRoll}
       ${preview}
+      ${awards}
       ${this.resolutionForm({ entry:resultObj.entry, previous, needsRuling })}`;
   }
 
   resolutionForm({ entry:entryObj, previous:previousObj, needsRuling }) {
-    return `<form data-form="resolution"><div class="stack">${effectFields(entryObj, previousObj, this.affectedScoreFields(entryObj, previousObj))}${awardFields(entryObj.checks, previousObj?.awardFields)}${needsRuling ? this.rulingFields(entryObj, previousObj) : ''}</div><div class="actions align-stretch chapter-actions">${button(this.editing ? 'Cancel change' : 'Change entry', CHAPTER_ACTION.ReopenResult, secondary)}<button class="button" type="submit">Record result</button></div></form>`;
+    return `<form data-form="resolution"><div class="stack">${effectFields(entryObj, previousObj, this.affectedScoreFields(entryObj, previousObj))}${awardFields(entryObj.checks, previousObj)}${needsRuling ? this.rulingFields(entryObj, previousObj) : ''}</div><div class="actions align-stretch chapter-actions">${button(this.editing ? 'Cancel change' : 'Change entry', CHAPTER_ACTION.ReopenResult, secondary)}<button class="button" type="submit">Record result</button></div></form>`;
   }
 
   missingAffectedScores(entryObj) {
@@ -577,7 +585,7 @@ function readDice(values, prefixStr, count) {
 function needsResultDetails(resultObj, stepObj) {
   const { entry, choices } = resultObj;
   return choices?.length > 1 || entry.nameEffect || stepObj.type === 'manual' ||
-    entry.ruling || entry.checks.some(({ name, condition }) => !name || condition);
+    entry.ruling || entry.checks.some(({ name, condition, options }) => options || !name || condition);
 }
 
 function choicePreview(rowsArr) {
@@ -621,11 +629,22 @@ function modifierFields({ step:stepObj, chapter:chapterObj, knight:knightObj, sn
   return '';
 }
 
-function awardFields(checksArr, savedArr) {
+function awardFields(checksArr, previousObj) {
   if (!checksArr.length) return '';
-  return `<fieldset><legend>Experience checks</legend><div class="award-grid">${checksArr.flatMap(({ name, count, kind, condition }) => Array.from({ length: count }, (_, index) => ({ name, condition, label: (name || kind || 'Affected ability') + (count > 1 ? ' ' + (index + 1) + ' of ' + count : '') })))
-      .map(({ name, condition, label }, index) => {
-        const saved = savedArr?.[index];
+  const slots = checksArr.flatMap(({ name, count, kind, condition, options }) => Array.from({ length:count }, (_, index) => ({
+    name, condition, options,
+    label:(name || kind || (options ? 'Ability to check' : 'Affected ability')) + (count > 1 ? ' ' + (index + 1) + ' of ' + count : '')
+  })));
+  return `<fieldset><legend>Experience checks</legend><div class="award-grid">${slots
+      .map(({ name, condition, label, options }, index) => {
+        const saved = previousObj?.awardFields?.[index];
+        if (options) {
+          const selected = saved ?? previousObj?.checks?.[index];
+          return selectField({
+            label, name:`award${index}`, selected:options.includes(selected) ? selected : '', isRequired:true,
+            options:[['', 'Choose an ability'], ...options.map((abilityStr) => [abilityStr])]
+          });
+        }
         if (name) return `<label class="tick check-row"><span><input type="checkbox" name="award${index}" value="${h(name)}" ${(saved ?? (condition ? '' : name)) === name ? 'checked' : ''}> ${h(label)}</span>${condition ? `<small class="hint">${h(condition)}</small>` : ''}</label>`;
         return `<label class="field check-row"><span>${h(label)}</span><input name="award${index}" list="known-abilities" maxlength="90" value="${h(saved || '')}" placeholder="Ability name"${condition ? '' : ' required'}>${condition ? `<small class="hint">${h(condition)}</small>` : ''}</label>`;
       }).join('')}</div></fieldset>`;

@@ -4,6 +4,7 @@ import { webcrypto } from 'node:crypto';
 import { abilityRoll, appearanceModifier, beginYear, blankRecord, challengeSetup, createKnight, nextCursor, preview, records,
   resolveChapter, rollChallenge, setScore, totals, withOutcomeDice, yearIsFinished } from '../js/domain/playbook.mjs';
 import { discordMessages } from '../js/views/discord-messages.mjs';
+import { eventResultMarkup } from '../js/views/event-result.mjs';
 import { importKnightRecord, knightExportFilename, loadRecord, saveRecord, storageKey } from '../js/platform/record-storage.mjs';
 import { tables } from '../js/domain/tables.mjs';
 import { folioOrnament } from '../js/views/markup.mjs';
@@ -155,6 +156,32 @@ test('a terminal reward resolves once, resumes, and reverses when its earlier re
   assert.equal(totals(record).glory,0);
   assert.equal(totals(record).abilities.Awareness,14);
   assert.equal(yearIsFinished(year),true);
+});
+
+test('quest rewards record the rolled Glory and show how it was calculated', () => {
+  const rolls = tables['31'].steps.quest.abilities.map((name, index) =>
+    ({ name, value:10, modifier:0, die:index === 5 ? 11 : 5 }));
+  const reward = { key:'Roll quest Glory' };
+  const quests = [
+    { id:'31', step:'quest', submission:{ rolls }, faces:[1], glory:100, calculation:'1d6 × 100 = 1 × 100 = 100' },
+    { id:'31', step:'quest', submission:{ rolls }, faces:[4], glory:400, calculation:'1d6 × 100 = 4 × 100 = 400' },
+    { id:'29', step:'reward', submission:reward, faces:[6], glory:600, calculation:'1d6 × 100 = 6 × 100 = 600' },
+    { id:'victory-reward', submission:reward, faces:[2,5], glory:700, calculation:'2d6 × 100 = (2 + 5) × 100 = 700' }
+  ];
+  for (const { id, step, submission, faces, glory, calculation } of quests) {
+    const { record, year, resolve } = campaign();
+    const chapter = year.groups[0].chapters[0];
+    Object.assign(chapter,{ id, step });
+    const picked = preview(chapter,record.knight,submission);
+    const dice = faces.values();
+    const staged = withOutcomeDice(chapter,picked,submission,() => dice.next().value);
+    const result = resolve(0,0,staged);
+    assert.deepEqual(result.resolution.effectFaces,faces);
+    assert.equal(totals(record).glory,glory);
+    if (id === '31') assert.equal(totals(record).abilities.Honor,1);
+    const saved = loadRecord({ getItem:() => JSON.stringify(record) });
+    assert.ok(eventResultMarkup(saved.years[485].groups[0].chapters[0]).includes(calculation));
+  }
 });
 
 test('befriending the liege’s son records the d6 result as a GM handoff', () => {
@@ -354,6 +381,97 @@ test('the Fight pool counts successes and keeps printed critical and fumble cons
   assert.deepEqual(entry.checks.map(({ name }) => name),['Valorous','Riding']);
 });
 
+test('Hunt keeps the row award and names each critical bonus, including in an older save', () => {
+  const { record, year, resolve } = campaign();
+  const [chapter] = year.groups[0].chapters;
+  chapter.id = '26';
+  const hunt = (faces) => ({
+    rolls:['Hunting','Riding','Spear'].map((name, index) => ({ name, value:10, modifier:0, die:faces[index] }))
+  });
+  const assisted = preview(chapter,record.knight,hunt([10,11,11]));
+  assert.deepEqual(assisted.entry.checks[0].options,['Awareness','Compose']);
+
+  const submission = hunt([10,10,11]);
+  const result = preview(chapter,record.knight,submission);
+  assert.equal(result.label,'2');
+  assert.deepEqual(result.entry.checks[0].options,['Awareness','First Aid']);
+  assert.throws(() => resolve(0,0,submission,{ awardFields:['Compose'] }),/Awareness or First Aid/);
+  const saved = resolve(0,0,submission,{ awardFields:['First Aid','Horn','Hunting','Riding'] });
+  assert.deepEqual(saved.checks.map(({ name }) => name),['First Aid','Horn','Hunting','Riding']);
+  assert.equal(totals(record).glory,30);
+  for (const markup of [eventResultMarkup(chapter), discordMessages(record,year).join('\n')]) {
+    assert.match(markup,/Gain £1 in goods and 10 Glory/);
+    assert.match(markup,/\+10 Glory for a critical in Hunting/);
+    assert.match(markup,/\+10 Glory for a critical in Riding/);
+  }
+  for (const effect of saved.effects) delete effect.criticalAbility;
+  assert.match(eventResultMarkup(chapter),/\+10 Glory for a critical in Hunting/);
+  assert.match(eventResultMarkup(chapter),/\+10 Glory for a critical in Riding/);
+  assert.equal(totals(record).glory,30);
+});
+
+test('Patrol applies its critical bonus to both single rolls and the spoor pool', () => {
+  const { record } = campaign();
+  const critical = (name) => ({ name, value:10, modifier:0, die:10 });
+  const gate = preview({ id:'24',step:'spoor',context:{} },record.knight,{ rolls:[critical('Hunting')] });
+  assert.deepEqual(gate.entry.effects.map(({ kind, amount, criticalAbility }) => [kind,amount,criticalAbility]),
+    [['Glory',10,'Hunting']]);
+  const pool = preview({ id:'24',step:'spoor-pass',context:{} },record.knight,{
+    rolls:[critical('Riding'),critical('Bow'),{ ...critical('Awareness'), die:11 }]
+  });
+  assert.deepEqual(pool.entry.effects.map(({ kind, amount, criticalAbility }) => [kind,amount,criticalAbility]),[
+    ['Item',1,undefined],['Item',1,undefined],['Glory',10,'Riding'],['Glory',10,'Bow']
+  ]);
+});
+
+test('the chosen Challenge wager carries through to the opposed roll', () => {
+  const { year, resolve } = campaign();
+  const [group] = year.groups;
+  group.chapters[0].id = '28';
+  resolve(0,0,{ faces:[1] });
+  resolve(0,1,{ faces:[2] });
+  resolve(0,2,{ faces:[3] });
+  assert.equal(group.chapters[3].step,'wager-choice');
+  resolve(0,3,{ key:'Horse' });
+  assert.equal(group.chapters[4].step,'outcome');
+  assert.equal(challengeSetup(group,4).wager,'Horse.');
+});
+
+test('Tilt adds +3 on each success while carrying the opening bonus and difficulty', () => {
+  const { record, year, resolve } = campaign();
+  const [group] = year.groups;
+  group.chapters[0].id = '25';
+  resolve(0,0,{ key:'Enter' });
+  resolve(0,1,{ rolls:['Valorous','Riding','Tourney'].map((name) => ({ name, value:10, modifier:0, die:5 })) });
+  resolve(0,2,{ key:'Both' });
+  resolve(0,3,{ faces:[2] });
+
+  const lance = (modifier, die = 5) => ({ rolls:[{ name:'Lance', value:10, modifier, die }] });
+  for (const [round, modifier] of [1,4,7].entries()) {
+    const index = round + 4;
+    const { step, context } = group.chapters[index];
+    assert.equal(step,'tilt');
+    assert.equal(context.modifier,modifier);
+    assert.equal(context.difficulty,2);
+    assert.equal(resolve(0,index,lance(modifier),{ note:'The GM recorded Glory.' }).label,'Success');
+  }
+  const next = group.chapters[7];
+  assert.equal(next.context.modifier,10);
+  const load = () => loadRecord({ getItem:() => JSON.stringify(record) }).years[485].groups[0].chapters[7];
+  assert.equal(load().context.modifier,10);
+  next.context.modifier = 1; // Older saves reset the next round to the opening modifier.
+  assert.equal(load().context.modifier,10);
+  next.pending = lance(1);
+  assert.equal(load().pending.rolls[0].modifier,1);
+  delete next.pending;
+  next.context.modifier = 10;
+
+  assert.equal(resolve(0,7,lance(12),{ note:'The GM recorded Glory.' }).label,'Success');
+  assert.equal(group.chapters[8].context.modifier,15);
+  assert.equal(resolve(0,8,lance(15,15),{ effectFaces:[1,1,1] }).label,'Critical');
+  assert.equal(group.chapters[9].step,'melee');
+});
+
 test('a pending outcome keeps its original modifier and dice across a reload', () => {
   const { record, year, resolve } = campaign();
   resolve(0,0,{faces:[1]});
@@ -447,6 +565,7 @@ test('the mixed Loot bonus records separate goods and coin totals in one result'
   assert.equal(result.text,'Gain 5£ in goods and 6£ in coins.');
   assert.deepEqual(result.resolution.effectFaces,[2,3,6]);
   assert.deepEqual(result.effects.map(({ kind, amount }) => [kind,amount]),[['Item',5],['Money',6]]);
+  assert.match(eventResultMarkup(bonus),/Consequence roll · 2d6 = 2 \+ 3 = 5\nConsequence roll · 1d6 = 6/);
   assert.equal(chapters.length,4);
   assert.equal(totals(record).pounds,6);
   assert.equal(resolve(0,3,submission),result);

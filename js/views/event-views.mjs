@@ -19,7 +19,7 @@ export function chapterHistory(yearObj) {
 export function eventJournal(yearObj) {
   const chapters = yearObj.groups.flatMap((group, groupIndex) => group.chapters.map((chapter, chapterIndex) => {
     if (!chapter.resolved) return '';
-    return `<details><summary><span class="folio-summary">${folioOrnament(chapter.id,'mini')}${h(eventTitle(chapter))}</span></summary><div class="details-body">${eventResultMarkup(chapter.resolved)}<button type="button" class="text-button" data-group="${groupIndex}" data-chapter="${chapterIndex}">Open chapter</button></div></details>`;
+    return `<details><summary><span class="folio-summary">${folioOrnament(chapter.id,'mini')}${h(eventTitle(chapter))}</span></summary><div class="details-body">${eventResultMarkup(chapter)}<button type="button" class="text-button" data-group="${groupIndex}" data-chapter="${chapterIndex}">Open chapter</button></div></details>`;
   })).join('');
   return chapters || `<p class="muted text-small">No event results recorded yet.</p>`;
 }

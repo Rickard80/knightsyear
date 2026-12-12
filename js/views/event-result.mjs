@@ -1,5 +1,5 @@
 import { MARRIAGE_STATUS } from '../domain/campaign-options.mjs';
-import { describeEffect } from '../domain/playbook.mjs';
+import { describeEffect, recordedEventEffects, recordedOutcomeRolls } from '../domain/playbook.mjs';
 import { abilityKind, tables } from '../domain/tables.mjs';
 import { escape as h } from './markup.mjs';
 
@@ -24,20 +24,32 @@ function abilityRollText({ name, value, modifier, target, die, adjusted, outcome
     (adjusted === die ? '' : ', adjusted roll ' + adjusted) + ' · ' + outcome;
 }
 
-export function eventResult(resolvedObj) {
-  const effects = resolvedObj.effects.map(describeEffect);
+export function outcomeRollText(rollsArr) {
+  return rollsArr.map(({ die, count, multiplier, add, faces, total }) => {
+    const formula = `${count}d${die}${multiplier === 1 ? '' : ` × ${multiplier}`}${add ? ` + ${add}` : ''}`;
+    const sum = faces.join(' + ');
+    const product = multiplier === 1 ? sum : `${count > 1 ? `(${sum})` : sum} × ${multiplier}`;
+    const calculation = add ? `${product} + ${add}` : product;
+    const result = count > 1 || multiplier !== 1 || add ? `${calculation} = ${total}` : total;
+    return `Consequence roll · ${formula} = ${result}`;
+  }).join('\n');
+}
+
+export function eventResult(chapterObj) {
+  const { resolved:resolvedObj } = chapterObj;
+  const effects = recordedEventEffects(chapterObj).map(describeEffect);
   const checks = resolvedObj.checks.filter(({ name }) => abilityKind(name) !== 'Attribute')
     .map(({ name, beneficiary }) => 'Experience check: ' + [beneficiary, name].filter(Boolean).join(' · '));
   const hasRuling = resolvedObj.resolution?.note && resolvedObj.text === 'Gamemaster ruling recorded.';
   return {
-    roll: eventRollText(resolvedObj),
+    roll: [eventRollText(resolvedObj), outcomeRollText(recordedOutcomeRolls(chapterObj))].filter(Boolean).join('\n'),
     text: effects.includes(resolvedObj.text) || hasRuling ? '' : resolvedObj.text,
     entries: [...effects, ...checks]
   };
 }
 
-export function eventResultMarkup(resolvedObj) {
-  const { roll, text, entries } = eventResult(resolvedObj);
+export function eventResultMarkup(chapterObj) {
+  const { roll, text, entries } = eventResult(chapterObj);
   return rollNotice(roll) +
     (text ? `<p class="event-outcome">${h(text)}</p>` : '') +
     (entries.length ? `<ul class="result-list">${entries.map((entry) => `<li>${h(entry)}</li>`).join('')}</ul>` : '');

@@ -1,6 +1,7 @@
 import { blankRecord, challengeSetup, knightName, outcomeText, preview } from '../domain/playbook.mjs';
 import { migrateHouseholdSkills } from '../domain/household-skills.mjs';
 import { KNIGHT_STATUS } from '../domain/campaign-options.mjs';
+import { TILT_SUCCESS_BONUS } from '../domain/roll-modifiers.mjs';
 import { stepById } from '../domain/winter-phase.mjs';
 import { abilityKind, customAbilityKinds, tables } from '../domain/tables.mjs';
 
@@ -43,6 +44,13 @@ function migrateRecord(candidateObj) {
       if (chapter.id === '28' && chapter.step === 'wager' && !chapter.resolved && !chapter.pending &&
           challengeSetup(group, group.chapters.length - 1).stakes) {
         chapter.step = 'outcome';
+      }
+      if (chapter.id === '25' && chapter.step === 'tilt' && !chapter.resolved && !chapter.pending) {
+        const previous = group.chapters.at(-2);
+        const roll = previous?.resolved?.rolls?.[0];
+        if (previous?.id === '25' && previous.step === 'tilt' && roll?.outcome === 'Success') {
+          chapter.context.modifier = roll.modifier + TILT_SUCCESS_BONUS;
+        }
       }
     }
   }
