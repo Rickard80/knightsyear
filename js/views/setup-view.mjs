@@ -6,13 +6,21 @@ import { knightForm } from './knight-fields.mjs';
 export function setupView(recordObj, pageStr = 'play') {
   const isKnightSheet = pageStr === 'knight';
   const title = isKnightSheet ? 'Knight Sheet' : recordObj.knight ? 'Open a Campaign Year' : 'Winter Phase';
-  return `<div class="home-spread">${yearCoverMarkup({ title, page:pageStr })}<section class="setup">${recordObj.knight ? yearForm(recordObj) : knightForm()}</section></div>`;
+  const coverMarkup = yearCoverMarkup({ title, page:pageStr });
+  const formMarkup = recordObj.knight ? yearForm(recordObj) : knightForm();
+  return `<div class="home-spread">${coverMarkup}<section class="setup">${formMarkup}</section></div>`;
 }
 
 function yearForm(recordObj) {
   const years = Object.values(recordObj.years).sort((first, second) => second.year - first.year);
   const suggestedYear = years.length && years[0].year < 9999 ? years[0].year + 1 : '';
-  const previousYears = includeIf(years.length, () => `<label class="field"><span>Previous years</span><select id="saved-years">${option('', '', 'Choose a year')}${years.map((year) => option(String(year.year), '', year.year + (phaseProgress(year) === phaseSteps.length ? ' · Complete' : ' · In progress'))).join('')}</select></label>`);
+  const previousYearsMarkup = includeIf(years.length, () => {
+    const optionsMarkup = years.map((year) => {
+      const status = phaseProgress(year) === phaseSteps.length ? 'Complete' : 'In progress';
+      return option(String(year.year), '', `${year.year} · ${status}`);
+    }).join('');
+    return `<label class="field"><span>Previous years</span><select id="saved-years">${option('', '', 'Choose a year')}${optionsMarkup}</select></label>`;
+  });
   const modes = [
     ['yearly','I attended','Yearly Event'],
     ['missed','I missed the year','Summer Solo, then Yearly Event']
@@ -25,7 +33,7 @@ function yearForm(recordObj) {
 
   return `
     <form data-form="begin-year" class="stack">
-      ${previousYears}
+      ${previousYearsMarkup}
       <div>
         <label class="field">
           <span>Campaign year</span>

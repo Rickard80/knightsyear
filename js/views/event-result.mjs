@@ -51,9 +51,13 @@ export function eventResult(chapterObj) {
 
 export function eventResultMarkup(chapterObj) {
   const { roll, text, entries } = eventResult(chapterObj);
-  return rollNotice(roll) +
-    includeIf(text, `<p class="event-outcome">${h(text)}</p>`) +
-    includeIf(entries.length, () => `<ul class="result-list">${entries.map((entry) => `<li>${h(entry)}</li>`).join('')}</ul>`);
+  const rollMarkup = rollNotice(roll);
+  const outcomeMarkup = includeIf(text, `<p class="event-outcome">${h(text)}</p>`);
+  const entriesMarkup = includeIf(entries.length, () => {
+    const itemsMarkup = entries.map((entry) => `<li>${h(entry)}</li>`).join('');
+    return `<ul class="result-list">${itemsMarkup}</ul>`;
+  });
+  return rollMarkup + outcomeMarkup + entriesMarkup;
 }
 
 export function rollNotice(rollStr) {

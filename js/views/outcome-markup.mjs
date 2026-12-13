@@ -30,8 +30,10 @@ export function outcomeMarkup(entryObj) {
       losses.length && 'On a loss, ' + losses.join(', ')].filter(Boolean);
   });
   const effects = entryObj.effects.map(describeEffect).filter((effect) => effect !== entryObj.text);
-  return h(outcomeText(entryObj)) + includeIf(effects.length, `<small class="hint">${h(effects.join(' · '))}</small>`) +
-    includeIf(checkText.length, `<small class="hint">Experience checks · ${h(checkText.join(' · '))}</small>`) +
-    includeIf(follow.length, `<small class="hint">Follow ${follow.join(', ')}</small>`) +
-    includeIf(conditions.length, `<small class="hint">${conditions.join('. ')}</small>`);
+  const textMarkup = h(outcomeText(entryObj));
+  const effectsMarkup = includeIf(effects.length, `<small class="hint">${h(effects.join(' · '))}</small>`);
+  const checksMarkup = includeIf(checkText.length, `<small class="hint">Experience checks · ${h(checkText.join(' · '))}</small>`);
+  const followupsMarkup = includeIf(follow.length, `<small class="hint">Follow ${follow.join(', ')}</small>`);
+  const conditionsMarkup = includeIf(conditions.length, `<small class="hint">${conditions.join('. ')}</small>`);
+  return textMarkup + effectsMarkup + checksMarkup + followupsMarkup + conditionsMarkup;
 }

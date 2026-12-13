@@ -16,7 +16,13 @@ export function disabledAttribute(isDisabled) {
 }
 
 export function tableMarkup(tableObj) {
-  return `<div class="table-wrap"><table><caption>${escape(tableObj.title)}</caption><thead><tr>${tableObj.headings.map((heading) => `<th scope="col">${escape(heading)}</th>`).join('')}</tr></thead><tbody>${tableObj.rows.map(([first, ...cells]) => `<tr><th scope="row">${escape(first)}</th>${cells.map((cell) => `<td>${escape(cell)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  const captionMarkup = `<caption>${escape(tableObj.title)}</caption>`;
+  const headingsMarkup = tableObj.headings.map((heading) => `<th scope="col">${escape(heading)}</th>`).join('');
+  const rowsMarkup = tableObj.rows.map(([first, ...cells]) => {
+    const cellsMarkup = cells.map((cell) => `<td>${escape(cell)}</td>`).join('');
+    return `<tr><th scope="row">${escape(first)}</th>${cellsMarkup}</tr>`;
+  }).join('');
+  return `<div class="table-wrap"><table>${captionMarkup}<thead><tr>${headingsMarkup}</tr></thead><tbody>${rowsMarkup}</tbody></table></div>`;
 }
 
 export const button = (labelStr, actionStr, styleStr = '') => `<button type="button" class="button ${styleStr}" data-action="${actionStr}">${escape(labelStr)}</button>`;

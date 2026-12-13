@@ -17,7 +17,8 @@ const stepMotifs = Object.freeze({
 });
 
 export function phaseLayout(yearObj, bodyStr) {
-  return `<div class="phase-layout">${phaseContents(yearObj)}<div class="phase-focus reading-width">${bodyStr}</div></div>`;
+  const contentsMarkup = phaseContents(yearObj);
+  return `<div class="phase-layout">${contentsMarkup}<div class="phase-focus reading-width">${bodyStr}</div></div>`;
 }
 
 function phaseContents(yearObj) {
@@ -28,24 +29,35 @@ function phaseContents(yearObj) {
     const complete = includeIf(phaseEntry(yearObj, step.id).complete, `<span class="rail-check" role="img" aria-label="Complete">✓</span>`);
     return `<li><button type="button" ${includeIf(step.id === RECAP_STEP, ' class="bold"')} data-phase-step="${step.id}"${includeIf(step.id === current, ' aria-current="step"')}>${number}<span>${h(step.short)}</span>${complete}</button></li>`;
   }).join('');
-  const jump = `<label class="phase-jump field"><span>Winter Phase step</span><select data-phase-jump>${playSteps.map(({ id, short }) => option(id, current, short)).join('')}</select></label>`;
-  return `<nav class="phase-rail" aria-label="Winter Phase progress"><div class="rail-heading"><p class="kicker">Progress</p><p class="progress-count muted text-small">${progress} of ${phaseSteps.length} complete</p></div>${jump}<ol class="phase-steps">${steps}</ol><div class="center hint">${switchYearLink(yearObj.year, 'Switch year')}</div></nav>`;
+  const jumpOptionsMarkup = playSteps.map(({ id, short }) => option(id, current, short)).join('');
+  const jumpMarkup = `<label class="phase-jump field"><span>Winter Phase step</span><select data-phase-jump>${jumpOptionsMarkup}</select></label>`;
+  return `<nav class="phase-rail" aria-label="Winter Phase progress"><div class="rail-heading"><p class="kicker">Progress</p><p class="progress-count muted text-small">${progress} of ${phaseSteps.length} complete</p></div>${jumpMarkup}<ol class="phase-steps">${steps}</ol><div class="center hint">${switchYearLink(yearObj.year, 'Switch year')}</div></nav>`;
 }
 
 export function guideStepMarkup(yearObj, stepObj, recordObj = {}) {
   const activity = phaseActivity(recordObj, yearObj, stepObj.id);
   const showInstructions = !activity || stepObj.id === 'economy';
   const hideEntryActions = hasPendingPhaseRoll(recordObj, yearObj, stepObj.id);
-  return `<section class="phase-play">${yearCoverMarkup({ title:stepObj.title, page:'events', motif:stepMotifs[stepObj.id], year:yearObj.year })}${includeIf(showInstructions, () => `<div class="prose-width phase-instructions">${sectionsMarkup(stepObj)}</div>`)}${activity}${phaseEntryForm(yearObj, stepObj, hideEntryActions)}</section>`;
+  const coverMarkup = yearCoverMarkup({ title:stepObj.title, page:'events', motif:stepMotifs[stepObj.id], year:yearObj.year });
+  const instructionsMarkup = includeIf(showInstructions, () => `<div class="prose-width phase-instructions">${sectionsMarkup(stepObj)}</div>`);
+  const entryMarkup = phaseEntryForm(yearObj, stepObj, hideEntryActions);
+  return `<section class="phase-play">${coverMarkup}${instructionsMarkup}${activity}${entryMarkup}</section>`;
 }
 
 function sectionsMarkup(stepObj) {
-  return stepObj.sections.map((section) =>
-    includeIf(section.title, `<h3>${h(section.title)}</h3>`) +
-    includeIf(section.text, `<p>${h(section.text)}</p>`) +
-    includeIf(section.list, () => `<ol class="training-options">${section.list.map((item) => `<li>${h(item)}</li>`).join('')}</ol>`) +
-    includeIf(section.tables, () => `<div class="phase-tables">${section.tables.map((id) => tableMarkup(phaseTables[id])).join('')}</div>`)
-  ).join('');
+  return stepObj.sections.map((section) => {
+    const headingMarkup = includeIf(section.title, `<h3>${h(section.title)}</h3>`);
+    const textMarkup = includeIf(section.text, `<p>${h(section.text)}</p>`);
+    const optionsMarkup = includeIf(section.list, () => {
+      const itemsMarkup = section.list.map((item) => `<li>${h(item)}</li>`).join('');
+      return `<ol class="training-options">${itemsMarkup}</ol>`;
+    });
+    const tablesMarkup = includeIf(section.tables, () => {
+      const tableSectionsMarkup = section.tables.map((id) => tableMarkup(phaseTables[id])).join('');
+      return `<div class="phase-tables">${tableSectionsMarkup}</div>`;
+    });
+    return headingMarkup + textMarkup + optionsMarkup + tablesMarkup;
+  }).join('');
 }
 
 export function phaseEntryForm(yearObj, stepObj, hideActions = false) {
@@ -81,10 +93,16 @@ export function phaseEntryForm(yearObj, stepObj, hideActions = false) {
 }
 
 export function phaseReference(yearObj, openStepStr = '') {
-  return `<div class="phase-focus reading-width">${yearCoverMarkup({ title:'Reference', page:'reference', year:yearObj?.year })}<ol class="accordion-list phase-summary">${phaseSteps.map((step) => referenceStep(yearObj, step, step.id === openStepStr)).join('')}</ol></div>`;
+  const coverMarkup = yearCoverMarkup({ title:'Reference', page:'reference', year:yearObj?.year });
+  const stepsMarkup = phaseSteps.map((step) => referenceStep(yearObj, step, step.id === openStepStr)).join('');
+  return `<div class="phase-focus reading-width">${coverMarkup}<ol class="accordion-list phase-summary">${stepsMarkup}</ol></div>`;
 }
 
 function referenceStep(yearObj, stepObj, isOpen) {
   const { complete } = phaseEntry(yearObj, stepObj.id);
-  return `<li id="phase-${stepObj.id}"><details name="winter-phase-steps"${includeIf(isOpen, ' open')}><summary><h2><span class="summary-number">${padded(stepObj.number)}</span><span>${h(stepObj.title)}</span>${includeIf(yearObj, `<span class="summary-status">${complete ? 'Complete' : 'Open'}</span>`)}</h2></summary><div class="summary-step-body"><div class="prose-width phase-instructions">${sectionsMarkup(stepObj)}</div>${includeIf(yearObj, `<button type="button" class="text-button" data-phase-step="${stepObj.id}">Open step</button>`)}</div></details></li>`;
+  const statusMarkup = includeIf(yearObj, `<span class="summary-status">${complete ? 'Complete' : 'Open'}</span>`);
+  const summaryMarkup = `<summary><h2><span class="summary-number">${padded(stepObj.number)}</span><span>${h(stepObj.title)}</span>${statusMarkup}</h2></summary>`;
+  const instructionsMarkup = sectionsMarkup(stepObj);
+  const openButton = includeIf(yearObj, `<button type="button" class="text-button" data-phase-step="${stepObj.id}">Open step</button>`);
+  return `<li id="phase-${stepObj.id}"><details name="winter-phase-steps"${includeIf(isOpen, ' open')}>${summaryMarkup}<div class="summary-step-body"><div class="prose-width phase-instructions">${instructionsMarkup}</div>${openButton}</div></details></li>`;
 }

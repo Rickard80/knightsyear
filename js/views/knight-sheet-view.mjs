@@ -19,10 +19,14 @@ export function knightSheet(recordObj, openSectionStr = '') {
     ['household', 'Household', householdEditor(recordObj)],
     ['history', 'Campaign history', `<div data-sheet-history>${historyMarkup(history)}</div>`]
   ];
-  return `${yearCoverMarkup({ page:'knight', year:recordObj.activeYear, title:knightName(knight) })}<p class="error center" data-knight-death role="status"${hiddenAttribute(!summary.death)}>${h(knightDeathText(summary.death))}</p><ul class="accordion-list sheet-accordion reading-width">${sections.map(([id, title, body]) => {
-      const sectionId = 'knight-' + id;
-      return `<li><details id="${sectionId}" name="knight-sheet-sections"${includeIf(sectionId === openSectionStr, ' open')}><summary><h2>${h(title)}</h2></summary><div class="accordion-body">${body}</div></details></li>`;
-    }).join('')}</ul><div class="sheet-year-switch center">${switchYearLink(recordObj.activeYear, 'Switch year')}</div>${addAbilityDialog()}`;
+  const coverMarkup = yearCoverMarkup({ page:'knight', year:recordObj.activeYear, title:knightName(knight) });
+  const deathNoticeMarkup = `<p class="error center" data-knight-death role="status"${hiddenAttribute(!summary.death)}>${h(knightDeathText(summary.death))}</p>`;
+  const sectionsMarkup = sections.map(([id, title, body]) => {
+    const sectionId = 'knight-' + id;
+    return `<li><details id="${sectionId}" name="knight-sheet-sections"${includeIf(sectionId === openSectionStr, ' open')}><summary><h2>${h(title)}</h2></summary><div class="accordion-body">${body}</div></details></li>`;
+  }).join('');
+  const addAbilityMarkup = addAbilityDialog();
+  return `${coverMarkup}${deathNoticeMarkup}<ul class="accordion-list sheet-accordion reading-width">${sectionsMarkup}</ul><div class="sheet-year-switch center">${switchYearLink(recordObj.activeYear, 'Switch year')}</div>${addAbilityMarkup}`;
 }
 
 export function knightDeathText(death) {
@@ -32,10 +36,11 @@ export function knightDeathText(death) {
 
 function householdEditor(recordObj) {
   const year = recordObj.years[recordObj.activeYear];
+  const householdMarkup = householdList(recordObj, year, true);
   return `
     <household-editor>
       <form class="stack" data-form="edit-household">
-        <div data-household-list>${householdList(recordObj, year, true)}</div>
+        <div data-household-list>${householdMarkup}</div>
         <div class="actions">${addHouseholdButton}</div>
       </form>
     </household-editor>`;
@@ -47,20 +52,26 @@ export function knightSheetAgeText(knightObj, year) {
 }
 
 function identityForm(knightObj, year) {
-  const roundTableButton = `<div class="tick"><input id="roundTable" type="checkbox" name="roundTable"${includeIf(knightObj.roundTable, ' checked')}><label for="roundTable">Round Table member</label></div>`
-
-  const maritalStatus = selectField({
+  const identityMarkup = identityFields(knightObj, year || 9999);
+  const roundTableMarkup = `<div class="tick"><input id="roundTable" type="checkbox" name="roundTable"${includeIf(knightObj.roundTable, ' checked')}><label for="roundTable">Round Table member</label></div>`;
+  const ageMarkup = `<span class="bold hint" data-knight-age>${h(knightSheetAgeText(knightObj, year))}</span>`;
+  const statusMarkup = statusFields(knightObj.status);
+  const maritalStatusMarkup = selectField({
     label:'Marital status', name:'marriage', options:Object.values(MARRIAGE_STATUS).map((valueStr) => [valueStr]), selected:knightObj.marriage
   });
-  const courtship = selectField({
+  const courtshipMarkup = selectField({
     label:'Courtship', name:'courtship', options:[['Not courting'], ['Courting']], selected:knightObj.courtship
   });
-
-  return `<form class="stack" data-form="edit-knight">${identityFields(knightObj, year || 9999)}<div class="tick space-between">${roundTableButton}<span class="bold hint" data-knight-age>${h(knightSheetAgeText(knightObj, year))}</span></div>${statusFields(knightObj.status)}<div class="form-pair">${maritalStatus}${courtship}</div><div class="actions space-between">${button('Import knight','import-knight','secondary')}${button('Delete knight','delete-knight','danger')}${button('Export knight','export-knight','secondary')}</div></form>`;
+  const actionsMarkup = `<div class="actions space-between">${button('Import knight','import-knight','secondary')}${button('Delete knight','delete-knight','danger')}${button('Export knight','export-knight','secondary')}</div>`;
+  return `<form class="stack" data-form="edit-knight">${identityMarkup}<div class="tick space-between">${roundTableMarkup}${ageMarkup}</div>${statusMarkup}<div class="form-pair">${maritalStatusMarkup}${courtshipMarkup}</div>${actionsMarkup}</form>`;
 }
 
 function treasuryForm({ glory, pounds, denarii }) {
-  return `<div class="stat-grid center"><div><strong>${glory}</strong>Glory</div><div><strong>£${pounds}</strong>Pounds</div><div><strong>${denarii}d</strong>Denarii</div></div><form class="stack" data-form="edit-totals"><p class="hint">Set the current totals to include changes made outside these tables.</p>${numberField({ label:'Glory', name:'glory', value:glory, attributes:'required' })}${numberField({ label:'Pounds', name:'pounds', value:pounds, attributes:'required' })}${numberField({ label:'Denarii', name:'denarii', value:denarii, attributes:'required' })}<button class="button" type="submit">Save totals</button></form>`;
+  const totalsMarkup = `<div class="stat-grid center"><div><strong>${glory}</strong>Glory</div><div><strong>£${pounds}</strong>Pounds</div><div><strong>${denarii}d</strong>Denarii</div></div>`;
+  const fieldsMarkup = numberField({ label:'Glory', name:'glory', value:glory, attributes:'required' }) +
+    numberField({ label:'Pounds', name:'pounds', value:pounds, attributes:'required' }) +
+    numberField({ label:'Denarii', name:'denarii', value:denarii, attributes:'required' });
+  return `${totalsMarkup}<form class="stack" data-form="edit-totals"><p class="hint">Set the current totals to include changes made outside these tables.</p>${fieldsMarkup}<button class="button" type="submit">Save totals</button></form>`;
 }
 
 export function abilitySheet(recordObj, scoresObj = totals(recordObj).abilities, historyArr = records(recordObj).reverse()) {
@@ -86,8 +97,12 @@ function abilityGroup(kindStr, rowsArr) {
   const addButton = includeIf(customAbilityKinds.includes(kindStr),
     `<button type="button" class="button secondary" data-add-ability="${kindStr}" aria-haspopup="dialog">Add ${kindStr.toLowerCase()}</button>`);
   const heading = `<h3>${kindStr}s</h3>`;
-  const table = includeIf(rowsArr.length, `<div class="table-wrap"><table><thead><tr><th scope="col">Ability</th><th scope="col">Score</th>${includeIf(kindStr !== 'Attribute', '<th scope="col" class="sheet-experience-check">Pending experience</th>')}</tr></thead><tbody>${rowsArr.join('')}</tbody></table></div>`);
-  return `<section class="sheet-ability-group">${addButton ? `<div class="sheet-ability-heading">${heading}${addButton}</div>` : heading}${table}</section>`;
+  const headingMarkup = addButton ? `<div class="sheet-ability-heading">${heading}${addButton}</div>` : heading;
+  const tableMarkup = includeIf(rowsArr.length, () => {
+    const experienceHeading = includeIf(kindStr !== 'Attribute', '<th scope="col" class="sheet-experience-check">Pending experience</th>');
+    return `<div class="table-wrap"><table><thead><tr><th scope="col">Ability</th><th scope="col">Score</th>${experienceHeading}</tr></thead><tbody>${rowsArr.join('')}</tbody></table></div>`;
+  });
+  return `<section class="sheet-ability-group">${headingMarkup}${tableMarkup}</section>`;
 }
 
 function abilityRow({ name, kind, score, check, result, hasYear }) {
