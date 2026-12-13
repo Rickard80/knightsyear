@@ -1,3 +1,4 @@
+import { includeIf } from '../text.mjs';
 import { LOVE_BONUSES, PLUNDER_BONUS_PER_TRAIT, ROLL_MODIFIER, STATUS_BONUSES, TILT_SUCCESS_BONUS } from './roll-modifiers.mjs';
 import { KNIGHT_STATUS, MARRIAGE_STATUS } from './campaign-options.mjs';
 export const tables = {};
@@ -293,7 +294,7 @@ const genericRows = rows(...[
   [0, 3, 3, 3], [0, 6, 2, 1], [10, 6, 2, 0],
   [25, 5, 2, 0], [50, 4, 3, 0], [75, 3, 4, 0]
 ].map(([points, skills, traitCount, passions]) => result(
-  [points && points + ' Glory', skills + ' Skill checks', traitCount + ' Trait checks', passions && passions + ' Passion check' + (passions > 1 ? 's' : '')].filter(Boolean).join(' · ') + '.',
+  [points && points + ' Glory', skills + ' Skill checks', traitCount + ' Trait checks', passions && passions + ' Passion check' + includeIf(passions > 1, 's')].filter(Boolean).join(' · ') + '.',
   { effects:points ? [glory(points)] : [], checks:[[skills, 'Skill'], [traitCount, 'Trait'], [passions, 'Passion']].filter(([count]) => count).map(([count, kind]) => ({ count, kind })) })));
 table(5, { ...roll(6, genericRows, { modifier:NO_ROLL_MODIFIER, instruction:'Roll 1d6 or let the GM select a result. Confirm the abilities from what happened in the solo.' }), alternative: sub(5, 'pick') }, { note:'Each listed quantity is a shield count for the category shown.', steps:{
   pick: choose('The GM selects a result.', genericRows)

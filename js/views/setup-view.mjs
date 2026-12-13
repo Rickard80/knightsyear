@@ -1,3 +1,4 @@
+import { includeIf } from '../text.mjs';
 import { escape as h, option, yearCoverMarkup } from './markup.mjs';
 import { phaseProgress, phaseSteps } from '../domain/winter-phase.mjs';
 import { knightForm } from './knight-fields.mjs';
@@ -11,14 +12,14 @@ export function setupView(recordObj, pageStr = 'play') {
 function yearForm(recordObj) {
   const years = Object.values(recordObj.years).sort((first, second) => second.year - first.year);
   const suggestedYear = years.length && years[0].year < 9999 ? years[0].year + 1 : '';
-  const previousYears = years.length ? `<label class="field"><span>Previous years</span><select id="saved-years">${option('', '', 'Choose a year')}${years.map((year) => option(String(year.year), '', year.year + (phaseProgress(year) === phaseSteps.length ? ' · Complete' : ' · In progress'))).join('')}</select></label>` : '';
+  const previousYears = includeIf(years.length, () => `<label class="field"><span>Previous years</span><select id="saved-years">${option('', '', 'Choose a year')}${years.map((year) => option(String(year.year), '', year.year + (phaseProgress(year) === phaseSteps.length ? ' · Complete' : ' · In progress'))).join('')}</select></label>`);
   const modes = [
     ['yearly','I attended','Yearly Event'],
     ['missed','I missed the year','Summer Solo, then Yearly Event']
   ];
   const attendanceOptions = modes.map(([idStr, labelStr, hintStr], index) => `
     <label class="option">
-      <input type="radio" name="mode" value="${idStr}"${index === 0 ? ' checked' : ''}>
+      <input type="radio" name="mode" value="${idStr}"${includeIf(index === 0, ' checked')}>
       <span class="option-text">${h(labelStr)}<small>${h(hintStr)}</small></span>
     </label>`).join('');
 

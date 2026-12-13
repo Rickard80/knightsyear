@@ -1,3 +1,4 @@
+import { includeIf } from '../text.mjs';
 import { MARRIAGE_STATUS } from '../domain/campaign-options.mjs';
 import { abilityDisplayName, abilityKind, customAbilityKinds, knightAttributes } from '../domain/tables.mjs';
 import { knightName, records, totals } from '../domain/playbook.mjs';
@@ -20,13 +21,13 @@ export function knightSheet(recordObj, openSectionStr = '') {
   ];
   return `${yearCoverMarkup({ page:'knight', year:recordObj.activeYear, title:knightName(knight) })}<p class="error center" data-knight-death role="status"${hiddenAttribute(!summary.death)}>${h(knightDeathText(summary.death))}</p><ul class="accordion-list sheet-accordion reading-width">${sections.map(([id, title, body]) => {
       const sectionId = 'knight-' + id;
-      return `<li><details id="${sectionId}" name="knight-sheet-sections"${sectionId === openSectionStr ? ' open' : ''}><summary><h2>${h(title)}</h2></summary><div class="accordion-body">${body}</div></details></li>`;
+      return `<li><details id="${sectionId}" name="knight-sheet-sections"${includeIf(sectionId === openSectionStr, ' open')}><summary><h2>${h(title)}</h2></summary><div class="accordion-body">${body}</div></details></li>`;
     }).join('')}</ul><div class="sheet-year-switch center">${switchYearLink(recordObj.activeYear, 'Switch year')}</div>${addAbilityDialog()}`;
 }
 
 export function knightDeathText(death) {
   if (!death) return '';
-  return 'Deceased · ' + abilityDisplayName(death.attribute) + ' reached 0' + (death.year ? ' in ' + death.year : '') + '.';
+  return 'Deceased · ' + abilityDisplayName(death.attribute) + ' reached 0' + includeIf(death.year, ' in ' + death.year) + '.';
 }
 
 function householdEditor(recordObj) {
@@ -42,11 +43,11 @@ function householdEditor(recordObj) {
 
 export function knightSheetAgeText(knightObj, year) {
   const age = visibleAge(ageInYear(knightObj.birthYear, year));
-  return age === undefined ? '' : `Age ${age} in ${year}`;
+  return includeIf(age !== undefined, `Age ${age} in ${year}`);
 }
 
 function identityForm(knightObj, year) {
-  const roundTableButton = `<div class="tick"><input id="roundTable" type="checkbox" name="roundTable"${knightObj.roundTable ? ' checked' : ''}><label for="roundTable">Round Table member</label></div>`
+  const roundTableButton = `<div class="tick"><input id="roundTable" type="checkbox" name="roundTable"${includeIf(knightObj.roundTable, ' checked')}><label for="roundTable">Round Table member</label></div>`
 
   const maritalStatus = selectField({
     label:'Marital status', name:'marriage', options:Object.values(MARRIAGE_STATUS).map((valueStr) => [valueStr]), selected:knightObj.marriage
@@ -82,27 +83,27 @@ export function abilitySheet(recordObj, scoresObj = totals(recordObj).abilities,
 }
 
 function abilityGroup(kindStr, rowsArr) {
-  const addButton = customAbilityKinds.includes(kindStr) ?
-    `<button type="button" class="button secondary" data-add-ability="${kindStr}" aria-haspopup="dialog">Add ${kindStr.toLowerCase()}</button>` : '';
+  const addButton = includeIf(customAbilityKinds.includes(kindStr),
+    `<button type="button" class="button secondary" data-add-ability="${kindStr}" aria-haspopup="dialog">Add ${kindStr.toLowerCase()}</button>`);
   const heading = `<h3>${kindStr}s</h3>`;
-  const table = rowsArr.length ? `<div class="table-wrap"><table><thead><tr><th scope="col">Ability</th><th scope="col">Score</th>${kindStr === 'Attribute' ? '' : '<th scope="col" class="sheet-experience-check">Pending experience</th>'}</tr></thead><tbody>${rowsArr.join('')}</tbody></table></div>` : '';
+  const table = includeIf(rowsArr.length, `<div class="table-wrap"><table><thead><tr><th scope="col">Ability</th><th scope="col">Score</th>${includeIf(kindStr !== 'Attribute', '<th scope="col" class="sheet-experience-check">Pending experience</th>')}</tr></thead><tbody>${rowsArr.join('')}</tbody></table></div>`);
   return `<section class="sheet-ability-group">${addButton ? `<div class="sheet-ability-heading">${heading}${addButton}</div>` : heading}${table}</section>`;
 }
 
 function abilityRow({ name, kind, score, check, result, hasYear }) {
   const label = abilityDisplayName(name);
-  const checkbox = kind === 'Attribute' ? '' : `<td class="sheet-experience-check">${experienceCheckbox({ name, label, check, result, hasYear })}</td>`;
+  const checkbox = includeIf(kind !== 'Attribute', () => `<td class="sheet-experience-check">${experienceCheckbox({ name, label, check, result, hasYear })}</td>`);
   return `<tr><td>${h(label)}</td><td><input aria-label="Score for ${h(label)}" type="number" min="0" max="9007199254740991" data-sheet-score="${h(name)}" value="${h(score)}" placeholder="—"></td>${checkbox}</tr>`;
 }
 
 function experienceCheckbox({ name, label, check, result, hasYear }) {
   const isDisabled = !hasYear || Boolean(check?.hasEventAward || result);
-  const checked = check?.isMarked || check?.result ? ' checked' : '';
+  const checked = includeIf(check?.isMarked || check?.result, ' checked');
   let description = '';
   if (!hasYear) description = 'Open a campaign year to mark experience';
   else if (result) description = 'Already rolled this year';
   else if (check?.hasEventAward) description = check.isMarked ? [...new Set(check.sources)].join(', ') : 'Cleared at the table';
-  return `<input type="checkbox" data-pending="${h(name)}" aria-label="Pending experience check for ${h(label)}"${description ? ` title="${h(description)}"` : ''}${checked}${disabledAttribute(isDisabled)}>`;
+  return `<input type="checkbox" data-pending="${h(name)}" aria-label="Pending experience check for ${h(label)}"${includeIf(description, ` title="${h(description)}"`)}${checked}${disabledAttribute(isDisabled)}>`;
 }
 
 function addAbilityDialog() {

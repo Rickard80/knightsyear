@@ -1,3 +1,4 @@
+import { includeIf } from '../text.mjs';
 import { MARRIAGE_STATUS } from '../domain/campaign-options.mjs';
 import { describeEffect, recordedEventEffects, recordedOutcomeRolls } from '../domain/playbook.mjs';
 import { abilityKind, tables } from '../domain/tables.mjs';
@@ -21,12 +22,12 @@ function abilityRollText({ name, value, modifier, target, die, adjusted, outcome
     ? value + (modifier > 0 ? ' + ' : ' − ') + Math.abs(modifier) + ' (target ' + target + ')'
     : value;
   return name + ' ' + score + ', 1d20 = ' + die +
-    (adjusted === die ? '' : ', adjusted roll ' + adjusted) + ' · ' + outcome;
+    includeIf(adjusted !== die, ', adjusted roll ' + adjusted) + ' · ' + outcome;
 }
 
 export function outcomeRollText(rollsArr) {
   return rollsArr.map(({ die, count, multiplier, add, faces, total }) => {
-    const formula = `${count}d${die}${multiplier === 1 ? '' : ` × ${multiplier}`}${add ? ` + ${add}` : ''}`;
+    const formula = `${count}d${die}${includeIf(multiplier !== 1, ` × ${multiplier}`)}${includeIf(add, ` + ${add}`)}`;
     const sum = faces.join(' + ');
     const product = multiplier === 1 ? sum : `${count > 1 ? `(${sum})` : sum} × ${multiplier}`;
     const calculation = add ? `${product} + ${add}` : product;
@@ -43,7 +44,7 @@ export function eventResult(chapterObj) {
   const hasRuling = resolvedObj.resolution?.note && resolvedObj.text === 'Gamemaster ruling recorded.';
   return {
     roll: [eventRollText(resolvedObj), outcomeRollText(recordedOutcomeRolls(chapterObj))].filter(Boolean).join('\n'),
-    text: effects.includes(resolvedObj.text) || hasRuling ? '' : resolvedObj.text,
+    text: includeIf(!effects.includes(resolvedObj.text) && !hasRuling, resolvedObj.text),
     entries: [...effects, ...checks]
   };
 }
@@ -51,10 +52,10 @@ export function eventResult(chapterObj) {
 export function eventResultMarkup(chapterObj) {
   const { roll, text, entries } = eventResult(chapterObj);
   return rollNotice(roll) +
-    (text ? `<p class="event-outcome">${h(text)}</p>` : '') +
-    (entries.length ? `<ul class="result-list">${entries.map((entry) => `<li>${h(entry)}</li>`).join('')}</ul>` : '');
+    includeIf(text, `<p class="event-outcome">${h(text)}</p>`) +
+    includeIf(entries.length, () => `<ul class="result-list">${entries.map((entry) => `<li>${h(entry)}</li>`).join('')}</ul>`);
 }
 
 export function rollNotice(rollStr) {
-  return rollStr ? `<p class="notice roll-notice">${h(rollStr)}</p>` : '';
+  return includeIf(rollStr, `<p class="notice roll-notice">${h(rollStr)}</p>`);
 }

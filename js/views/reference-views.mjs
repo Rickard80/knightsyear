@@ -1,3 +1,4 @@
+import { includeIf } from '../text.mjs';
 import { describeModifier } from '../domain/roll-modifiers.mjs';
 import { SANDBOX_BIRTH_YEAR, SANDBOX_YEAR } from '../domain/playbook.mjs';
 import { tables } from '../domain/tables.mjs';
@@ -32,7 +33,7 @@ export function sandboxIndexView(statusStr) {
 export function tableIndexView({ title = 'Table Index', description = '', page = 'tables', controls = '' } = {}) {
   const grids = tableGroups.map((group) => `<div class="reference-grid">${group.map(referenceButton).join('')}</div>`);
   return `${coverMarkup({ page:'tables', title }) +
-    (description ? `<p class="center muted text-small">${h(description)}</p>` : '') +
+    includeIf(description, `<p class="center muted text-small">${h(description)}</p>`) +
     controls}<div class="stack reference-groups" id="reference-grid" data-index-page="${h(page)}">${grids.join('')}</div>`;
 }
 
@@ -42,7 +43,7 @@ export function sandboxTable(tableIdStr) {
 
 function referenceButton(tableObj) {
   const label = indexLabels[tableObj.id] ?? tableLabel(tableObj.id);
-  return `<button type="button" class="reference-button${isSoloTable(tableObj) ? ' blue' : ''}" id="reference-button-${h(tableObj.id)}" data-reference="${h(tableObj.id)}">${folioOrnament(tableObj.id, 'mini')}<span class="reference-label break-text"><span>${h(tableObj.title)}</span><span class="mono-label muted">${h(label)}</span></span></button>`;
+  return `<button type="button" class="reference-button${includeIf(isSoloTable(tableObj), ' blue')}" id="reference-button-${h(tableObj.id)}" data-reference="${h(tableObj.id)}">${folioOrnament(tableObj.id, 'mini')}<span class="reference-label break-text"><span>${h(tableObj.title)}</span><span class="mono-label muted">${h(label)}</span></span></button>`;
 }
 
 const navigationIcon = (pathStr) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${pathStr}"/></svg>`;
@@ -67,7 +68,7 @@ function tableSteps(tableObj) {
 
 function referenceDetails(tableObj, showPaging) {
   const source = tables[tableObj.sourceId] || tableObj;
-  return `<section class="reading-width surface" id="reference-detail" data-reference="${h(tableObj.id)}" data-index-reference="${h(source.id)}" aria-labelledby="reference-title">${referenceHeader({ title:tableObj.title, tableId:tableObj.id, showPaging })}${tableObj.note ? `<p class="notice">${h(tableObj.note)}</p>` : ''}${referenceSteps(tableObj)}</section>`;
+  return `<section class="reading-width surface" id="reference-detail" data-reference="${h(tableObj.id)}" data-index-reference="${h(source.id)}" aria-labelledby="reference-title">${referenceHeader({ title:tableObj.title, tableId:tableObj.id, showPaging })}${includeIf(tableObj.note, `<p class="notice">${h(tableObj.note)}</p>`)}${referenceSteps(tableObj)}</section>`;
 }
 
 function referenceSteps(tableObj) {
@@ -77,7 +78,7 @@ function referenceSteps(tableObj) {
 
 export function referenceHeader({ title, tableId, showPaging = false, sandboxYear }) {
   const indexId = tables[tableId].sourceId || tableId;
-  const label = tableLabel(indexId) + (sandboxYear ? ' · Year ' + sandboxYear : '');
+  const label = tableLabel(indexId) + includeIf(sandboxYear, ' · Year ' + sandboxYear);
   const kickerMarkup = showPaging ? referencePaging(indexId, label, sandboxYear ? 'sandbox' : 'tables') : undefined;
   const back = `<button type="button" class="reference-control reference-back" data-action="back-from-reference" aria-label="Back" title="Back">${navigationIcon('M19 12H5m7-7-7 7 7 7')}</button>`;
   return `<header class="reference-header">${coverMarkup({ title, table:tableId, label, kickerMarkup, headingId:'reference-title' })}${back}</header>`;
@@ -85,14 +86,14 @@ export function referenceHeader({ title, tableId, showPaging = false, sandboxYea
 
 function referenceStep({ name:nameStr, step:stepObj, anchor:anchorStr }) {
   const rows = [...(stepObj.rows || []), ...(stepObj.special || [])];
-  const headingAttributes = anchorStr ? ' id="' + h(anchorStr) + '" tabindex="-1"' : '';
-  return `<div>${nameStr ? `<h3${headingAttributes}>${h(nameStr)}</h3>` : ''}${rollNotes(stepObj)}${stepObj.instruction ? `<p>${h(stepObj.instruction)}</p>` : ''}${stepFollowups(stepObj)}${rows.length ? referenceRows(rows) : ''}</div>`;
+  const headingAttributes = includeIf(anchorStr, ' id="' + h(anchorStr) + '" tabindex="-1"');
+  return `<div>${includeIf(nameStr, `<h3${headingAttributes}>${h(nameStr)}</h3>`)}${rollNotes(stepObj)}${includeIf(stepObj.instruction, `<p>${h(stepObj.instruction)}</p>`)}${stepFollowups(stepObj)}${includeIf(rows.length, () => referenceRows(rows))}</div>`;
 }
 
 function rollNotes(stepObj) {
   const notes = [stepObj.die && 'Roll ' + (stepObj.count || 1) + 'd' + stepObj.die, describeModifier(stepObj.modifier),
     stepObj.abilities?.join(' · '), stepObj.critical && '+' + stepObj.critical + ' Glory per critical'].filter(Boolean);
-  return notes.length ? `<p class="muted text-small">${notes.map(h).join(' · ')}</p>` : '';
+  return includeIf(notes.length, `<p class="muted text-small">${notes.map(h).join(' · ')}</p>`);
 }
 
 function stepFollowups(stepObj) {
@@ -102,7 +103,7 @@ function stepFollowups(stepObj) {
     stepObj.target && 'Draw possible results from ' + tableLink(stepObj.target) + '.',
     stepObj.alternative && 'GM choice uses the choice rows below.'
   ].filter(Boolean);
-  return notes.length ? `<p class="muted text-small">${notes.join(' ')}</p>` : '';
+  return includeIf(notes.length, `<p class="muted text-small">${notes.join(' ')}</p>`);
 }
 
 function referenceRows(rowsArr) {

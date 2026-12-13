@@ -1,3 +1,4 @@
+import { includeIf } from './text.mjs';
 import { CHAPTER_ACTION } from './controllers/chapter-action-names.mjs';
 import './components/page-cover.mjs';
 import './components/book-chapter.mjs';
@@ -627,7 +628,7 @@ function onMainInput(eventObj) {
   if (field.id === 'campaign-year') {
     const warning = document.getElementById('campaign-year-warning');
     const exists = field.validity.valid && Object.hasOwn(record.years, Number(field.value));
-    warning.textContent = exists ? 'This year already exists. Opening it will resume your saved progress.' : '';
+    warning.textContent = includeIf(exists, 'This year already exists. Opening it will resume your saved progress.');
   } else if (field.form?.dataset.form === 'aging-birth-year' && field.name === 'birth') {
     const label = field.labels[0].querySelector('span');
     label.textContent = agingBirthLabel(field.value, activeYear().year);

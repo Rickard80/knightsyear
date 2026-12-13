@@ -1,3 +1,4 @@
+import { includeIf } from '../text.mjs';
 import { tables } from '../domain/tables.mjs';
 import { describeEffect, outcomeText } from '../domain/playbook.mjs';
 import { escape as h, tableLink, targetId } from './markup.mjs';
@@ -15,7 +16,7 @@ function followLink(spec) {
 export function outcomeMarkup(entryObj) {
   const checkText = entryObj.checks.map(({ name, count, kind, condition, options }) =>
     options ? `1 check in ${options.join(' or ')}` :
-      count + ' ' + (name || kind || '') + ' check' + (count === 1 ? '' : 's') + (condition ? ' (' + condition + ')' : ''));
+      count + ' ' + (name || kind || '') + ' check' + includeIf(count !== 1, 's') + includeIf(condition, ' (' + condition + ')'));
   const follow = [...entryObj.next, ...(entryObj.repeat ? [entryObj.repeat] : [])]
     .filter((spec) => tables[targetId(spec)]).map(followLink);
   const conditions = entryObj.next.flatMap((spec) => {
@@ -29,8 +30,8 @@ export function outcomeMarkup(entryObj) {
       losses.length && 'On a loss, ' + losses.join(', ')].filter(Boolean);
   });
   const effects = entryObj.effects.map(describeEffect).filter((effect) => effect !== entryObj.text);
-  return h(outcomeText(entryObj)) + (effects.length ? `<small class="hint">${h(effects.join(' · '))}</small>` : '') +
-    (checkText.length ? `<small class="hint">Experience checks · ${h(checkText.join(' · '))}</small>` : '') +
-    (follow.length ? `<small class="hint">Follow ${follow.join(', ')}</small>` : '') +
-    (conditions.length ? `<small class="hint">${conditions.join('. ')}</small>` : '');
+  return h(outcomeText(entryObj)) + includeIf(effects.length, `<small class="hint">${h(effects.join(' · '))}</small>`) +
+    includeIf(checkText.length, `<small class="hint">Experience checks · ${h(checkText.join(' · '))}</small>`) +
+    includeIf(follow.length, `<small class="hint">Follow ${follow.join(', ')}</small>`) +
+    includeIf(conditions.length, `<small class="hint">${conditions.join('. ')}</small>`);
 }

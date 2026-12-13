@@ -1,3 +1,4 @@
+import { includeIf } from '../text.mjs';
 import { PHASE_ROLL } from '../domain/campaign-options.mjs';
 import { phaseRollResults, rollGroups } from '../domain/phase-rolls.mjs';
 import { EVENT_STEP, phaseEntry, phaseSteps, stepById } from '../domain/winter-phase.mjs';
@@ -30,7 +31,7 @@ function eventSections(yearObj) {
 
 function chapterMarkdown(chapterObj, isGroupHeading = false) {
   const { roll, text, entries } = eventResult(chapterObj);
-  const title = isGroupHeading ? '' : '**' + eventTitle(chapterObj) + '**';
+  const title = includeIf(!isGroupHeading, () => '**' + eventTitle(chapterObj) + '**');
   return [title, roll, text, ...entries.map((entry) => '• ' + entry)].filter(Boolean).join('\n');
 }
 
@@ -59,7 +60,7 @@ function phaseResultMarkdown(groupStr, { name, title, detail, tone }) {
 }
 
 function stepMarkdown(stepObj, resultsArr, { note, complete }) {
-  const status = complete && !note && !resultsArr.length ? ' · Complete' : '';
+  const status = includeIf(complete && !note && !resultsArr.length, ' · Complete');
   return ['### ' + stepObj.number + '. ' + stepObj.title + status, ...resultsArr, note].filter(Boolean).join('\n');
 }
 

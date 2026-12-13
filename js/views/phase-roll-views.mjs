@@ -1,3 +1,4 @@
+import { includeIf } from '../text.mjs';
 import { MARRIAGE_STATUS, PHASE_ROLL } from '../domain/campaign-options.mjs';
 import { describeEffect, totals, yearRecords } from '../domain/playbook.mjs';
 import { NO_TRAINING_RESULT } from '../domain/tables.mjs';
@@ -61,14 +62,14 @@ function agingForm(recordObj, yearObj) {
   return `${rollForm({
     record:recordObj, year:yearObj, group:PHASE_ROLL.Aging, action:'Roll aging',
     hideButton:!isPhaseRollPending(recordObj, yearObj, PHASE_ROLL.Aging),
-    fields:hasResult && !extraRollCount ? '' : `<div class="prose-width phase-instructions"><p>${h(knightAgeText(age, extraRollCount))}</p></div>`
+    fields:includeIf(!hasResult || extraRollCount, `<div class="prose-width phase-instructions"><p>${h(knightAgeText(age, extraRollCount))}</p></div>`)
   })}<section class="result-box prose-width text-start" data-aging-scores>${agingScoreFields(recordObj, yearObj)}</section>`;
 }
 
 function knightAgeText(age, extraRollCount = 0) {
   if (age === undefined) return 'Enter your knight’s birth year.';
   const showAge = visibleAge(age) !== undefined;
-  if (extraRollCount) return (showAge ? 'The knight’s age is ' + age + '. ' : '') +
+  if (extraRollCount) return includeIf(showAge, 'The knight’s age is ' + age + '. ') +
     'Events added ' + extraRollCount + ' extra aging ' + (extraRollCount === 1 ? 'roll.' : 'rolls.');
   if (!showAge) return 'Roll for aging. Attributes might be reduced.';
   return `The knight’s age is ${age}${age < 35 ? ' · No aging roll is needed.' : ', and attributes might be reduced.'}`;
@@ -106,7 +107,7 @@ function householdActivity(recordObj, yearObj) {
 function familyActivity(recordObj, yearObj) {
   const marriage = rollFields(recordObj, yearObj, PHASE_ROLL.Marriage);
   const affair = affairSection(recordObj, yearObj);
-  const affairSectionMarkup = affair ? `<ul class="accordion-list family-sections">${affair}</ul>` : '';
+  const affairSectionMarkup = includeIf(affair, `<ul class="accordion-list family-sections">${affair}</ul>`);
   const rollLabelStr = marriageRollLabel(marriage.status);
 
   return `
@@ -121,7 +122,7 @@ function familyActivity(recordObj, yearObj) {
 }
 
 function phaseAccordionSection(titleStr, bodyStr, isOpen = false) {
-  return `<li><details${isOpen ? ' open' : ''}><summary><h2>${h(titleStr)}</h2></summary><div class="accordion-body">${bodyStr}</div></details></li>`;
+  return `<li><details${includeIf(isOpen, ' open')}><summary><h2>${h(titleStr)}</h2></summary><div class="accordion-body">${bodyStr}</div></details></li>`;
 }
 
 function affairSection(recordObj, yearObj) {
@@ -161,7 +162,7 @@ function marriageForm(recordObj, yearObj, fieldsObj) {
     attributes:`${birthRange(yearObj.year)}${disabledAttribute(spouseDeceased)}`
   });
   const showPregnancyOptions = isMarried && canGiveBirth;
-  const pregnancyNotice = canGiveBirth ? '' : `<p data-marriage-notice${hiddenAttribute(!isMarried)}>${h(notice)}</p>`;
+  const pregnancyNotice = includeIf(!canGiveBirth, `<p data-marriage-notice${hiddenAttribute(!isMarried)}>${h(notice)}</p>`);
   const controls = `
     ${pregnancyNotice}
     <div class="stack" data-marriage-controls${hiddenAttribute(hasResult)}>
@@ -174,7 +175,7 @@ function marriageForm(recordObj, yearObj, fieldsObj) {
           ${birthField}
         </fieldset>
       </div>
-      <fieldset class="family-marriage-checks wrap" data-marriage-fields="${MARRIAGE_STATUS.Married}"${canGiveBirth ? '' : ' data-pregnancy-unavailable'}${disabledAttribute(!showPregnancyOptions)}>
+      <fieldset class="family-marriage-checks wrap" data-marriage-fields="${MARRIAGE_STATUS.Married}"${includeIf(!canGiveBirth, ' data-pregnancy-unavailable')}${disabledAttribute(!showPregnancyOptions)}>
         ${checkbox('Gave birth last year', 'birthLastYear', fieldsObj.birthLastYear === 'on')}
         ${checkbox('Would be the first child', 'firstChild', fieldsObj.firstChild === 'on')}
       </fieldset>
@@ -236,10 +237,10 @@ function economyMarkup(recordObj, yearObj) {
   }
   const net = [...cash].map(([unit, amount]) => {
     const value = unit === 'd' ? Math.abs(amount) + 'd' : '£' + Math.abs(amount);
-    return (amount < 0 ? '−' : amount > 0 ? '+' : '') + value;
+    return (amount < 0 ? '−' : includeIf(amount > 0, '+')) + value;
   });
   return `<div class="phase-economy stack prose-width text-start">${current.length ? accordion('This year’s equipment and money',
-      (net.length ? `<p class="muted text-small">Net cash change ${h(net.join(' · '))}</p>` : '') + changeList(current), '', true) :
+      includeIf(net.length, `<p class="muted text-small">Net cash change ${h(net.join(' · '))}</p>`) + changeList(current), '', true) :
       `<p>No equipment or money changes recorded this year.</p>`}</div>`;
 }
 
@@ -259,15 +260,15 @@ function changeList(changesArr) {
 
 function rollForm({ record:recordObj, year:yearObj, group:groupStr, action:actionStr, fields:fieldsStr, formId = '',
   hideButton = false, disableButton = false, secondaryAction = '' }) {
-  const householdRollAttribute = groupStr === PHASE_ROLL.Household ? ' data-household-roll' : '';
+  const householdRollAttribute = includeIf(groupStr === PHASE_ROLL.Household, ' data-household-roll');
   const isRollDisabled = hideButton || disableButton;
   const rollButton = `<button class="button" type="submit"${householdRollAttribute}${disabledAttribute(isRollDisabled)}>${h(actionStr)}</button>`;
-  const actions = formId ? '' : `
+  const actions = includeIf(!formId, `
     <div class="actions align-stretch" data-roll-actions>
       ${secondaryAction}
       ${rollButton}
-    </div>`;
-  const formIdAttribute = formId ? ` id="${h(formId)}"` : '';
+    </div>`);
+  const formIdAttribute = includeIf(formId, ` id="${h(formId)}"`);
   return `
     <form class="stack prose-width text-start" data-form="phase-roll" data-roll="${groupStr}"${formIdAttribute} novalidate>
       ${fieldsStr}
@@ -278,7 +279,7 @@ function rollForm({ record:recordObj, year:yearObj, group:groupStr, action:actio
 }
 
 function accordion(titleStr, bodyStr, nameStr = '', isOpen = false) {
-  return `<details class="phase-accordion"${nameStr ? ' name="' + h(nameStr) + '"' : ''}${isOpen ? ' open' : ''}><summary>${h(titleStr)}</summary><div class="details-body">${bodyStr}</div></details>`;
+  return `<details class="phase-accordion"${includeIf(nameStr, ' name="' + h(nameStr) + '"')}${includeIf(isOpen, ' open')}><summary>${h(titleStr)}</summary><div class="details-body">${bodyStr}</div></details>`;
 }
 
 function birthRange(year) {
