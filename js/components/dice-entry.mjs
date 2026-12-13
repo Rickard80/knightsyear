@@ -1,4 +1,4 @@
-import { includeIf } from '../text.mjs';
+import { includeMarkupIf } from '../text.mjs';
 import { CHAPTER_ACTION } from '../controllers/chapter-action-names.mjs';
 import { rollDie } from '../domain/playbook.mjs';
 import { hiddenAttribute, numberField } from '../views/markup.mjs';
@@ -22,10 +22,11 @@ customElements.define('dice-entry', DiceEntry);
 
 export function diceControlsMarkup({ digitalButton:digitalButtonStr, manualFields:manualFieldsStr, submit:submitStr,
   isDebugMode = false, hints:hintsStr = NO_MARKUP }) {
+  const manualControlsMarkup = includeMarkupIf(isDebugMode, `<div class="manual-roll wrap center">${manualFieldsStr}${submitStr}</div>`);
   return `
     <dice-entry>
       ${digitalButtonStr}
-      ${includeIf(isDebugMode, `<div class="manual-roll wrap center">${manualFieldsStr}${submitStr}</div>`)}
+      ${manualControlsMarkup}
       ${hintsStr}
     </dice-entry>`;
 }
@@ -40,7 +41,7 @@ export function tableDiceMarkup({ die, count, prefix:prefixStr, values:valuesArr
 
 export function diceFields({ die, count, prefix:prefixStr, values:valuesArr = [], label:labelStr = DEFAULT_DIE_LABEL }) {
   return Array.from({ length:count }, (_, index) => {
-    const dieNumber = includeIf(count > 1, ` · Die ${index + 1}`);
+    const dieNumber = includeMarkupIf(count > 1, ` · Die ${index + 1}`);
     const label = labelStr || `d${die}${dieNumber}`;
     const attributes = `min="1" max="${die}" required inputmode="numeric" data-die="${die}"`;
     return numberField({ label, name:`${prefixStr}${index}`, value:valuesArr[index], attributes });
@@ -48,6 +49,6 @@ export function diceFields({ die, count, prefix:prefixStr, values:valuesArr = []
 }
 
 export function rollText(die, count, bonus = 0) {
-  const signedBonus = bonus > 0 ? `+${bonus}` : includeIf(bonus < 0, `−${Math.abs(bonus)}`);
+  const signedBonus = bonus > 0 ? `+${bonus}` : includeMarkupIf(bonus < 0, `−${Math.abs(bonus)}`);
   return `Roll ${count}d${die}${signedBonus}`;
 }

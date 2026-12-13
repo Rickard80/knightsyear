@@ -1,4 +1,4 @@
-import { includeIf } from '../text.mjs';
+import { includeMarkupIf } from '../text.mjs';
 import { tables } from '../domain/tables.mjs';
 
 export function escape(value) {
@@ -8,11 +8,11 @@ export function escape(value) {
 }
 
 export function hiddenAttribute(isHidden) {
-  return includeIf(isHidden, ' hidden');
+  return includeMarkupIf(isHidden, ' hidden');
 }
 
 export function disabledAttribute(isDisabled) {
-  return includeIf(isDisabled, ' disabled');
+  return includeMarkupIf(isDisabled, ' disabled');
 }
 
 export function tableMarkup(tableObj) {
@@ -22,24 +22,45 @@ export function tableMarkup(tableObj) {
     const cellsMarkup = cells.map((cell) => `<td>${escape(cell)}</td>`).join('');
     return `<tr><th scope="row">${escape(first)}</th>${cellsMarkup}</tr>`;
   }).join('');
-  return `<div class="table-wrap"><table>${captionMarkup}<thead><tr>${headingsMarkup}</tr></thead><tbody>${rowsMarkup}</tbody></table></div>`;
+  return `
+    <div class="table-wrap">
+      <table>
+        ${captionMarkup}
+        <thead>
+          <tr>${headingsMarkup}</tr>
+        </thead>
+        <tbody>${rowsMarkup}</tbody>
+      </table>
+    </div>`;
 }
 
 export const button = (labelStr, actionStr, styleStr = '') => `<button type="button" class="button ${styleStr}" data-action="${actionStr}">${escape(labelStr)}</button>`;
-export const option = (valueStr, current, labelStr = valueStr) => `<option value="${escape(valueStr)}"${includeIf(valueStr === current, ' selected')}>${escape(labelStr)}</option>`;
+export const option = (valueStr, current, labelStr = valueStr) => `<option value="${escape(valueStr)}"${includeMarkupIf(valueStr === current, ' selected')}>${escape(labelStr)}</option>`;
 const NO_INPUT_ATTRIBUTES = '';
-export const numberField = ({ label:labelStr, name:nameStr, value, attributes:attributesStr = NO_INPUT_ATTRIBUTES }) => `<label class="field"><span>${escape(labelStr)}</span><input type="number" name="${escape(nameStr)}" value="${escape(value)}" ${attributesStr}></label>`;
+export const numberField = ({ label:labelStr, name:nameStr, value, attributes:attributesStr = NO_INPUT_ATTRIBUTES }) => `
+  <label class="field">
+    <span>${escape(labelStr)}</span>
+    <input type="number" name="${escape(nameStr)}" value="${escape(value)}" ${attributesStr}>
+  </label>`;
 
 export function selectField({ label:labelStr, name:nameStr, options:optionsArr, selected:selectedStr, isRequired = false }) {
   const choices = optionsArr.map(([valueStr, textStr]) => option(valueStr, selectedStr, textStr)).join('');
-  const required = includeIf(isRequired, ' required');
-  return `<label class="field"><span>${escape(labelStr)}</span><select name="${escape(nameStr)}"${required}>${choices}</select></label>`;
+  const required = includeMarkupIf(isRequired, ' required');
+  return `
+    <label class="field">
+      <span>${escape(labelStr)}</span>
+      <select name="${escape(nameStr)}"${required}>${choices}</select>
+    </label>`;
 }
 
 export function checkbox(labelStr, nameStr, checked) {
-  return `<label class="tick"><input type="checkbox" name="${escape(nameStr)}"${includeIf(checked, ' checked')}><span>${escape(labelStr)}</span></label>`;
+  return `
+    <label class="tick">
+      <input type="checkbox" name="${escape(nameStr)}"${includeMarkupIf(checked, ' checked')}>
+      <span>${escape(labelStr)}</span>
+    </label>`;
 }
-export const tableRoute = (idStr, stepStr) => 'tables/' + encodeURIComponent(idStr) + includeIf(stepStr, () => '/' + encodeURIComponent(stepStr));
+export const tableRoute = (idStr, stepStr) => 'tables/' + encodeURIComponent(idStr) + includeMarkupIf(stepStr, () => '/' + encodeURIComponent(stepStr));
 export const tableLink = (idStr, textStr, stepStr) =>
   `<a href="#${tableRoute(idStr, stepStr)}">${escape(textStr || tables[idStr].title)}</a>`;
 const namedTables = { summer:'Solo', yearly:'Yearly' };
@@ -77,7 +98,7 @@ export function folioOrnament(idStr, variantStr = '') {
 }
 
 export function ornamentMarkup(motifStr, variantStr = '', accentStr = '') {
-  return `<span class="folio-ornament${includeIf(variantStr === 'mini', ' mini')}" data-motif="${escape(motifStr)}" aria-hidden="true">${includeIf(accentStr, `<span class="folio-seal" data-motif="${escape(accentStr)}"></span>`)}</span>`;
+  return `<span class="folio-ornament${includeMarkupIf(variantStr === 'mini', ' mini')}" data-motif="${escape(motifStr)}" aria-hidden="true">${includeMarkupIf(accentStr, `<span class="folio-seal" data-motif="${escape(accentStr)}"></span>`)}</span>`;
 }
 
 const pageMotifs = Object.freeze({
@@ -93,10 +114,10 @@ export const yearCoverMarkup = (optionsObj) => coverMarkup({ ...optionsObj, year
 export function coverMarkup({ title: titleStr, page: pageStr, motif: motifStr, table: tableStr,
   label: labelStr = '', kickerMarkup: kickerStr, headingId: idStr = '', year, yearOnly = false }) {
   const artwork = tableStr ? tableArtwork(tableStr) : motifStr || pageMotifs[pageStr];
-  const label = yearOnly ? includeIf(year != null, switchYearLink(year)) : escape(labelStr);
-  const kicker = kickerStr ?? includeIf(label, `<p class="kicker">${label}</p>`);
-  const heading = `<h1${includeIf(idStr, ' id="' + escape(idStr) + '"')} tabindex="-1">${escape(titleStr)}</h1>`;
-  const cover = `<page-cover data-ornaments="${escape(artwork)}">${kicker}${includeIf(!yearOnly, heading)}</page-cover>`;
+  const label = yearOnly ? includeMarkupIf(year != null, switchYearLink(year)) : escape(labelStr);
+  const kicker = kickerStr ?? includeMarkupIf(label, `<p class="kicker">${label}</p>`);
+  const heading = `<h1${includeMarkupIf(idStr, ' id="' + escape(idStr) + '"')} tabindex="-1">${escape(titleStr)}</h1>`;
+  const cover = `<page-cover data-ornaments="${escape(artwork)}">${kicker}${includeMarkupIf(!yearOnly, heading)}</page-cover>`;
   return yearOnly ? `<header class="year-cover-heading">${cover}${heading}</header>` : cover;
 }
 

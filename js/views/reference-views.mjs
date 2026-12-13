@@ -1,4 +1,4 @@
-import { includeIf } from '../text.mjs';
+import { includeMarkupIf } from '../text.mjs';
 import { describeModifier } from '../domain/roll-modifiers.mjs';
 import { SANDBOX_BIRTH_YEAR, SANDBOX_YEAR } from '../domain/playbook.mjs';
 import { tables } from '../domain/tables.mjs';
@@ -32,13 +32,17 @@ export function sandboxIndexView(statusStr) {
 }
 
 export function tableIndexView({ title = 'Table Index', description = '', page = 'tables', controls = '' } = {}) {
-  const cover = coverMarkup({ page:'tables', title });
-  const descriptionMarkup = includeIf(description, `<p class="center muted text-small">${h(description)}</p>`);
+  const indexCoverMarkup = coverMarkup({ page:'tables', title });
+  const descriptionMarkup = includeMarkupIf(description, `<p class="center muted text-small">${h(description)}</p>`);
   const gridsMarkup = tableGroups.map((group) => {
     const buttonsMarkup = group.map(referenceButton).join('');
     return `<div class="reference-grid">${buttonsMarkup}</div>`;
   }).join('');
-  return `${cover}${descriptionMarkup}${controls}<div class="stack reference-groups" id="reference-grid" data-index-page="${h(page)}">${gridsMarkup}</div>`;
+  return `
+    ${indexCoverMarkup}
+    ${descriptionMarkup}
+    ${controls}
+    <div class="stack reference-groups" id="reference-grid" data-index-page="${h(page)}">${gridsMarkup}</div>`;
 }
 
 export function sandboxTable(tableIdStr) {
@@ -48,10 +52,17 @@ export function sandboxTable(tableIdStr) {
 
 function referenceButton(tableObj) {
   const label = indexLabels[tableObj.id] ?? tableLabel(tableObj.id);
-  return `<button type="button" class="reference-button${includeIf(isSoloTable(tableObj), ' blue')}" id="reference-button-${h(tableObj.id)}" data-reference="${h(tableObj.id)}">${folioOrnament(tableObj.id, 'mini')}<span class="reference-label break-text"><span>${h(tableObj.title)}</span><span class="mono-label muted">${h(label)}</span></span></button>`;
+  return `
+    <button type="button" class="reference-button${includeMarkupIf(isSoloTable(tableObj), ' blue')}" id="reference-button-${h(tableObj.id)}" data-reference="${h(tableObj.id)}">
+      ${folioOrnament(tableObj.id, 'mini')}
+      <span class="reference-label break-text"><span>${h(tableObj.title)}</span><span class="mono-label muted">${h(label)}</span></span>
+    </button>`;
 }
 
-const navigationIcon = (pathStr) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${pathStr}"/></svg>`;
+const navigationIcon = (pathStr) => `
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="${pathStr}"/>
+  </svg>`;
 
 function referencePaging(indexIdStr, labelStr, pageStr) {
   const index = references.findIndex((table) => table.id === indexIdStr);
@@ -61,9 +72,14 @@ function referencePaging(indexIdStr, labelStr, pageStr) {
     const label = h(labelStr + ' table, ' + tableObj.title);
     return `<a class="reference-control" data-reference-page href="#${pageStr}/${encodeURIComponent(tableObj.id)}" aria-label="${label}" title="${label}">${navigationIcon(pathStr)}</a>`;
   };
-  const previousLink = link('Previous', references[(index + count - 1) % count], 'm15 6-6 6 6 6');
-  const nextLink = link('Next', references[(index + 1) % count], 'm9 6 6 6-6 6');
-  return `<nav class="reference-paging align-center" aria-label="Table paging">${previousLink}<p class="kicker">${h(labelStr)}</p>${nextLink}</nav>`;
+  const previousLinkMarkup = link('Previous', references[(index + count - 1) % count], 'm15 6-6 6 6 6');
+  const nextLinkMarkup = link('Next', references[(index + 1) % count], 'm9 6 6 6-6 6');
+  return `
+    <nav class="reference-paging align-center" aria-label="Table paging">
+      ${previousLinkMarkup}
+      <p class="kicker">${h(labelStr)}</p>
+      ${nextLinkMarkup}
+    </nav>`;
 }
 
 function tableSteps(tableObj) {
@@ -76,9 +92,14 @@ function tableSteps(tableObj) {
 function referenceDetails(tableObj, showPaging) {
   const source = tables[tableObj.sourceId] || tableObj;
   const headerMarkup = referenceHeader({ title:tableObj.title, tableId:tableObj.id, showPaging });
-  const noteMarkup = includeIf(tableObj.note, `<p class="notice">${h(tableObj.note)}</p>`);
+  const noteMarkup = includeMarkupIf(tableObj.note, `<p class="notice">${h(tableObj.note)}</p>`);
   const stepsMarkup = referenceSteps(tableObj);
-  return `<section class="reading-width surface" id="reference-detail" data-reference="${h(tableObj.id)}" data-index-reference="${h(source.id)}" aria-labelledby="reference-title">${headerMarkup}${noteMarkup}${stepsMarkup}</section>`;
+  return `
+    <section class="reading-width surface" id="reference-detail" data-reference="${h(tableObj.id)}" data-index-reference="${h(source.id)}" aria-labelledby="reference-title">
+      ${headerMarkup}
+      ${noteMarkup}
+      ${stepsMarkup}
+    </section>`;
 }
 
 function referenceSteps(tableObj) {
@@ -88,28 +109,28 @@ function referenceSteps(tableObj) {
 
 export function referenceHeader({ title, tableId, showPaging = false, sandboxYear }) {
   const indexId = tables[tableId].sourceId || tableId;
-  const label = tableLabel(indexId) + includeIf(sandboxYear, ' · Year ' + sandboxYear);
+  const label = tableLabel(indexId) + includeMarkupIf(sandboxYear, ' · Year ' + sandboxYear);
   const kickerMarkup = showPaging ? referencePaging(indexId, label, sandboxYear ? 'sandbox' : 'tables') : undefined;
-  const cover = coverMarkup({ title, table:tableId, label, kickerMarkup, headingId:'reference-title' });
+  const tableCoverMarkup = coverMarkup({ title, table:tableId, label, kickerMarkup, headingId:'reference-title' });
   const back = `<button type="button" class="reference-control reference-back" data-action="back-from-reference" aria-label="Back" title="Back">${navigationIcon('M19 12H5m7-7-7 7 7 7')}</button>`;
-  return `<header class="reference-header">${cover}${back}</header>`;
+  return `<header class="reference-header">${tableCoverMarkup}${back}</header>`;
 }
 
 function referenceStep({ name:nameStr, step:stepObj, anchor:anchorStr }) {
   const rows = [...(stepObj.rows || []), ...(stepObj.special || [])];
-  const headingAttributes = includeIf(anchorStr, ' id="' + h(anchorStr) + '" tabindex="-1"');
-  const headingMarkup = includeIf(nameStr, `<h3${headingAttributes}>${h(nameStr)}</h3>`);
+  const headingAttributes = includeMarkupIf(anchorStr, ' id="' + h(anchorStr) + '" tabindex="-1"');
+  const headingMarkup = includeMarkupIf(nameStr, `<h3${headingAttributes}>${h(nameStr)}</h3>`);
   const notesMarkup = rollNotes(stepObj);
-  const instructionsMarkup = includeIf(stepObj.instruction, `<p>${h(stepObj.instruction)}</p>`);
+  const instructionsMarkup = includeMarkupIf(stepObj.instruction, `<p>${h(stepObj.instruction)}</p>`);
   const followupsMarkup = stepFollowups(stepObj);
-  const rowsMarkup = includeIf(rows.length, () => referenceRows(rows));
+  const rowsMarkup = includeMarkupIf(rows.length, () => referenceRows(rows));
   return `<div>${headingMarkup}${notesMarkup}${instructionsMarkup}${followupsMarkup}${rowsMarkup}</div>`;
 }
 
 function rollNotes(stepObj) {
   const notes = [stepObj.die && 'Roll ' + (stepObj.count || 1) + 'd' + stepObj.die, describeModifier(stepObj.modifier),
     stepObj.abilities?.join(' · '), stepObj.critical && '+' + stepObj.critical + ' Glory per critical'].filter(Boolean);
-  return includeIf(notes.length, `<p class="muted text-small">${notes.map(h).join(' · ')}</p>`);
+  return includeMarkupIf(notes.length, `<p class="muted text-small">${notes.map(h).join(' · ')}</p>`);
 }
 
 function stepFollowups(stepObj) {
@@ -119,10 +140,21 @@ function stepFollowups(stepObj) {
     stepObj.target && 'Draw possible results from ' + tableLink(stepObj.target) + '.',
     stepObj.alternative && 'GM choice uses the choice rows below.'
   ].filter(Boolean);
-  return includeIf(notes.length, `<p class="muted text-small">${notes.join(' ')}</p>`);
+  return includeMarkupIf(notes.length, `<p class="muted text-small">${notes.join(' ')}</p>`);
 }
 
 function referenceRows(rowsArr) {
   const rowsMarkup = rowsArr.map(([label, entry]) => `<tr><td>${h(label)}</td><td>${outcomeMarkup(entry)}</td></tr>`).join('');
-  return `<div class="table-wrap"><table><thead><tr><th scope="col">Roll or choice</th><th scope="col">Result</th></tr></thead><tbody>${rowsMarkup}</tbody></table></div>`;
+  return `
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Roll or choice</th>
+            <th scope="col">Result</th>
+          </tr>
+        </thead>
+        <tbody>${rowsMarkup}</tbody>
+      </table>
+    </div>`;
 }

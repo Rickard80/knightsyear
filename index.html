@@ -16,8 +16,7 @@
       <div class="masthead">
         <a class="wordmark" href="#play">The Knight’s Year</a>
       </div>
-    <nav id="site-nav" aria-label="Playbook">
-      </nav>
+      <nav id="site-nav" aria-label="Playbook"></nav>
     </header>
     <p role="alert" id="storage-error" class="storage-error" hidden></p>
     <main id="main" tabindex="-1"></main>
@@ -33,16 +32,18 @@
   </dialog>
   <noscript><p class="storage-error">Enable JavaScript to open the playbook.</p></noscript>
   <script type="module">
-    import { includeIf } from './js/text.mjs';
+    import { includeMarkupIf } from './js/text.mjs';
     import { isDebugMode } from './js/platform/location.mjs';
 
     const showLocalNavigation = isDebugMode();
+    const tableIndexMarkup = includeMarkupIf(showLocalNavigation, `<a href="#tables" data-view="tables">Table Index</a>`);
+    const sandboxMarkup = includeMarkupIf(showLocalNavigation, `<a href="#sandbox" data-view="sandbox">Sandbox</a>`);
     document.getElementById('site-nav').innerHTML = `
-      ${includeIf(showLocalNavigation, `<a href="#tables" data-view="tables">Table Index</a>`)}
+      ${tableIndexMarkup}
       <a href="#knight" data-view="knight">Knight Sheet</a>
       <a href="#play" data-view="play">Play</a>
       <a href="#reference" data-view="reference">Reference</a>
-      ${includeIf(showLocalNavigation, `<a href="#sandbox" data-view="sandbox">Sandbox</a>`)}
+      ${sandboxMarkup}
     `;
   </script>
   <script type="module" src="./js/app.mjs"></script>

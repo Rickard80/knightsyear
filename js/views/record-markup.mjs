@@ -20,8 +20,26 @@ export function historyMarkup(entriesArr) {
   const rowsMarkup = entriesArr.map((entry) => {
     const change = describeEffect({ ...entry, label:abilityDisplayName(entry.label) });
     const kind = entry.kind === 'Check' ? 'Experience check' : h(entry.kind);
-    const yearButton = `<button type="button" class="text-button" data-resume-year="${h(entry.year)}" aria-label="Open campaign year ${h(entry.year)} in Play">${h(entry.year)}</button>`;
-    return `<tr><td><span class="break-text">${h(change)}</span><small class="hint">${kind}</small></td><td>${yearButton} · ${h(entry.table)}<div class="muted text-small break-text">${h(entry.result)}</div></td></tr>`;
+    const yearButtonMarkup = `<button type="button" class="text-button" data-resume-year="${h(entry.year)}" aria-label="Open campaign year ${h(entry.year)} in Play">${h(entry.year)}</button>`;
+    return `
+      <tr>
+        <td>
+          <span class="break-text">${h(change)}</span>
+          <small class="hint">${kind}</small>
+        </td>
+        <td>${yearButtonMarkup} · ${h(entry.table)}<div class="muted text-small break-text">${h(entry.result)}</div></td>
+      </tr>`;
   }).join('');
-  return `<div class="table-wrap"><table><thead><tr><th scope="col">Change</th><th scope="col">Year and source</th></tr></thead><tbody>${rowsMarkup}</tbody></table></div>`;
+  return `
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Change</th>
+            <th scope="col">Year and source</th>
+          </tr>
+        </thead>
+        <tbody>${rowsMarkup}</tbody>
+      </table>
+    </div>`;
 }

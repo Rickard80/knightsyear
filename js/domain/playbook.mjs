@@ -1,4 +1,4 @@
-import { includeIf } from '../text.mjs';
+import { includeMarkupIf } from '../text.mjs';
 import { KNIGHT_STATUS, MARRIAGE_STATUS } from './campaign-options.mjs';
 import { ROLL_MODIFIER, STATUS_BONUSES, PLUNDER_BONUS_PER_TRAIT, TILT_SUCCESS_BONUS } from './roll-modifiers.mjs';
 import { ability, abilityKind, challengeStakes, knightAttributes, rollMarker, tables } from './tables.mjs';
@@ -115,7 +115,7 @@ export function matchRows(rowsArr, total) {
 function rollLabel(rollObj) {
   const { name, die, value, modifier, adjusted, target, outcome } = rollObj;
   const sign = modifier >= 0 ? '+' : '−';
-  const effective = includeIf(adjusted !== die, ', adjusted roll ' + adjusted);
+  const effective = includeMarkupIf(adjusted !== die, ', adjusted roll ' + adjusted);
   return name + ' ' + value + ' ' + sign + ' ' + Math.abs(modifier) + ' (target ' + target + '), d20 ' + die + effective + ' · ' + outcome;
 }
 
@@ -138,7 +138,7 @@ function dieEntry({ step:stepObj, chapter:chapterObj, knight:knightObj, submissi
   const modifier = submissionObj.tableBonus ?? statusModifier(knightObj, chapterObj, stepObj, submissionObj);
   const effective = faces.map((face) => face + modifier);
   const rollDescription = faces.map((face, index) => 'd' + stepObj.die + ' ' + face +
-    includeIf(modifier, ' ' + ordinal(modifier) + ' = ' + effective[index])).join(', ');
+    includeMarkupIf(modifier, ' ' + ordinal(modifier) + ' = ' + effective[index])).join(', ');
   const rows = (stepObj.type === 'sample' ? tables[stepObj.target] : stepObj).rows;
   const choices = rollChoices(rows, effective);
   const candidate = choices[submissionObj.candidate ?? 0];
@@ -644,8 +644,8 @@ export const groupIsFinished = (groupObj) => !!groupObj.chapters.at(-1)?.resolve
 export const yearIsFinished = (yearObj) => yearObj.groups.every(groupIsFinished);
 
 export function describeEffect(effect) {
-  const owner = includeIf(effect.beneficiary, effect.beneficiary + ' · ');
+  const owner = includeMarkupIf(effect.beneficiary, effect.beneficiary + ' · ');
   if (effect.amount === undefined) return owner + effect.label;
-  const reason = includeIf(effect.criticalAbility, ` for a critical in ${effect.criticalAbility}`);
-  return owner + (effect.amount >= 0 ? '+' : '−') + Math.abs(effect.amount) + (effect.unit ? effect.unit + includeIf(effect.unit === 'd', ' ') : ' ') + effect.label + reason;
+  const reason = includeMarkupIf(effect.criticalAbility, ` for a critical in ${effect.criticalAbility}`);
+  return owner + (effect.amount >= 0 ? '+' : '−') + Math.abs(effect.amount) + (effect.unit ? effect.unit + includeMarkupIf(effect.unit === 'd', ' ') : ' ') + effect.label + reason;
 }

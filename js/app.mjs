@@ -1,4 +1,4 @@
-import { includeIf } from './text.mjs';
+import { includeMarkupIf } from './text.mjs';
 import { CHAPTER_ACTION } from './controllers/chapter-action-names.mjs';
 import './components/page-cover.mjs';
 import './components/book-chapter.mjs';
@@ -95,15 +95,17 @@ function renderSandbox(idStr) {
   const chapter = group?.chapters[chapterIndex];
   const tableId = chapter?.id || idStr;
   const heading = (title) => referenceHeader({ title, tableId, showPaging:true, sandboxYear:year.year });
-  const body = chapter ? `<div data-chapter-slot></div>${chapterHistory(year)}` :
+  const bodyMarkup = chapter ? `<div data-chapter-slot></div>${chapterHistory(year)}` :
     `${heading('Event results')}<div class="event-log">${eventJournal(year)}</div>`;
   const abilities = totals(sandboxRecord, sandboxStartingScore).abilities;
+  const tableMarkup = sandboxTable(tableId);
+  const abilitiesMarkup = abilityDatalist(abilities);
   main.innerHTML = `
     <section class="reading-width surface" id="reference-detail" data-sandbox-reference="${h(idStr)}" aria-labelledby="reference-title">
-      ${body}
+      ${bodyMarkup}
     </section>
-    ${sandboxTable(tableId)}
-    ${abilityDatalist(abilities)}`;
+    ${tableMarkup}
+    ${abilitiesMarkup}`;
   if (chapter) mountChapter({ year, group, chapter, record:sandboxRecord, heading, startingScore:sandboxStartingScore });
   return false;
 }
@@ -121,9 +123,12 @@ function renderPlay(detailStr) {
     return;
   }
   const step = currentPhaseStep(year);
-  if (step.id === EVENT_STEP) renderEvents(year);
-  else if (step.id === RECAP_STEP) main.innerHTML = phaseLayout(year, yearRecap(record, year));
-  else main.innerHTML = phaseLayout(year, guideStepMarkup(year, step, record));
+  if (step.id === EVENT_STEP) {
+    renderEvents(year);
+    return;
+  }
+  const bodyMarkup = step.id === RECAP_STEP ? yearRecap(record, year) : guideStepMarkup(year, step, record);
+  main.innerHTML = phaseLayout(year, bodyMarkup);
 }
 
 function renderEvents(yearObj) {
@@ -132,9 +137,15 @@ function renderEvents(yearObj) {
   const chapter = group?.chapters[chapterIndex];
   trace('chapter displayed', { ...chapterScope(yearObj, chapter),
     state:chapter?.pending ? 'awaiting details' : chapter?.resolved ? 'resolved' : chapter ? 'awaiting entry' : 'recap' });
-  const body = chapter ? `<section class="play-event surface"><div data-chapter-slot></div>${chapterHistory(yearObj)}</section>` :
+  const bodyMarkup = chapter ? `
+    <section class="play-event surface">
+      <div data-chapter-slot></div>
+      ${chapterHistory(yearObj)}
+    </section>` :
     eventRecap(yearObj);
-  main.innerHTML = phaseLayout(yearObj, body) + abilityDatalist(totals(record).abilities);
+  const layoutMarkup = phaseLayout(yearObj, bodyMarkup);
+  const abilitiesMarkup = abilityDatalist(totals(record).abilities);
+  main.innerHTML = layoutMarkup + abilitiesMarkup;
   if (chapter) mountChapter({ year:yearObj, group, chapter });
 }
 
@@ -628,7 +639,7 @@ function onMainInput(eventObj) {
   if (field.id === 'campaign-year') {
     const warning = document.getElementById('campaign-year-warning');
     const exists = field.validity.valid && Object.hasOwn(record.years, Number(field.value));
-    warning.textContent = includeIf(exists, 'This year already exists. Opening it will resume your saved progress.');
+    warning.textContent = includeMarkupIf(exists, 'This year already exists. Opening it will resume your saved progress.');
   } else if (field.form?.dataset.form === 'aging-birth-year' && field.name === 'birth') {
     const label = field.labels[0].querySelector('span');
     label.textContent = agingBirthLabel(field.value, activeYear().year);

@@ -1,4 +1,4 @@
-import { includeIf } from '../text.mjs';
+import { includeMarkupIf } from '../text.mjs';
 import { extraAgingRoll, tables } from './tables.mjs';
 
 export function experienceCheckId({ label, beneficiary }) {
@@ -51,7 +51,7 @@ export function extraAgingRolls(yearObj) {
 }
 
 export function agingChangeId(year, rollIdStr, labelStr) {
-  const roll = includeIf(rollIdStr !== 'age', rollIdStr + ':');
+  const roll = includeMarkupIf(rollIdStr !== 'age', rollIdStr + ':');
   return 'aging:' + year + ':' + roll + labelStr;
 }
 

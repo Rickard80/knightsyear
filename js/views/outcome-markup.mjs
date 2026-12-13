@@ -1,4 +1,4 @@
-import { includeIf } from '../text.mjs';
+import { includeMarkupIf } from '../text.mjs';
 import { tables } from '../domain/tables.mjs';
 import { describeEffect, outcomeText } from '../domain/playbook.mjs';
 import { escape as h, tableLink, targetId } from './markup.mjs';
@@ -16,7 +16,7 @@ function followLink(spec) {
 export function outcomeMarkup(entryObj) {
   const checkText = entryObj.checks.map(({ name, count, kind, condition, options }) =>
     options ? `1 check in ${options.join(' or ')}` :
-      count + ' ' + (name || kind || '') + ' check' + includeIf(count !== 1, 's') + includeIf(condition, ' (' + condition + ')'));
+      count + ' ' + (name || kind || '') + ' check' + includeMarkupIf(count !== 1, 's') + includeMarkupIf(condition, ' (' + condition + ')'));
   const follow = [...entryObj.next, ...(entryObj.repeat ? [entryObj.repeat] : [])]
     .filter((spec) => tables[targetId(spec)]).map(followLink);
   const conditions = entryObj.next.flatMap((spec) => {
@@ -31,9 +31,9 @@ export function outcomeMarkup(entryObj) {
   });
   const effects = entryObj.effects.map(describeEffect).filter((effect) => effect !== entryObj.text);
   const textMarkup = h(outcomeText(entryObj));
-  const effectsMarkup = includeIf(effects.length, `<small class="hint">${h(effects.join(' · '))}</small>`);
-  const checksMarkup = includeIf(checkText.length, `<small class="hint">Experience checks · ${h(checkText.join(' · '))}</small>`);
-  const followupsMarkup = includeIf(follow.length, `<small class="hint">Follow ${follow.join(', ')}</small>`);
-  const conditionsMarkup = includeIf(conditions.length, `<small class="hint">${conditions.join('. ')}</small>`);
+  const effectsMarkup = includeMarkupIf(effects.length, `<small class="hint">${h(effects.join(' · '))}</small>`);
+  const checksMarkup = includeMarkupIf(checkText.length, `<small class="hint">Experience checks · ${h(checkText.join(' · '))}</small>`);
+  const followupsMarkup = includeMarkupIf(follow.length, `<small class="hint">Follow ${follow.join(', ')}</small>`);
+  const conditionsMarkup = includeMarkupIf(conditions.length, `<small class="hint">${conditions.join('. ')}</small>`);
   return textMarkup + effectsMarkup + checksMarkup + followupsMarkup + conditionsMarkup;
 }

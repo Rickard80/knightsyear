@@ -65,7 +65,7 @@ test('knight backups retain the full campaign and use the latest year in the fil
   const newRecord = { ...blankRecord(), knight:record.knight };
   assert.equal(knightExportFilename(newRecord,new Date(2026,0,9)),'Sir-Yvain-du-Lion-no-year-260109.json');
   assert.match(knightSheet(record),/data-action="import-knight".*data-action="delete-knight".*data-action="export-knight"/);
-  assert.match(setupView(blankRecord()),/class="button secondary" data-action="import-knight">Import knight<\/button><button type="submit" class="button">Create knight/);
+  assert.match(setupView(blankRecord()),/class="button secondary" data-action="import-knight">Import knight<\/button>\s*<button type="submit" class="button">Create knight/);
 });
 
 test('knight backups reject incomplete saved events and keep legacy chapter fields usable', () => {
@@ -268,8 +268,8 @@ test('the Knight Sheet spells out attributes and ignores current and legacy attr
   assert.deepEqual(result.checks.map(({ name }) => name),['Flirting']);
   result.checks.push({name:'APP',kind:'Skill'});
   const sheet = knightSheet(record);
-  assert.match(sheet,/<td>Appearance<\/td><td><input[^>]*data-sheet-score="APP"/);
-  assert.doesNotMatch(sheet.match(/<h3>Attributes<\/h3>.*?<\/table>/)[0],/Pending experience/);
+  assert.match(sheet,/<td>Appearance<\/td>\s*<td>\s*<input[^>]*data-sheet-score="APP"/);
+  assert.doesNotMatch(sheet.match(/<h3>Attributes<\/h3>[\s\S]*?<\/table>/)[0],/Pending experience/);
   assert.doesNotMatch(sheet,/data-pending="APP"/);
   assert.deepEqual(experienceChecks(year).map(({ name }) => name),['Flirting']);
 });
@@ -607,7 +607,7 @@ test('recorded events and the Discord recap show each consequence once', () => {
     '### 9. Economy\nI bought a moat.'
   ].join('\n\n'));
   const journal = eventRecap(year);
-  assert.match(journal,/Yearly Events<\/span><\/summary><div class="details-body"><p class="notice roll-notice">1d20 = 16/);
+  assert.match(journal,/Yearly Events<\/span>\s*<\/summary>\s*<div class="details-body">\s*<p class="notice roll-notice">1d20 = 16/);
   assert.equal(journal.match(/Lose a Love or Amor\./g).length,1);
   assert.match(journal,/<li>Lose a Love or Amor\.<\/li>/);
   assert.doesNotMatch(journal,/Record loss/);
@@ -720,7 +720,7 @@ test('a table choice preselects its first option and preserves a recorded select
     component.render();
     assert.match(component.innerHTML,/<option value="Garrison" selected>Garrison<\/option>/);
 
-    assert.match(setupView(record),/<select id="saved-years"><option value="" selected>Choose a year/);
+    assert.match(setupView(record),/<select id="saved-years">\s*<option value="" selected>Choose a year/);
   } finally {
     globalThis.HTMLElement = originalElement;
     globalThis.customElements = originalRegistry;
@@ -790,10 +790,10 @@ test('Play follows the nine reference steps and ends with the year recap', () =>
   const reference = phaseReference(loadedYear, 'economy');
   assert.equal([...reference.matchAll(/<details name="winter-phase-steps"/g)].length,9);
   assert.equal([...reference.matchAll(/<details name="winter-phase-steps" open>/g)].length,1);
-  assert.match(reference,/<li id="phase-economy"><details name="winter-phase-steps" open>/);
+  assert.match(reference,/<li id="phase-economy">\s*<details name="winter-phase-steps" open>/);
   assert.match(reference,/data-phase-step="family">Open step/);
-  assert.match(reference,/05<\/span><span>Calculate Glory/);
-  assert.match(reference,/07<\/span><span>Household<\/span>/);
+  assert.match(reference,/05<\/span>\s*<span>Calculate Glory/);
+  assert.match(reference,/07<\/span>\s*<span>Household<\/span>/);
   assert.match(reference,/<li id="phase-household">[\s\S]*<h3>Advancement<\/h3>[\s\S]*<li id="phase-family">/);
   assert.doesNotMatch(reference,/phase-rail|Blank in the handout|Updated the treasury|copy-year/);
   assert.match(yearRecap(record,loadedYear),/data-action="copy-year"/);
@@ -834,7 +834,7 @@ test('Play hides step actions until the applicable rolls are resolved', () => {
   assert.doesNotMatch(experienceMarkup(),/>Roll experience<\/button>/);
   assert.equal(actionsHidden('aging'),true);
   const agingMarkup = () => guideStepMarkup(year,stepById('aging'),record);
-  assert.match(agingMarkup(),/Enter your knight’s birth year\.<\/p><\/div><div class="aging-birth-row">/);
+  assert.match(agingMarkup(),/Enter your knight’s birth year\.<\/p>\s*<\/div>\s*<div class="aging-birth-row">/);
   assert.match(agingMarkup(),/name="birth"[^>]+max="485"[^>]+required/);
   assert.match(agingMarkup(),/>Update<\/button>/);
   assert.doesNotMatch(agingMarkup(),/Roll aging/);
@@ -1283,8 +1283,8 @@ test('a fatal aging roll updates the knight sheet and recap once the affected sc
   rollPhase(record, year, 'aging', () => dice.shift());
   assert.equal(totals(record).death, undefined);
   const aging = guideStepMarkup(year, stepById('aging'), record);
-  assert.match(aging, /DEX before aging.*name="DEX"[^>]+form="phase-entry-aging" required/);
-  assert.match(aging, /<strong>STR<\/strong><span>14 → 13<\/span>/);
+  assert.match(aging, /DEX before aging<\/strong>\s*<input[^>]*name="DEX"[^>]+form="phase-entry-aging" required/);
+  assert.match(aging, /<strong>STR<\/strong>\s*<span>14 → 13<\/span>/);
   assert.doesNotMatch(aging, /name="STR"|<details/);
   assert.match(aging, /id="phase-entry-aging"[^>]+data-step="aging"/);
   assert.doesNotMatch(aging, /Save attribute scores/);
@@ -1295,7 +1295,7 @@ test('a fatal aging roll updates the knight sheet and recap once the affected sc
   assert.equal(totals(restored).death.year, 485);
   const restoredAging = guideStepMarkup(restoredYear, stepById('aging'), restored);
   assert.match(restoredAging, /The knight dies/);
-  assert.match(restoredAging, /<strong>DEX<\/strong><span>1 → 0<\/span>/);
+  assert.match(restoredAging, /<strong>DEX<\/strong>\s*<span>1 → 0<\/span>/);
   assert.doesNotMatch(restoredAging, /name="DEX"/);
   assert.match(knightSheet(restored), /Deceased · Dexterity reached 0 in 485/);
   assert.match(knightSheet(restored), /data-sheet-score="DEX" value="0"/);
@@ -1382,8 +1382,8 @@ test('birth years drive aging and household rolls, and the next year carries sur
   const householdStep = stepById('household');
   const roster = guideStepMarkup(year,householdStep,record);
   assert.deepEqual([...roster.matchAll(/<details[^>]*name="household-people" data-person="([^"]+)"/g)].map(([, id]) => id), ['a','b']);
-  assert.match(roster, /<details open><summary><h2>Roster<\/h2>/);
-  assert.match(roster, /<details><summary><h2>Advancement<\/h2>/);
+  assert.match(roster, /<details open>\s*<summary><h2>Roster<\/h2>/);
+  assert.match(roster, /<details>\s*<summary><h2>Advancement<\/h2>/);
   assert.match(roster,/data-household-add>Add household member/);
   assert.match(roster,/>Roll survival<\/button>/);
   const fate = [1,20];
@@ -1446,8 +1446,8 @@ test('the reference grids group Yearly Events and Summer Solo with their numbere
   assert.equal(buttons.length,references.length);
   const labels = new Map(buttons.map(([,id,label]) => [id,label]));
   assert.equal(labels.size,references.length);
-  assert.match(labels.get('34'),/data-motif="wheel"[^>]*><\/span><span[^>]*><span>Good Fortune<\/span><span[^>]*>Table 34/);
-  assert.match(labels.get('yearly'),/data-motif="wheel"[^>]*><\/span><span[^>]*><span>Yearly Events<\/span><span[^>]*>Events<\/span><\/span>$/);
+  assert.match(labels.get('34'),/data-motif="wheel"[^>]*><\/span>\s*<span[^>]*><span>Good Fortune<\/span><span[^>]*>Table 34/);
+  assert.match(labels.get('yearly'),/data-motif="wheel"[^>]*><\/span>\s*<span[^>]*><span>Yearly Events<\/span><span[^>]*>Events<\/span><\/span>\s*$/);
   assert.match(labels.get('summer'),/<span>Summer Solo<\/span><span[^>]*>Solo<\/span>/);
 
   const numbered = references.filter(({id}) => /^\d+$/.test(id)).map(({id}) => id).sort((a,b) => Number(a) - Number(b));
@@ -1468,8 +1468,8 @@ test('opening a reference shows its details and navigates in the same order as t
   assert.match(referenceView('3'),/<p class="kicker">Table 3<\/p>/);
   assert.match(detail,/href="#tables\/yearly" aria-label="Previous table, Yearly Events"/);
   assert.match(detail,/href="#tables\/35" aria-label="Next table, Friend"/);
-  assert.match(detail,/<nav[^>]*aria-label="Table paging"[^>]*><a[^>]*>[\s\S]*?<\/a><p class="kicker">Table 34<\/p><a/);
-  assert.match(detail,/data-action="back-from-reference" aria-label="Back" title="Back"><svg/);
+  assert.match(detail,/<nav[^>]*aria-label="Table paging"[^>]*>\s*<a[^>]*>[\s\S]*?<\/a>\s*<p class="kicker">Table 34<\/p>\s*<a/);
+  assert.match(detail,/data-action="back-from-reference" aria-label="Back" title="Back">\s*<svg/);
   assert.match(detail,/Report to the GM for a Luck roll\./);
   assert.equal(referenceView('luck'), referenceView());
   assert.match(referenceView('1', paging),/href="#tables\/summer" aria-label="Previous table, Summer Solo"/);
@@ -1477,10 +1477,10 @@ test('opening a reference shows its details and navigates in the same order as t
   assert.match(referenceView('yearly', paging),/href="#tables\/32" aria-label="Previous table, Victory"/);
   assert.match(referenceView('52', paging),/href="#tables\/summer" aria-label="Next table, Summer Solo"/);
   assert.match(referenceView('yearly'),/<p class="kicker">Table Yearly<\/p>/);
-  assert.match(referenceView('yearly', paging),/<\/a><p class="kicker">Table Yearly<\/p><a/);
-  assert.match(referenceView('summer', paging),/<\/a><p class="kicker">Table Solo<\/p><a/);
+  assert.match(referenceView('yearly', paging),/<\/a>\s*<p class="kicker">Table Yearly<\/p>\s*<a/);
+  assert.match(referenceView('summer', paging),/<\/a>\s*<p class="kicker">Table Solo<\/p>\s*<a/);
   assert.doesNotMatch(referenceView('34'),/data-reference-page/);
-  assert.match(referenceView('34'),/data-action="back-from-reference" aria-label="Back" title="Back"><svg/);
+  assert.match(referenceView('34'),/data-action="back-from-reference" aria-label="Back" title="Back">\s*<svg/);
   assert.match(referenceView('manor'),/data-index-reference="22"/);
 });
 

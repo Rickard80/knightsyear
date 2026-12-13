@@ -1,4 +1,4 @@
-import { includeIf } from '../text.mjs';
+import { includeMarkupIf } from '../text.mjs';
 import { MARRIAGE_STATUS, PHASE_ROLL } from './campaign-options.mjs';
 import { abilityRoll, heirScores, rollDie, setHeirScore, setScore, totals, yearRecords } from './playbook.mjs';
 import { ageInYear, agingChangeId, agingRollRows, experienceCheckId, usedExperienceCheck, visibleAge } from './phase-changes.mjs';
@@ -348,8 +348,8 @@ const procedures = {
       const succeeds = face === 20 || face > current;
       return {
         title:succeeds ? 'Success · Improves to ' + (current + 1) : 'No improvement',
-        detail:'d20 rolled ' + face + ' against ' + current + includeIf(face === 20, ' · Natural 20'),
-        tone:includeIf(succeeds, 'success'), score:current, increase:Number(succeeds)
+        detail:'d20 rolled ' + face + ' against ' + current + includeMarkupIf(face === 20, ' · Natural 20'),
+        tone:includeMarkupIf(succeeds, 'success'), score:current, increase:Number(succeeds)
       };
     };
   },
@@ -369,8 +369,8 @@ const procedures = {
       return {
         title:losses.size ? [...losses].map(([attribute, amount]) => attribute + ' −' + amount).join(', ') : 'No attribute loss',
         detail:'2d6 rolled ' + first + ' + ' + second + ' = ' + total +
-          includeIf(faces.length, ' · Attribute dice ' + faces.join(', ')),
-        tone:includeIf(losses.size, 'loss'), losses:Object.fromEntries(losses)
+          includeMarkupIf(faces.length, ' · Attribute dice ' + faces.join(', ')),
+        tone:includeMarkupIf(losses.size, 'loss'), losses:Object.fromEntries(losses)
       };
     };
   },
@@ -388,8 +388,8 @@ const procedures = {
       const hasBirth = isWomenColumn && first >= 14;
       return {
         title:died ? 'Dies' : hasBirth ? 'Survives with a birth' : 'Survives',
-        detail:rollAgePrefix(age) + 'd20 rolled ' + first + includeIf(needsSecond, ', then ' + second) +
-          includeIf(person.squire && age >= 21, ' · Tell the GM the squire is 21 or older.'),
+        detail:rollAgePrefix(age) + 'd20 rolled ' + first + includeMarkupIf(needsSecond, ', then ' + second) +
+          includeMarkupIf(person.squire && age >= 21, ' · Tell the GM the squire is 21 or older.'),
         died, tone:died ? 'loss' : 'success'
       };
     };
@@ -432,7 +432,7 @@ const procedures = {
       return {
         title:skill + (succeeds ? ' improves to ' + (current + 1) : ' stays at ' + current),
         detail:'Current score ' + current + (sides ? ' · d' + sides + ' rolled ' + face : ' · Automatic improvement'),
-        tone:includeIf(succeeds, 'success'), nextScore:current + Number(succeeds)
+        tone:includeMarkupIf(succeeds, 'success'), nextScore:current + Number(succeeds)
       };
     };
   }
@@ -443,19 +443,19 @@ function validPerson({ name, birth, gender }, year) {
 }
 
 function rollAgePrefix(age) {
-  return includeIf(visibleAge(age) !== undefined, 'Age ' + age + ' · ');
+  return includeMarkupIf(visibleAge(age) !== undefined, 'Age ' + age + ' · ');
 }
 
 function pregnancy({ age, birthLastYear:isBirthLastYear, firstChild:isFirstChild, roll:rollDieFn }) {
   const modifier = Math.max(0, age - 30) + (isBirthLastYear ? 10 : 0);
   const first = rollDieFn(20);
   const total = first - modifier;
-  const detail = rollAgePrefix(age) + 'Pregnancy d20 rolled ' + first + includeIf(modifier, ' − ' + modifier + ' = ' + total);
+  const detail = rollAgePrefix(age) + 'Pregnancy d20 rolled ' + first + includeMarkupIf(modifier, ' − ' + modifier + ' = ' + total);
   if (total < 8) return { title:'No birth this year', detail };
   const second = rollDieFn(20);
   const circumstance = second + (isFirstChild ? 1 : 0);
   const report = circumstance < 3 || circumstance > 18 || circumstance <= age - 30;
-  const dice = '1d20 = ' + second + includeIf(isFirstChild, ' + 1 = ' + circumstance);
+  const dice = '1d20 = ' + second + includeMarkupIf(isFirstChild, ' + 1 = ' + circumstance);
   return {
     title:'Birth', tone:'success', hasBirth:true,
     detail:detail + ' · ' + specialCircumstanceDetail(dice, report)
