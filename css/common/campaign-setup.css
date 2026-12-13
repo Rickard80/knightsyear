@@ -1,0 +1,21 @@
+campaign-setup {
+  display: grid;
+  justify-items: center;
+}
+
+setup-panel {
+  display: block;
+  width: min(100%, 29rem);
+  padding: var(--space-lg);
+
+  @media (max-width: 57rem) {
+    & {
+      padding: var(--space-md);
+    }
+  }
+
+  & > h2 {
+    margin: 0 0 var(--space-md);
+    text-align: center;
+  }
+}

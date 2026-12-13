@@ -10,21 +10,23 @@ python3 -m http.server --bind 127.0.0.1 8735
 
 Use the same address in the same browser profile to reopen a saved knight and year. The app has no build step or dependencies. Its campaign record lives in browser local storage.
 
-## Campaign rulings
-
-- A knight who missed the year starts with Summer Solo. Roll an unmodified d20 for the Yearly Event using the app or enter a die result. A 7 leads to Friend. The +2 Knight and +4 Landed modifiers on page 1 belong to Friend.
-- Roll one d20 per listed ability. Each success or critical contributes one to the numbered result. Printed critical and fumble consequences apply separately. Basic d20 outcomes use the supplied 5.2 rulebook, printed pages 112–116.
-- Treat a trailing plus in `1d6+` or `2d6+` as an ordinary roll. Explicit amounts such as `2d6+6` still apply.
-- Each ability can receive one experience roll per campaign year. Mark checks on the Knight Sheet and roll them in Experience. Event awards and rolled checks are locked on the sheet. Campaign history lists their sources.
-- Luck, kin events, and kin survival go to the GM. Other gaps, such as the eligibility of a shield beside an outcome-neutral instruction, are flagged where they come up. Table numbers 30 and 33 do not appear in the folio.
-
 ## Winter Phase guide
 
-Play and Reference share the nine Winter Phase steps adapted from Player Winter Phase, pp. 1–3. Use Play’s table of contents to switch steps. Expand a heading in Reference for the instructions and tables. Play saves notes, completion, and roll results for each campaign year. Enter birth years to calculate ages for the knight and household. Scores entered through play populate the Knight Sheet. After Economic Circumstances, Year recap provides copyable Discord messages with the events, Winter Phase results, and notes.
+Play and Reference share the nine Winter Phase steps adapted from Player Winter Phase house rules by Spooinist.
+- Use Play’s table of contents to switch steps.
+- Expand a heading in Reference for the instructions and tables.
+- Play saves notes, completion, and roll results for each campaign year.
+- Scores entered through play populate the Knight Sheet.
+- Year recap provides copyable (markdown) Discord messages with the events, Winter Phase results, and notes.
 
 ## Play logs
 
-Open the browser developer tools and choose **Console** before starting the sequence you want to share. Enable **Preserve log** if it involves a reload. Filter for `[Pendragon]`, then copy the matching lines. Each line includes a timestamp and details for the action, such as the dice, saved score, modifier, matched result, or follow-up table. The logs can include knight names, ability scores, and rulings you entered.
+If locally hosted, or if setting "debug" to anything in localStorage:
+
+- Open the browser developer tools and choose **Console**.
+- Enable **Preserve log** if it involves a reload.
+- Each line includes a timestamp and details for the action, such as the dice, saved score, modifier, matched result, or follow-up table.
+- The logs can include knight names, ability scores, and rulings you entered.
 
 ## Verification
 
@@ -32,7 +34,7 @@ Run the rule and persistence tests with `node --test test/playbook.test.mjs`.
 
 ## Code layout
 
-The page controller in [app.mjs](js/app.mjs) connects browser events to the campaign record. Campaign rules and table data live in [domain](js/domain/), and [controllers](js/controllers/) handle knight, chapter, and Winter Phase actions. Browser storage and logging live in [platform](js/platform/), and page markup lives in [views](js/views/). Native [components](js/components/) handle the page covers, event chapters, and dice controls. [styles.css](styles.css) imports the shared and feature stylesheets, which use native CSS nesting.
+The page controller in [app.mjs](js/app.mjs) connects browser events to the campaign record. Campaign rules and table data live in [domain](js/domain/), and [controllers](js/controllers/) handle knight, chapter, and Winter Phase actions. Browser storage and logging live in [platform](js/platform/). Native [components](js/components/) are grouped by header view. The [common](js/components/common/) folder contains the app shell and UI shared across views. [css](css/) mirrors the component folders. [styles.css](css/styles.css) imports the view and shared stylesheets, which use native CSS nesting.
 
 ## Illustration
 

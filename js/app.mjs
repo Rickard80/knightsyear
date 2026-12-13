@@ -1,10 +1,7 @@
-import { includeMarkupIf } from './text.mjs';
+import './platform/web-components/register-elements.mjs';
+import { includeMarkupIf } from './utils/text.mjs';
 import { CHAPTER_ACTION } from './controllers/chapter-action-names.mjs';
-import './components/page-cover.mjs';
-import './components/book-chapter.mjs';
 import { applyChapterAction } from './controllers/chapter-actions.mjs';
-import './components/household-editor.mjs';
-import './components/family-rolls.mjs';
 import { addCustomAbility, registerKnight, updateAbility, updateIdentity, updatePendingCheck, updateTotals } from './controllers/knight-actions.mjs';
 import { saveAgingScores, submitPhaseRoll, updatePhaseRollField } from './controllers/phase-actions.mjs';
 import { knightAttributes, tables } from './domain/tables.mjs';
@@ -16,16 +13,22 @@ import { showFormError } from './platform/form-controls.mjs';
 import { isDebugMode } from './platform/location.mjs';
 import { importKnightRecord, knightExportFilename, loadRecord, saveRecord, storageKey } from './platform/record-storage.mjs';
 import { trace } from './platform/trace.mjs';
-import { chapterHistory, eventJournal, eventRecap, yearRecap } from './views/event-views.mjs';
-import { abilitySheet, knightDeathText, knightSheet, knightSheetAgeText } from './views/knight-sheet-view.mjs';
-import { escape as h } from './views/markup.mjs';
-import { guideStepMarkup, phaseLayout, phaseReference } from './views/phase-views.mjs';
-import { agingBirthLabel } from './views/phase-roll-views.mjs';
-import { abilityDatalist, historyMarkup } from './views/record-markup.mjs';
-import { referenceHeader, referenceView, sandboxIndexView, sandboxTable } from './views/reference-views.mjs';
-import { setupView } from './views/setup-view.mjs';
+import { eventPlay, eventRecap, yearRecap } from './components/play/event-views.mjs';
+import { abilitySheet, knightDeathText, knightSheet, knightSheetAgeText } from './components/knight-sheet/knight-sheet-view.mjs';
+import { guideStepMarkup, phaseLayout, playSetup } from './components/play/phase-views.mjs';
+import { phaseReference } from './components/reference/winter-reference.mjs';
+import { agingBirthLabel } from './components/play/phase-roll-views.mjs';
+import { abilityDatalist, historyMarkup } from './components/common/record-markup.mjs';
+import { referenceHeader } from './components/common/table-details.mjs';
+import { referenceView } from './components/table-index/table-index-view.mjs';
+import { sandboxIndexView, sandboxRunView } from './components/sandbox/sandbox-view.mjs';
 
-const main = document.querySelector('main');
+const app = document.querySelector('#playbook-content');
+const showLocalNavigation = isDebugMode();
+for (const link of document.querySelectorAll('#site-nav [hidden]')) {
+  if (showLocalNavigation) link.hidden = false;
+  else link.remove();
+}
 const navLinks = [...document.querySelectorAll('#site-nav [data-view]')];
 const storageError = document.querySelector('#storage-error');
 const confirmDialog = document.querySelector('#confirm-dialog');
@@ -70,11 +73,11 @@ function render({ focus = false } = {}) {
   } else if (page === 'sandbox') {
     didFocus = renderSandbox(detail);
   } else if (page === 'knight') {
-    const openSection = main.querySelector('.sheet-accordion details[open]')?.id;
-    main.innerHTML = record.knight ? knightSheet(record, openSection) : setupView(record, page);
-  } else if (page === 'reference') main.innerHTML = phaseReference(activeYear(), detail);
+    const openSection = app.querySelector('.sheet-accordion details[open]')?.id;
+    app.innerHTML = knightSheet(record, openSection);
+  } else if (page === 'reference') app.innerHTML = phaseReference(activeYear(), detail);
   else renderPlay(detail);
-  for (const component of main.querySelectorAll('household-editor, family-rolls')) {
+  for (const component of app.querySelectorAll('household-editor, family-rolls')) {
     component.configure({ record, year:activeYear() });
   }
   if (page !== 'tables') chapterBeforeReference = undefined;
@@ -84,8 +87,8 @@ function render({ focus = false } = {}) {
 
 function renderSandbox(idStr) {
   if (!Object.hasOwn(tables, idStr) || tables[idStr].helper) {
-    const previousId = main.querySelector('#reference-detail[data-sandbox-reference]')?.dataset.sandboxReference;
-    main.innerHTML = sandboxIndexView(sandboxStatus);
+    const previousId = app.querySelector('#reference-detail[data-sandbox-reference]')?.dataset.sandboxReference;
+    app.innerHTML = sandboxIndexView(sandboxStatus);
     return focusReferenceButton(previousId);
   }
   if (!sandboxRecord || activeYear(sandboxRecord).groups[0].id !== idStr) sandboxRecord = createSandboxRecord(idStr, sandboxStatus);
@@ -95,17 +98,8 @@ function renderSandbox(idStr) {
   const chapter = group?.chapters[chapterIndex];
   const tableId = chapter?.id || idStr;
   const heading = (title) => referenceHeader({ title, tableId, showPaging:true, sandboxYear:year.year });
-  const bodyMarkup = chapter ? `<div data-chapter-slot></div>${chapterHistory(year)}` :
-    `${heading('Event results')}<div class="event-log">${eventJournal(year)}</div>`;
   const abilities = totals(sandboxRecord, sandboxStartingScore).abilities;
-  const tableMarkup = sandboxTable(tableId);
-  const abilitiesMarkup = abilityDatalist(abilities);
-  main.innerHTML = `
-    <section class="reading-width surface" id="reference-detail" data-sandbox-reference="${h(idStr)}" aria-labelledby="reference-title">
-      ${bodyMarkup}
-    </section>
-    ${tableMarkup}
-    ${abilitiesMarkup}`;
+  app.innerHTML = sandboxRunView({ id:idStr, year, tableId, chapter, heading, abilities });
   if (chapter) mountChapter({ year, group, chapter, record:sandboxRecord, heading, startingScore:sandboxStartingScore });
   return false;
 }
@@ -119,7 +113,7 @@ function updateKnightBackground() {
 function renderPlay(detailStr) {
   const year = activeYear();
   if (!record.knight || !year || detailStr === 'new') {
-    main.innerHTML = setupView(record);
+    app.innerHTML = playSetup(record);
     return;
   }
   const step = currentPhaseStep(year);
@@ -128,7 +122,7 @@ function renderPlay(detailStr) {
     return;
   }
   const bodyMarkup = step.id === RECAP_STEP ? yearRecap(record, year) : guideStepMarkup(year, step, record);
-  main.innerHTML = phaseLayout(year, bodyMarkup);
+  app.innerHTML = phaseLayout(year, bodyMarkup);
 }
 
 function renderEvents(yearObj) {
@@ -137,20 +131,15 @@ function renderEvents(yearObj) {
   const chapter = group?.chapters[chapterIndex];
   trace('chapter displayed', { ...chapterScope(yearObj, chapter),
     state:chapter?.pending ? 'awaiting details' : chapter?.resolved ? 'resolved' : chapter ? 'awaiting entry' : 'recap' });
-  const bodyMarkup = chapter ? `
-    <section class="play-event surface">
-      <div data-chapter-slot></div>
-      ${chapterHistory(yearObj)}
-    </section>` :
-    eventRecap(yearObj);
+  const bodyMarkup = chapter ? eventPlay(yearObj) : eventRecap(yearObj);
   const layoutMarkup = phaseLayout(yearObj, bodyMarkup);
   const abilitiesMarkup = abilityDatalist(totals(record).abilities);
-  main.innerHTML = layoutMarkup + abilitiesMarkup;
+  app.innerHTML = layoutMarkup + abilitiesMarkup;
   if (chapter) mountChapter({ year:yearObj, group, chapter });
 }
 
 function mountChapter({ year:yearObj, group:groupObj, chapter:chapterObj, record:recordObj = record, heading, startingScore }) {
-  const slot = main.querySelector('[data-chapter-slot]');
+  const slot = app.querySelector('chapter-mount');
   if (chapterBeforeReference?.model.chapter === chapterObj && chapterBeforeReference.model.knight === recordObj.knight) {
     slot.append(chapterBeforeReference);
     return;
@@ -164,12 +153,12 @@ function mountChapter({ year:yearObj, group:groupObj, chapter:chapterObj, record
 }
 
 function renderReferences(idStr, stepStr) {
-  const previous = main.querySelector('#reference-detail[data-reference]');
+  const previous = app.querySelector('#reference-detail[data-reference]');
   const alreadyRendered = previous?.dataset.reference === idStr ||
-    (!idStr && main.querySelector('#reference-grid[data-index-page="tables"]'));
+    (!idStr && app.querySelector('table-catalog[data-index-page="tables"]'));
   if (!alreadyRendered) {
-    chapterBeforeReference = main.querySelector('book-chapter') || chapterBeforeReference;
-    main.innerHTML = referenceView(idStr, { showPaging:isDebugMode() });
+    chapterBeforeReference = app.querySelector('book-chapter') || chapterBeforeReference;
+    app.innerHTML = referenceView(idStr, { showPaging:isDebugMode() });
   }
   const heading = stepStr && document.getElementById(location.hash.slice(1));
   if (heading) {
@@ -178,7 +167,7 @@ function renderReferences(idStr, stepStr) {
     return true;
   }
   if (alreadyRendered) return false;
-  if (main.querySelector('#reference-title')) {
+  if (app.querySelector('#reference-title')) {
     focusHeadline();
     return true;
   }
@@ -193,7 +182,7 @@ function focusReferenceButton(idStr) {
 }
 
 function focusHeadline() {
-  main.querySelector('h1')?.focus({ preventScroll:true });
+  app.querySelector('h1')?.focus({ preventScroll:true });
   window.scrollTo({ top:0, behavior:'instant' });
 }
 
@@ -276,7 +265,7 @@ function onForm(eventObj) {
       const label = addCustomAbility(record, { name, score, kind:form.dataset.kind });
       form.closest('dialog').close();
       refreshAbilitySheet();
-      main.querySelector(`[data-sheet-score="${CSS.escape(label)}"]`).focus();
+      app.querySelector(`[data-sheet-score="${CSS.escape(label)}"]`).focus();
       save();
       return;
     }
@@ -320,7 +309,7 @@ function submitRecordForm(formStr, dataObj) {
   if (formStr === 'create-knight' || formStr === 'begin-year') openPage('play');
   else {
     render();
-    main.querySelector('.sheet-accordion details[open] > summary')?.focus({ preventScroll:true });
+    app.querySelector('.sheet-accordion details[open] > summary')?.focus({ preventScroll:true });
   }
 }
 
@@ -338,7 +327,7 @@ function submitPhaseEntry(form, operationStr, noteStr) {
   const complete = operationStr === 'complete' || (operationStr === 'save' && entry.complete);
   const note = noteStr ?? entry.note;
   if (id === 'aging' && operationStr === 'complete') {
-    const scoresForm = main.querySelector('#phase-entry-aging');
+    const scoresForm = app.querySelector('#phase-entry-aging');
     if (!scoresForm.checkValidity()) throw new Error('Enter a valid score for each affected attribute before continuing.');
     saveAgingScores(record, year, Object.fromEntries(new FormData(scoresForm)));
   }
@@ -358,13 +347,13 @@ function submitPhaseEntry(form, operationStr, noteStr) {
 }
 
 function updatePhaseEntryActions(yearObj) {
-  const actions = main.querySelector('[data-form="phase-entry"]');
+  const actions = app.querySelector('[data-form="phase-entry"]');
   if (actions) actions.hidden = hasPendingPhaseRoll(record, yearObj, actions.dataset.step);
 }
 
 function onChange(eventObj) {
   const field = eventObj.target;
-  if (field.matches('.sandbox-status input[name="status"]:checked')) {
+  if (field.matches('sandbox-status input[name="status"]:checked')) {
     sandboxStatus = field.value;
     sandboxRecord = undefined;
   } else if (field.matches('[data-phase-jump]')) openPhaseStep(field.value);
@@ -385,10 +374,10 @@ function saveIdentityField(field) {
     field.type === 'checkbox' ? field.checked : field.value;
   if (!updateIdentity(record, field.name, value)) return;
   if (field.name === 'firstName' || field.name === 'title') {
-    main.querySelector('.year-cover-heading h1').textContent = knightName(record.knight);
+    app.querySelector('year-cover h1').textContent = knightName(record.knight);
   }
   if (isBirthYear) {
-    main.querySelector('[data-knight-age]').textContent = knightSheetAgeText(record.knight, Number(record.activeYear));
+    app.querySelector('[data-knight-age]').textContent = knightSheetAgeText(record.knight, Number(record.activeYear));
     refreshKnightDeath();
     refreshKnightHistory();
     refreshAbilitySheet();
@@ -397,15 +386,15 @@ function saveIdentityField(field) {
 }
 
 function refreshAbilitySheet() {
-  main.querySelector('[data-sheet-abilities]').innerHTML = abilitySheet(record);
+  app.querySelector('[data-sheet-abilities]').innerHTML = abilitySheet(record);
 }
 
 function refreshKnightHistory() {
-  main.querySelector('[data-sheet-history]').innerHTML = historyMarkup(records(record).reverse());
+  app.querySelector('[data-sheet-history]').innerHTML = historyMarkup(records(record).reverse());
 }
 
 function refreshKnightDeath() {
-  const status = main.querySelector('[data-knight-death]');
+  const status = app.querySelector('[data-knight-death]');
   const { death } = totals(record);
   status.textContent = knightDeathText(death);
   status.hidden = !death;
@@ -473,7 +462,7 @@ function onMainClick(eventObj) {
 }
 
 function openAddAbilityDialog(control) {
-  const dialog = main.querySelector('[data-add-ability-dialog]');
+  const dialog = app.querySelector('[data-add-ability-dialog]');
   const form = dialog.querySelector('form');
   form.reset();
   form.dataset.kind = control.dataset.addAbility;
@@ -673,29 +662,29 @@ function onPhaseNoteBlur(eventObj) {
 }
 
 function bindEvents() {
-  main.addEventListener('chapter-action', onChapter);
-  main.addEventListener('phase-fields-changed', () => {
+  app.addEventListener('chapter-action', onChapter);
+  app.addEventListener('phase-fields-changed', () => {
     updatePhaseEntryActions(activeYear());
     save();
   });
-  main.addEventListener('submit', onForm);
-  main.addEventListener('click', onMainClick);
-  main.addEventListener('change', onChange);
-  main.addEventListener('focusout', onPhaseNoteBlur);
-  main.addEventListener('focusin', (eventObj) => {
+  app.addEventListener('submit', onForm);
+  app.addEventListener('click', onMainClick);
+  app.addEventListener('change', onChange);
+  app.addEventListener('focusout', onPhaseNoteBlur);
+  app.addEventListener('focusin', (eventObj) => {
     if (eventObj.target.id === 'campaign-year') eventObj.target.select();
   });
-  main.addEventListener('mousedown', (eventObj) => {
+  app.addEventListener('mousedown', (eventObj) => {
     const field = eventObj.target;
     if (field.id === 'campaign-year' && eventObj.button === 0 && document.activeElement !== field) {
       eventObj.preventDefault();
       field.focus();
     }
   });
-  main.addEventListener('input', onMainInput);
+  app.addEventListener('input', onMainInput);
   document.querySelector('.skip').addEventListener('click', (eventObj) => {
     eventObj.preventDefault();
-    main.focus();
+    app.focus();
   });
   confirmDialog.addEventListener('close', completeKnightAction);
   importInput.addEventListener('change', selectKnightImport);

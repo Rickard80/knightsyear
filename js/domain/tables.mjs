@@ -1,4 +1,4 @@
-import { includeMarkupIf } from '../text.mjs';
+import { includeMarkupIf } from '../utils/text.mjs';
 import { LOVE_BONUSES, PLUNDER_BONUS_PER_TRAIT, ROLL_MODIFIER, STATUS_BONUSES, TILT_SUCCESS_BONUS } from './roll-modifiers.mjs';
 import { KNIGHT_STATUS, MARRIAGE_STATUS } from './campaign-options.mjs';
 export const tables = {};

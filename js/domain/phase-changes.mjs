@@ -1,4 +1,4 @@
-import { includeMarkupIf } from '../text.mjs';
+import { includeMarkupIf } from '../utils/text.mjs';
 import { REGULAR_AGING_AGE } from './campaign-options.mjs';
 import { extraAgingRoll, tables } from './tables.mjs';
 

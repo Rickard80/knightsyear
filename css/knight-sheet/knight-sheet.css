@@ -1,0 +1,68 @@
+knight-sheet, sheet-ability-group, knight-abilities, campaign-history {
+  display: block;
+}
+
+sheet-ability-group {
+  margin: var(--space-md) 0 var(--space-sm);
+
+  & td:first-child {
+    overflow-wrap: anywhere;
+  }
+}
+
+.sheet-ability-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-sm);
+
+  & h3 {
+    margin: 0;
+  }
+
+  & button {
+    flex: none;
+  }
+}
+
+.knight-identity-row {
+  grid-template-columns: minmax(0, .85fr) minmax(0, 1.5fr) minmax(0, 1fr);
+  align-items: end;
+
+  @media (max-width: 29rem) {
+    & {
+      gap: var(--space-sm);
+    }
+  }
+}
+
+.sheet-accordion [data-sheet-score] {
+  max-width: var(--number-field-width);
+}
+
+.sheet-year-switch {
+  margin: var(--space-md);
+}
+
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-sm);
+
+  & strong {
+    display: block;
+    font-size: var(--font-size-2xl);
+    overflow-wrap: anywhere;
+  }
+}
+
+.sheet-experience-check {
+  text-align: center;
+  vertical-align: middle;
+
+  & input {
+    margin: 0;
+    vertical-align: middle;
+  }
+}

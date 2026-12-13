@@ -1,0 +1,99 @@
+phase-rail {
+  display: block;
+  position: sticky;
+  top: var(--space-md);
+  justify-self: end;
+  width: min(100%, 13rem);
+  padding: var(--space-sm);
+  border-radius: var(--radius-md);
+  background: var(--canvas-wash);
+
+  & .kicker {
+    text-align: center;
+  }
+
+  & .progress-count {
+    margin: var(--space-xs) 0 var(--space-sm);
+    text-align: center;
+  }
+
+  @media (max-width: 70rem) {
+    & {
+      position: static;
+      width: 100%;
+    }
+
+    & .rail-heading {
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: var(--space-xs) var(--space-sm);
+    }
+  }
+}
+
+.phase-steps {
+  list-style: none;
+  display: grid;
+  gap: var(--space-xs);
+  padding: 0;
+  margin: 0 0 var(--space-sm);
+
+  & button {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-sm);
+    width: 100%;
+    padding: var(--space-sm);
+    border: 0;
+    border-radius: var(--radius-md);
+    background: none;
+    color: var(--ink);
+    font-size: var(--font-size-sm);
+    text-align: start;
+    transition: color var(--hover-duration), background-color var(--hover-duration);
+
+    &[data-phase-step="recap"] {
+      justify-content: center;
+    }
+  }
+
+  & button:is(:hover, [aria-current]) {
+    color: var(--accent-hover);
+    background: var(--highlight);
+  }
+
+  & [aria-current] {
+    font-weight: 700;
+  }
+
+  @media (max-width: 70rem) {
+    & {
+      display: flex;
+      flex-wrap: wrap;
+    }
+  }
+}
+
+.phase-jump {
+  display: none;
+}
+
+@media (max-width: 36rem) {
+  phase-rail {
+    padding: var(--space-sm) var(--space-md) var(--space-md);
+  }
+
+  .phase-steps {
+    display: none;
+  }
+
+  .phase-jump {
+    display: block;
+  }
+}
+
+.rail-check {
+  margin-inline-start: auto;
+  color: var(--accent-hover);
+}

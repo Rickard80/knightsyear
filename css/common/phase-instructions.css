@@ -1,0 +1,39 @@
+phase-instructions, phase-notes {
+  display: block;
+  & h3 {
+    margin-top: var(--space-lg);
+  }
+
+  & > a {
+    display: inline-block;
+    margin: var(--space-sm) 0 0;
+  }
+}
+
+.training-options {
+  width: fit-content;
+  text-align: start;
+}
+
+.training-options li + li {
+  margin-top: var(--space-sm);
+}
+
+phase-tables {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-md);
+  margin: var(--space-md) 0;
+
+  & > scroll-table {
+    min-width: 0;
+    flex: 1 1 12rem;
+  }
+
+  & caption {
+    padding: 0 0 var(--space-sm);
+    color: var(--muted);
+    font-size: var(--font-size-sm);
+    text-align: start;
+  }
+}

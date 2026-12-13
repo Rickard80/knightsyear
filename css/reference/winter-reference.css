@@ -1,0 +1,58 @@
+winter-reference {
+  display: block;
+  position: relative;
+  isolation: isolate;
+}
+
+.phase-summary {
+  --summary-number-width: 2.4rem;
+  --summary-gap: var(--space-md);
+
+  & > li {
+    scroll-margin-top: var(--space-lg);
+  }
+
+  & h2 {
+    display: grid;
+    grid-template-columns: var(--summary-number-width) minmax(0, 1fr) auto;
+    gap: var(--summary-gap);
+    align-items: baseline;
+  }
+
+  & reference-step-panel {
+    display: block;
+    padding: 0 var(--space-sm) var(--space-md) calc(var(--summary-number-width) + var(--summary-gap));
+  }
+
+  & phase-instructions {
+    width: 100%;
+    margin: 0;
+  }
+
+  & h3 {
+    margin-top: var(--space-md);
+  }
+
+  & .training-options {
+    margin-inline: 0;
+  }
+
+  @media (max-width: 29rem) {
+    & {
+      --summary-number-width: 1.45rem;
+      --summary-gap: var(--space-sm);
+    }
+  }
+}
+
+.summary-number {
+  color: var(--accent-hover);
+  font: 650 var(--font-size-sm)/1 var(--mono);
+  letter-spacing: normal;
+}
+
+.summary-status {
+  color: var(--muted);
+  font: var(--font-size-sm)/1.3 var(--sans);
+  letter-spacing: normal;
+}

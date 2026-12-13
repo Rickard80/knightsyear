@@ -5,8 +5,8 @@ import { agingChanges } from '../domain/phase-changes.mjs';
 import { householdSkills } from '../domain/household-skills.mjs';
 import { setScore, totals } from '../domain/playbook.mjs';
 import { agingScoreFields, householdAdvancement, marriageFieldsetDisabled, marriageRollLabel, marriageVisibility,
-  rollOutput, spouseBirthLabel } from '../views/phase-roll-views.mjs';
-import { householdSkillEditor } from '../views/household-markup.mjs';
+  rollOutput, spouseBirthLabel } from '../components/play/phase-roll-views.mjs';
+import { householdSkillEditor } from '../components/common/household-markup.mjs';
 import { updateHouseholdField } from './household-actions.mjs';
 
 export function submitPhaseRoll(recordObj, yearObj, form) {

@@ -3,17 +3,18 @@ import test from 'node:test';
 import { webcrypto } from 'node:crypto';
 import { abilityRoll, appearanceModifier, beginYear, blankRecord, challengeSetup, createKnight, nextCursor, preview, records,
   resolveChapter, rollChallenge, setScore, totals, withOutcomeDice, yearIsFinished } from '../js/domain/playbook.mjs';
-import { discordMessages } from '../js/views/discord-messages.mjs';
-import { eventResultMarkup } from '../js/views/event-result.mjs';
+import { discordMessages } from '../js/components/play/discord-messages.mjs';
+import { eventResultMarkup } from '../js/components/common/event-result.mjs';
 import { importKnightRecord, knightExportFilename, loadRecord, saveRecord, storageKey } from '../js/platform/record-storage.mjs';
 import { tables } from '../js/domain/tables.mjs';
-import { folioOrnament } from '../js/views/markup.mjs';
-import { referenceView } from '../js/views/reference-views.mjs';
-import { phaseLayout, phaseReference, guideStepMarkup } from '../js/views/phase-views.mjs';
-import { agingBirthLabel } from '../js/views/phase-roll-views.mjs';
-import { eventRecap, yearRecap } from '../js/views/event-views.mjs';
-import { knightSheet } from '../js/views/knight-sheet-view.mjs';
-import { setupView } from '../js/views/setup-view.mjs';
+import { folioOrnament } from '../js/components/common/markup.mjs';
+import { referenceView } from '../js/components/table-index/table-index-view.mjs';
+import { phaseLayout, guideStepMarkup } from '../js/components/play/phase-views.mjs';
+import { phaseReference } from '../js/components/reference/winter-reference.mjs';
+import { agingBirthLabel } from '../js/components/play/phase-roll-views.mjs';
+import { eventRecap, yearRecap } from '../js/components/play/event-views.mjs';
+import { knightSheet } from '../js/components/knight-sheet/knight-sheet-view.mjs';
+import { setupView } from '../js/components/common/setup-view.mjs';
 import { currentPhaseStep, followingPhaseStep, phaseEntry, phaseProgress, phaseSteps, savePhaseEntry, selectPhaseStep, stepById } from '../js/domain/winter-phase.mjs';
 import { householdSkills } from '../js/domain/household-skills.mjs';
 import { ageInYear } from '../js/domain/phase-changes.mjs';
@@ -607,7 +608,7 @@ test('recorded events and the Discord recap show each consequence once', () => {
     '### 9. Economy\nI bought a moat.'
   ].join('\n\n'));
   const journal = eventRecap(year);
-  assert.match(journal,/Yearly Events<\/span>\s*<\/summary>\s*<div class="details-body">\s*<p class="notice roll-notice">1d20 = 16/);
+  assert.match(journal,/Yearly Events<\/span>\s*<\/summary>\s*<disclosure-panel>\s*<p class="notice roll-notice">1d20 = 16/);
   assert.equal(journal.match(/Lose a Love or Amor\./g).length,1);
   assert.match(journal,/<li>Lose a Love or Amor\.<\/li>/);
   assert.doesNotMatch(journal,/Record loss/);
@@ -636,7 +637,7 @@ test('Play offers an unmodified Yearly Event roll before the modified Saga Event
     getAll(name) { return this.has(name) ? [this.get(name)] : []; }
   };
   try {
-    const { BookChapter } = await import('../js/components/book-chapter.mjs');
+    const { BookChapter } = await import('../js/components/common/book-chapter.mjs');
     const { record, year, resolve } = campaign();
     record.knight.status = 'Landed';
     const chapter = (index, isDebugMode = false) => new BookChapter().configure({
@@ -701,13 +702,45 @@ test('Play offers an unmodified Yearly Event roll before the modified Saga Event
   }
 });
 
+test('a chapter reattaches its listeners once and keeps its rendered state when reconnected', async () => {
+  const originalElement = globalThis.HTMLElement;
+  const originalRegistry = globalThis.customElements;
+  globalThis.HTMLElement = class {};
+  globalThis.customElements = { define() {} };
+  try {
+    const { BookChapter } = await import('../js/components/common/book-chapter.mjs');
+    const { record, year } = campaign();
+    const component = new BookChapter().configure({ chapter:year.groups[0].chapters[0], knight:record.knight });
+    const target = new EventTarget();
+    const markup = component.innerHTML;
+    let clicks = 0;
+    component.addEventListener = target.addEventListener.bind(target);
+    component.onClick = () => { clicks += 1; };
+
+    component.connectedCallback();
+    target.dispatchEvent(new Event('click'));
+    assert.equal(clicks, 1);
+    component.disconnectedCallback();
+    target.dispatchEvent(new Event('click'));
+    assert.equal(clicks, 1);
+    component.connectedCallback();
+    target.dispatchEvent(new Event('click'));
+    assert.equal(clicks, 2);
+    assert.equal(component.innerHTML, markup);
+    component.disconnectedCallback();
+  } finally {
+    globalThis.HTMLElement = originalElement;
+    globalThis.customElements = originalRegistry;
+  }
+});
+
 test('a table choice preselects its first option and preserves a recorded selection when editing', async () => {
   const originalElement = globalThis.HTMLElement;
   const originalRegistry = globalThis.customElements;
   globalThis.HTMLElement = class {};
   globalThis.customElements = { define() {} };
   try {
-    const { BookChapter } = await import('../js/components/book-chapter.mjs');
+    const { BookChapter } = await import('../js/components/common/book-chapter.mjs');
     const { record, year, resolve } = campaign();
     const [{ chapters }] = year.groups;
     chapters[0].id = '2';
@@ -734,7 +767,7 @@ test('ability and heir-status dropdowns start with usable values', async () => {
   globalThis.HTMLElement = class {};
   globalThis.customElements = { define() {} };
   try {
-    const { BookChapter } = await import('../js/components/book-chapter.mjs');
+    const { BookChapter } = await import('../js/components/common/book-chapter.mjs');
     const { record } = campaign();
     const knight = { ...record.knight, marriage:'Married' };
     const scores = () => ({ Chaste:13, 'Love (Wife)':17, Flirting:10, Dancing:11, Orate:12 });
@@ -781,10 +814,12 @@ test('Play follows the nine reference steps and ends with the year recap', () =>
   assert.equal(currentPhaseStep(loadedYear).id,'family');
   assert.equal(phaseProgress(loadedYear),1);
   const guide = phaseLayout(loadedYear,guideStepMarkup(loadedYear,stepById('family')));
+  assert.match(guide,/<play-view\b[\s\S]*<phase-play>/);
+  assert.match(guide,/<phase-rail role="navigation" aria-label="Winter Phase progress">[\s\S]*<select data-phase-jump>/);
   assert.match(guide,/data-form="phase-entry" data-step="family" hidden/);
   assert.match(guide,/data-action="add-phase-note" aria-haspopup="dialog">Add note/);
   assert.match(guide,/data-form="phase-note" data-step="family"/);
-  assert.match(guide,/<div data-phase-entry="family">\s*<section[^>]*data-phase-notes hidden>\s*<h3>Notes<\/h3>\s*<p contenteditable="plaintext-only"/);
+  assert.match(guide,/<phase-entry data-phase-entry="family">\s*<phase-notes[^>]*data-phase-notes hidden>\s*<h3>Notes<\/h3>\s*<p contenteditable="plaintext-only"/);
   assert.match(guide,/href="#play\/new"[^>]*>Campaign year 485/);
   assert.deepEqual([...guide.matchAll(/data-phase-step="([^"]+)"/g)].map(([,id]) => id), order);
   assert.match(guide,/data-phase-step="family" aria-current="step"/);
@@ -797,7 +832,7 @@ test('Play follows the nine reference steps and ends with the year recap', () =>
   assert.match(reference,/07<\/span>\s*<span>Household<\/span>/);
   assert.match(reference,/<li id="phase-household">[\s\S]*<h3>Advancement<\/h3>[\s\S]*<li id="phase-family">/);
   assert.doesNotMatch(reference,/phase-rail|Blank in the handout|Updated the treasury|copy-year/);
-  assert.match(yearRecap(record,loadedYear),/data-action="copy-year"/);
+  assert.match(yearRecap(record,loadedYear),/<phase-play>[\s\S]*<discord-recap\b[\s\S]*data-action="copy-year"/);
   assert.match(guideStepMarkup(loadedYear,stepById('economy')),/data-phase-note>Updated the treasury\.<\/p>/);
   assert.match(discordMessages(record,year).join(''),/Updated the treasury/);
 });
@@ -835,7 +870,7 @@ test('Play hides step actions until the applicable rolls are resolved', () => {
   assert.doesNotMatch(experienceMarkup(),/>Roll experience<\/button>/);
   assert.equal(actionsHidden('aging'),true);
   const agingMarkup = () => guideStepMarkup(year,stepById('aging'),record);
-  assert.match(agingMarkup(),/Enter your knight’s birth year\.<\/p>\s*<\/div>\s*<div class="aging-birth-row">/);
+  assert.match(agingMarkup(),/Enter your knight’s birth year\.<\/p>\s*<\/phase-instructions>\s*<div class="aging-birth-row">/);
   assert.match(agingMarkup(),/name="birth"[^>]+max="485"[^>]+required/);
   assert.match(agingMarkup(),/>Update<\/button>/);
   assert.doesNotMatch(agingMarkup(),/Roll aging/);
@@ -1452,7 +1487,7 @@ test('the reference grids group Yearly Events and Summer Solo with their numbere
   assert.match(labels.get('summer'),/<span>Summer Solo<\/span><span[^>]*>Solo<\/span>/);
 
   const numbered = references.filter(({id}) => /^\d+$/.test(id)).map(({id}) => id).sort((a,b) => Number(a) - Number(b));
-  const groups = [...page.matchAll(/<div class="reference-grid">([\s\S]*?)<\/div>/g)].map(([, grid]) =>
+  const groups = [...page.matchAll(/<table-grid>([\s\S]*?)<\/table-grid>/g)].map(([, grid]) =>
     [...grid.matchAll(/data-reference="([^"]+)"/g)].map(([, id]) => id));
   assert.deepEqual(groups, [['yearly', ...numbered.filter((id) => Number(id) >= 34)], ['summer', ...numbered.filter((id) => Number(id) <= 32)]]);
   assert.doesNotMatch(page,/id="reference-detail"/);

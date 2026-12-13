@@ -1,0 +1,16 @@
+sandbox-view, sandbox-table {
+  display: block;
+}
+
+sandbox-status {
+  display: block;
+  margin-block: var(--space-md);
+
+  & .radio-pair {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  }
+}
+
+sandbox-table > table-steps {
+  padding: var(--space-md);
+}

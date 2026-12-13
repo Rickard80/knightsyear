@@ -2,7 +2,7 @@ import { savedRollFieldValue } from '../platform/form-controls.mjs';
 import { PHASE_ROLL } from '../domain/campaign-options.mjs';
 import { addHouseholdSkill, removeHouseholdSkill } from '../domain/household-skills.mjs';
 import { householdFields, rollFields, saveHouseholdFields, saveRollFields, spouseId } from '../domain/phase-rolls.mjs';
-import { emptyHousehold, householdSkillMarkup, personMarkup, personSummary } from '../views/household-markup.mjs';
+import { emptyHousehold, householdSkillMarkup, personMarkup, personSummary } from '../components/common/household-markup.mjs';
 
 export function editHousehold(recordObj, yearObj, button) {
   const form = button.form;

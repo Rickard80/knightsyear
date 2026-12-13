@@ -7,20 +7,26 @@
   <meta name="description" content="An illustrated yearbook for your Pendragon campaign.">
   <title>The Knight’s Year · Pendragon Playbook</title>
   <link rel="icon" type="image/png" sizes="64x64" href="./assets/favicon.png">
-  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./css/styles.css">
 </head>
 <body>
-  <section>
-    <a class="skip" href="#main">Skip to the playbook</a>
-    <header class="site-header">
+  <knight-year-app>
+    <a class="skip" href="#playbook-content">Skip to the playbook</a>
+    <header>
       <div class="masthead">
         <a class="wordmark" href="#play">The Knight’s Year</a>
       </div>
-      <nav id="site-nav" aria-label="Playbook"></nav>
+      <nav id="site-nav" aria-label="Playbook">
+        <a href="#tables" data-view="tables" hidden>Table Index</a>
+        <a href="#knight" data-view="knight">Knight Sheet</a>
+        <a href="#play" data-view="play">Play</a>
+        <a href="#reference" data-view="reference">Reference</a>
+        <a href="#sandbox" data-view="sandbox" hidden>Sandbox</a>
+      </nav>
     </header>
     <p role="alert" id="storage-error" class="storage-error" hidden></p>
-    <main id="main" tabindex="-1"></main>
-  </section>
+    <main id="playbook-content" tabindex="-1"></main>
+  </knight-year-app>
   <input type="file" id="knight-import" accept=".json,application/json" hidden>
   <dialog id="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-message">
     <h2 id="confirm-title"></h2>
@@ -31,21 +37,6 @@
     </form>
   </dialog>
   <noscript><p class="storage-error">Enable JavaScript to open the playbook.</p></noscript>
-  <script type="module">
-    import { includeMarkupIf } from './js/text.mjs';
-    import { isDebugMode } from './js/platform/location.mjs';
-
-    const showLocalNavigation = isDebugMode();
-    const tableIndexMarkup = includeMarkupIf(showLocalNavigation, `<a href="#tables" data-view="tables">Table Index</a>`);
-    const sandboxMarkup = includeMarkupIf(showLocalNavigation, `<a href="#sandbox" data-view="sandbox">Sandbox</a>`);
-    document.getElementById('site-nav').innerHTML = `
-      ${tableIndexMarkup}
-      <a href="#knight" data-view="knight">Knight Sheet</a>
-      <a href="#play" data-view="play">Play</a>
-      <a href="#reference" data-view="reference">Reference</a>
-      ${sandboxMarkup}
-    `;
-  </script>
   <script type="module" src="./js/app.mjs"></script>
 </body>
 </html>

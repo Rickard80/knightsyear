@@ -1,4 +1,4 @@
-import { includeMarkupIf } from '../text.mjs';
+import { includeMarkupIf } from '../utils/text.mjs';
 import { MARRIAGE_STATUS, MAX_SCORE_BEFORE_INCREASE, PHASE_ROLL, ROLL_FIELD_CHECKED } from './campaign-options.mjs';
 import { abilityRoll, heirScores, rollDie, setHeirScore, setScore, totals, yearRecords } from './playbook.mjs';
 import { ageInYear, agingChangeId, agingRollRows, experienceCheckId, usedExperienceCheck, visibleAge } from './phase-changes.mjs';

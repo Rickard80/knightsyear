@@ -1,0 +1,116 @@
+knight-year-app {
+  display: block;
+  min-height: min(100vh, 1000px);
+  width: 100%;
+  max-width: 1500px;
+  background: linear-gradient(to right, transparent, var(--canvas-wash) var(--background-start-percentage), var(--canvas-wash) var(--background-end-percentage), transparent),
+    var(--death-art, var(--tab-art, url("../../assets/background-play.jpg")))
+    var(--death-art-position, var(--tab-art-position, center bottom));
+  background-repeat: no-repeat;
+  background-size: cover;
+
+  &:has(#site-nav [data-view="tables"][aria-current="page"]) {
+    --tab-art: url("../../assets/background-table-index.webp");
+    --tab-art-position: center top;
+  }
+
+  &:has(#site-nav [data-view="sandbox"][aria-current="page"]) {
+    --tab-art: url("../../assets/background-sandbox.webp");
+    --tab-art-position: center top;
+  }
+
+  &:has(#site-nav [data-view="knight"][aria-current="page"]) {
+    --tab-art: url("../../assets/background-knight.webp");
+    --tab-art-position: center center;
+  }
+}
+
+body[data-knight-death-art]:has(#site-nav :is([data-view="knight"], [data-view="play"], [data-view="reference"])[aria-current="page"]) {
+  --death-art: url("../../assets/background-death-procession.webp");
+  --death-art-position: center bottom;
+}
+
+.skip {
+  position: fixed;
+  z-index: 5;
+  top: var(--space-sm);
+  left: var(--space-sm);
+  transform: translateY(-200%);
+  padding: var(--space-sm);
+  background: var(--surface);
+
+  &:focus {
+    transform: none;
+  }
+}
+
+knight-year-app > header {
+  padding: var(--space-sm) 0;
+  text-align: center;
+}
+
+.masthead {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-xs);
+}
+
+.wordmark {
+  color: var(--ink);
+  font-size: var(--font-size-lg);
+  font-weight: 730;
+  letter-spacing: -.045em;
+  text-decoration: none;
+}
+
+#site-nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+
+  & a {
+    display: block;
+    flex: 1 1 0;
+    max-width: 120px;
+    padding: var(--space-sm);
+    border-radius: var(--radius-pill);
+    color: var(--muted);
+    font-size: var(--font-size-sm);
+    font-weight: 650;
+    text-decoration: none;
+    transition: color var(--hover-duration), background-color var(--hover-duration);
+  }
+
+  & a:is(:hover, [aria-current]) {
+    color: var(--accent-hover);
+    background: var(--highlight);
+  }
+
+  & [data-view="play"] {
+    font-size: var(--font-size-xl);
+  }
+
+  @media (max-width: 29rem) {
+    gap: var(--space-xs);
+
+    & a {
+      padding: var(--space-sm) var(--space-xs);
+      font-size: var(--font-size-xs);
+    }
+  }
+}
+
+knight-year-app > main {
+  display: block;
+  width: min(100%, 87rem);
+  min-height: 70vh;
+  margin: 0 auto;
+  padding: var(--space-lg) var(--space-lg) var(--space-xl);
+
+  @media (max-width: 57rem) {
+    & {
+      padding-inline: var(--space-md);
+    }
+  }
+}

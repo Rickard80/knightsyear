@@ -1,4 +1,4 @@
-import { includeMarkupIf } from '../text.mjs';
+import { includeMarkupIf } from '../utils/text.mjs';
 import { KNIGHT_STATUS, MARRIAGE_STATUS } from './campaign-options.mjs';
 import { ROLL_MODIFIER, STATUS_BONUSES, PLUNDER_BONUS_PER_TRAIT, signedRollModifier, TILT_SUCCESS_BONUS } from './roll-modifiers.mjs';
 import { ability, abilityKind, challengeStakes, knightAttributes, rollMarker, tables } from './tables.mjs';

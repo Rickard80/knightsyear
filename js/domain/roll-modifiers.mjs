@@ -1,4 +1,4 @@
-import { includeMarkupIf } from '../text.mjs';
+import { includeMarkupIf } from '../utils/text.mjs';
 import { KNIGHT_STATUS } from './campaign-options.mjs';
 
 export const ROLL_MODIFIER = Object.freeze({

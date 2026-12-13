@@ -1,0 +1,178 @@
+play-view, phase-play, phase-entry, event-play, event-recap {
+  display: block;
+}
+
+event-play {
+  padding: clamp(var(--space-md), 3vw, var(--space-lg));
+}
+
+play-view[data-phase-layout] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, var(--reading)) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-md);
+
+  @media (max-width: 70rem) {
+    & {
+      grid-template-columns: minmax(0, var(--reading));
+      justify-content: center;
+    }
+  }
+}
+
+phase-content {
+  display: block;
+  position: relative;
+  isolation: isolate;
+}
+
+phase-notes {
+  margin-bottom: var(--space-md);
+  text-align: start;
+
+  & p {
+    border-radius: var(--radius-sm);
+    cursor: text;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+    transition: background-color var(--hover-duration);
+  }
+
+  & p:hover {
+    background: var(--surface);
+  }
+}
+
+.notice.prose-width {
+  width: min(100%, var(--prose-width));
+}
+
+.phase-score-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-md);
+
+  & > label {
+    flex: 1 1 auto;
+  }
+
+  &::after {
+    content: "";
+    flex-grow: 999;
+  }
+}
+
+@media (width > 57rem) and (pointer: fine) {
+  knight-year-app > main:has(phase-play) {
+    padding-block-end: var(--space-md);
+  }
+
+  .phase-score-list, [data-roll-output], phase-economy disclosure-panel {
+    max-block-size: 13rem;
+    overflow: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--line) transparent;
+  }
+}
+
+[data-roll="experience"] [data-roll-output] {
+  max-block-size: none;
+}
+
+.aging-birth-row {
+  display: grid;
+  grid-template-columns: minmax(0, 14rem) auto;
+  gap: var(--space-sm);
+  align-items: end;
+  justify-content: start;
+}
+
+.household-workflow {
+  gap: 0;
+  margin-block: 0;
+  padding: 0;
+}
+
+.phase-score-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--compact-field-width);
+  gap: var(--space-sm);
+  align-items: center;
+  padding: var(--space-xs) 0;
+
+  & > span:first-child {
+    overflow-wrap: anywhere;
+  }
+
+  & > span:last-child {
+    text-align: end;
+  }
+}
+
+.phase-results, .phase-changes {
+  display: grid;
+  gap: var(--space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  & li {
+    padding: var(--space-sm) var(--space-md);
+    border-radius: var(--radius-sm);
+    background: var(--panel);
+    overflow-wrap: anywhere;
+  }
+}
+
+.phase-results {
+  & li {
+    border-inline-start: .25rem solid var(--line);
+  }
+
+  & [data-tone="success"] {
+    border-color: #527445;
+  }
+
+  & [data-tone="loss"] {
+    border-color: var(--danger);
+  }
+}
+
+.phase-results small, .phase-changes small, .phase-score-row small {
+  display: block;
+  color: var(--muted);
+}
+
+:is([data-roll="experience"], [data-roll="aging"], [data-roll="advancement"]) [data-roll-actions]:has(button:disabled) {
+  display: none;
+}
+
+[data-roll-output]:empty {
+  display: none;
+}
+
+[data-discord-message] {
+  discord-recap > & {
+    padding: var(--space-md);
+  }
+
+  & textarea {
+    height: 13rem;
+    padding: var(--space-md);
+    border-color: var(--line);
+    background: #fff8ee;
+    font: var(--font-size-sm)/1.65 var(--mono);
+  }
+}
+
+.discord-message-bar {
+  gap: var(--space-xs) var(--space-sm);
+
+  & label {
+    font-weight: 670;
+  }
+
+  & small {
+    color: var(--muted);
+  }
+}
