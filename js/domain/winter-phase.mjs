@@ -18,9 +18,9 @@ export const phaseSteps = [
     id:'aging', number:3, title:'Aging Your Knight', short:'Aging your knight', pages:'1–2',
     sections:[
       { text:'At age 35 or older, roll 2d6 to find how many attribute rolls to make, if any. Roll 1d6 for each, and subtract 1 for every attribute rolled, including repeated hits.' },
-      { text:'Make any extra aging rolls from events here, even if your knight is younger than 35.' },
+      { text:'Make extra aging rolls from yearly events here, regardless of age.' },
       { tables:['agingCount','agingLoss'] },
-      { text:'The knight dies if any attribute reaches 0.' },
+      { text:'The knight becomes bedridden if any attribute drops to 3 or below. If any attribute reaches 0, the knight dies.' },
     ]
   },
   {
