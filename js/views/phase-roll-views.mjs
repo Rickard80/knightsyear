@@ -1,15 +1,17 @@
 import { includeMarkupIf } from '../text.mjs';
-import { MARRIAGE_STATUS, PHASE_ROLL } from '../domain/campaign-options.mjs';
+import { MARRIAGE_STATUS, MAX_SCORE_BEFORE_INCREASE, PHASE_ROLL, REGULAR_AGING_AGE, ROLL_FIELD_CHECKED } from '../domain/campaign-options.mjs';
 import { describeEffect, totals, yearRecords } from '../domain/playbook.mjs';
 import { NO_TRAINING_RESULT } from '../domain/tables.mjs';
 import { ageInYear, agingChanges, extraAgingRolls, visibleAge } from '../domain/phase-changes.mjs';
 import { householdSkills } from '../domain/household-skills.mjs';
-import { activeExperienceChecks, canRollExperience, householdFields, isPhaseRollPending, isSpouseDeceased, phaseRollResults, rollFields, spouseGender, survivingHousehold } from '../domain/phase-rolls.mjs';
+import { activeExperienceChecks, canRollExperience, householdFields, isPhaseRollPending, phaseRollResults,
+  PREGNANCY_STATUS, rollFields, spousePregnancyStatus, survivingHousehold } from '../domain/phase-rolls.mjs';
 import { phaseTables } from '../domain/winter-phase.mjs';
 import { addHouseholdButton, householdList, householdSkillEditor } from './household-markup.mjs';
-import { checkbox, escape as h, numberField, selectField, tableMarkup, disabledAttribute, hiddenAttribute } from './markup.mjs';
+import { birthYearAttributes, checkbox, disabledAttribute, escape as h, hiddenAttribute, numberField, openAttribute,
+  selectField, tableMarkup } from './markup.mjs';
 
-const scoreRange = 'min="0" max="9007199254740990" step="1"';
+const scoreRange = `min="0" max="${MAX_SCORE_BEFORE_INCREASE}" step="1"`;
 
 export function phaseActivity(recordObj, yearObj, stepStr) {
   switch (stepStr) {
@@ -66,7 +68,9 @@ function noMarksNotice(yearObj) {
 function agingForm(recordObj, yearObj) {
   const age = ageInYear(recordObj.knight?.birthYear, yearObj.year);
   if (age === undefined) {
-    const birthFieldMarkup = numberField({ label:'Birth year', name:'birth', value:'', attributes:birthRange(yearObj.year) });
+    const birthFieldMarkup = numberField({
+      label:'Birth year', name:'birth', attributes:birthYearAttributes({ year:yearObj.year, isRequired:true })
+    });
     return `
       <form class="stack prose-width text-start" data-form="aging-birth-year">
         <div class="prose-width phase-instructions">
@@ -80,8 +84,10 @@ function agingForm(recordObj, yearObj) {
   }
   const hasResult = phaseRollResults(recordObj, yearObj, PHASE_ROLL.Aging).length > 0;
   const extraRollCount = extraAgingRolls(yearObj).length;
-  const instructionsMarkup = includeMarkupIf(!hasResult || extraRollCount,
-    `<div class="prose-width phase-instructions"><p>${h(knightAgeText(age, extraRollCount))}</p></div>`);
+  const instructionsMarkup = includeMarkupIf(!hasResult || extraRollCount > 0, () => `
+      <div class="prose-width phase-instructions">
+        <p>${h(knightAgeText(age, extraRollCount))}</p>
+      </div>`);
   const rollMarkup = rollForm({
     record:recordObj, year:yearObj, group:PHASE_ROLL.Aging, action:'Roll aging',
     hideButton:!isPhaseRollPending(recordObj, yearObj, PHASE_ROLL.Aging),
@@ -94,10 +100,10 @@ function agingForm(recordObj, yearObj) {
 function knightAgeText(age, extraRollCount = 0) {
   if (age === undefined) return 'Enter your knight’s birth year.';
   const showAge = visibleAge(age) !== undefined;
-  if (extraRollCount) return includeMarkupIf(showAge, 'The knight’s age is ' + age + '. ') +
+  if (extraRollCount) return includeMarkupIf(showAge, `The knight’s age is ${age}. `) +
     'Events added ' + extraRollCount + ' extra aging ' + (extraRollCount === 1 ? 'roll.' : 'rolls.');
   if (!showAge) return 'Roll for aging. Attributes might be reduced.';
-  return `The knight’s age is ${age}${age < 35 ? ' · No aging roll is needed.' : ', and attributes might be reduced.'}`;
+  return `The knight’s age is ${age}${age < REGULAR_AGING_AGE ? ' · No aging roll is needed.' : ', and attributes might be reduced.'}`;
 }
 
 export function agingScoreFields(recordObj, yearObj) {
@@ -169,7 +175,7 @@ function familyActivity(recordObj, yearObj) {
 function phaseAccordionSection(titleStr, bodyStr, isOpen = false) {
   return `
     <li>
-      <details${includeMarkupIf(isOpen, ' open')}>
+      <details${openAttribute(isOpen)}>
         <summary><h2>${h(titleStr)}</h2></summary>
         <div class="accordion-body">${bodyStr}</div>
       </details>
@@ -190,48 +196,61 @@ export function marriageRollLabel(statusStr) {
   return statusStr === MARRIAGE_STATUS.Married ? 'Roll pregnancy' : 'Roll Courtesy';
 }
 
+export function marriageFieldsetDisabled({ status:statusStr, forStatus:fieldsetStatusStr, isAvailable = true }) {
+  return statusStr !== fieldsetStatusStr || !isAvailable;
+}
+
+export function marriageVisibility(statusStr, hasResult) {
+  const isMarried = statusStr === MARRIAGE_STATUS.Married;
+  return { hideNotice:!isMarried, hideControls:hasResult, hideHelp:isMarried || hasResult };
+}
+
 function marriageRollButton(recordObj, yearObj, labelStr) {
   const pending = isPhaseRollPending(recordObj, yearObj, PHASE_ROLL.Marriage);
   return `<button class="button" type="submit" id="roll-marriage" form="family-marriage"${disabledAttribute(!pending)}>${h(labelStr)}</button>`;
 }
 
 function marriageForm(recordObj, yearObj, fieldsObj) {
-  const isMarried = fieldsObj.status === MARRIAGE_STATUS.Married;
+  const status = fieldsObj.status === MARRIAGE_STATUS.Married ? MARRIAGE_STATUS.Married : MARRIAGE_STATUS.Unwed;
   const hasResult = phaseRollResults(recordObj, yearObj, PHASE_ROLL.Marriage).length > 0;
-  const spouseDeceased = isSpouseDeceased(recordObj, yearObj);
-  const canGiveBirth = spouseGender(recordObj) === 'Female' && !spouseDeceased;
+  const { hideNotice, hideControls, hideHelp } = marriageVisibility(status, hasResult);
+  const pregnancyStatus = spousePregnancyStatus(recordObj, yearObj);
+  const spouseDeceased = pregnancyStatus === PREGNANCY_STATUS.Deceased;
+  const canGiveBirth = pregnancyStatus === PREGNANCY_STATUS.Available;
   const notice = spouseDeceased ? 'Your spouse is deceased.' : 'There is no pregnancy roll for your spouse.';
   const statusField = selectField({
     label:'Marital status', name:'status', options:Object.values(MARRIAGE_STATUS).map((statusStr) => [statusStr]),
-    selected:fieldsObj.status, isRequired:true
+    selected:status, isRequired:true
   });
   const courtesyField = numberField({
     label:'Courtesy score', name:'courtesy', value:fieldsObj.courtesy, attributes:`${scoreRange} required`
   });
   const birthField = numberField({
     label:spouseBirthLabel(fieldsObj.spouseBirth, yearObj.year), name:'spouseBirth', value:fieldsObj.spouseBirth,
-    attributes:`${birthRange(yearObj.year)}${disabledAttribute(spouseDeceased)}`
+    attributes:`${birthYearAttributes({ year:yearObj.year, isRequired:true })}${disabledAttribute(spouseDeceased)}`
   });
-  const showPregnancyOptions = isMarried && canGiveBirth;
-  const pregnancyNotice = includeMarkupIf(!canGiveBirth, `<p data-marriage-notice${hiddenAttribute(!isMarried)}>${h(notice)}</p>`);
+  const courtesyDisabled = marriageFieldsetDisabled({ status, forStatus:MARRIAGE_STATUS.Unwed });
+  const spouseBirthDisabled = marriageFieldsetDisabled({ status, forStatus:MARRIAGE_STATUS.Married });
+  const pregnancyOptionsDisabled = marriageFieldsetDisabled({ status, forStatus:MARRIAGE_STATUS.Married, isAvailable:canGiveBirth });
+  const pregnancyNotice = includeMarkupIf(!canGiveBirth, `<p data-marriage-notice${hiddenAttribute(hideNotice)}>${h(notice)}</p>`);
   const controls = `
     ${pregnancyNotice}
-    <div class="stack" data-marriage-controls${hiddenAttribute(hasResult)}>
+    <div class="stack" data-marriage-controls${hiddenAttribute(hideControls)}>
       <div class="family-marriage-row">
         ${statusField}
-        <fieldset data-marriage-fields="${MARRIAGE_STATUS.Unwed}"${disabledAttribute(isMarried)}>
+        <fieldset data-marriage-fields="${MARRIAGE_STATUS.Unwed}"${disabledAttribute(courtesyDisabled)}>
           ${courtesyField}
         </fieldset>
-        <fieldset data-marriage-fields="${MARRIAGE_STATUS.Married}"${disabledAttribute(!isMarried)}>
+        <fieldset data-marriage-fields="${MARRIAGE_STATUS.Married}"${disabledAttribute(spouseBirthDisabled)}>
           ${birthField}
         </fieldset>
       </div>
-      <fieldset class="family-marriage-checks wrap" data-marriage-fields="${MARRIAGE_STATUS.Married}"${includeMarkupIf(!canGiveBirth, ' data-pregnancy-unavailable')}${disabledAttribute(!showPregnancyOptions)}>
-        ${checkbox('Gave birth last year', 'birthLastYear', fieldsObj.birthLastYear === 'on')}
-        ${checkbox('Would be the first child', 'firstChild', fieldsObj.firstChild === 'on')}
+      <fieldset class="family-marriage-checks wrap" data-marriage-fields="${MARRIAGE_STATUS.Married}"${includeMarkupIf(!canGiveBirth, ' data-pregnancy-unavailable')}${disabledAttribute(pregnancyOptionsDisabled)}>
+        ${checkbox('Gave birth last year', 'birthLastYear', fieldsObj.birthLastYear === ROLL_FIELD_CHECKED)}
+        ${checkbox('Would be the first child', 'firstChild', fieldsObj.firstChild === ROLL_FIELD_CHECKED)}
       </fieldset>
     </div>
-    <div data-marriage-help${hiddenAttribute(isMarried || hasResult)}>
+    <div data-marriage-help${hiddenAttribute(hideHelp)}>
       <p>On success, tell the GM.</p>
       <p>On failure, may marry a commoner for 10 Glory and a £1d6 dowry.</p>
     </div>`;
@@ -298,7 +317,8 @@ function economyMarkup(recordObj, yearObj) {
   }
   const net = [...cash].map(([unit, amount]) => {
     const value = unit === 'd' ? Math.abs(amount) + 'd' : '£' + Math.abs(amount);
-    return (amount < 0 ? '−' : includeMarkupIf(amount > 0, '+')) + value;
+    const sign = amount < 0 ? '−' : includeMarkupIf(amount > 0, '+');
+    return sign + value;
   });
   const netCashMarkup = includeMarkupIf(net.length, `<p class="muted text-small">Net cash change ${h(net.join(' · '))}</p>`);
   const activityMarkup = current.length ? accordion('This year’s equipment and money', netCashMarkup + changeList(current), '', true)
@@ -328,10 +348,10 @@ function rollForm({ record:recordObj, year:yearObj, group:groupStr, action:actio
   const isRollDisabled = hideButton || disableButton;
   const rollButton = `<button class="button" type="submit"${householdRollAttribute}${disabledAttribute(isRollDisabled)}>${h(actionStr)}</button>`;
   const actions = includeMarkupIf(!formId, `
-    <div class="actions align-stretch" data-roll-actions>
-      ${secondaryAction}
-      ${rollButton}
-    </div>`);
+      <div class="actions align-stretch" data-roll-actions>
+        ${secondaryAction}
+        ${rollButton}
+      </div>`);
   const formIdAttribute = includeMarkupIf(formId, ` id="${h(formId)}"`);
   const resultsMarkup = rollOutput(recordObj, yearObj, groupStr);
   return `
@@ -345,12 +365,8 @@ function rollForm({ record:recordObj, year:yearObj, group:groupStr, action:actio
 
 function accordion(titleStr, bodyStr, nameStr = '', isOpen = false) {
   return `
-    <details class="phase-accordion"${includeMarkupIf(nameStr, ' name="' + h(nameStr) + '"')}${includeMarkupIf(isOpen, ' open')}>
+    <details class="phase-accordion"${includeMarkupIf(nameStr, ` name="${h(nameStr)}"`)}${openAttribute(isOpen)}>
       <summary>${h(titleStr)}</summary>
       <div class="details-body">${bodyStr}</div>
     </details>`;
-}
-
-function birthRange(year) {
-  return 'min="1" max="' + year + '" step="1" required';
 }

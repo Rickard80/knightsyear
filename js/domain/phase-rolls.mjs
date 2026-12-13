@@ -1,5 +1,5 @@
 import { includeMarkupIf } from '../text.mjs';
-import { MARRIAGE_STATUS, PHASE_ROLL } from './campaign-options.mjs';
+import { MARRIAGE_STATUS, MAX_SCORE_BEFORE_INCREASE, PHASE_ROLL, ROLL_FIELD_CHECKED } from './campaign-options.mjs';
 import { abilityRoll, heirScores, rollDie, setHeirScore, setScore, totals, yearRecords } from './playbook.mjs';
 import { ageInYear, agingChangeId, agingRollRows, experienceCheckId, usedExperienceCheck, visibleAge } from './phase-changes.mjs';
 import { householdSkills } from './household-skills.mjs';
@@ -15,6 +15,7 @@ export const rollGroups = {
 export const householdGenders = ['Female', 'Male'];
 const marriageMatchTitle = 'You have a bride! Tell the GM about the match.';
 export const spouseId = 'spouse';
+export const PREGNANCY_STATUS = Object.freeze({ Available:'available', Deceased:'deceased', Unavailable:'unavailable' });
 
 export function spouseGender(recordObj) {
   return recordObj.knight?.spouseGender === 'Male' ? 'Male' : 'Female';
@@ -45,6 +46,11 @@ function spouseDeathYear(recordObj, yearObj, historyArr = marriageHistory(record
 
 export function isSpouseDeceased(recordObj, yearObj) {
   return spouseDeathYear(recordObj, yearObj) !== undefined;
+}
+
+export function spousePregnancyStatus(recordObj, yearObj) {
+  if (isSpouseDeceased(recordObj, yearObj)) return PREGNANCY_STATUS.Deceased;
+  return spouseGender(recordObj) === 'Female' ? PREGNANCY_STATUS.Available : PREGNANCY_STATUS.Unavailable;
 }
 
 function recordedBirth(recordObj, yearObj) {
@@ -91,10 +97,10 @@ export function rollFields(recordObj, yearObj, groupStr) {
   if (fields.spouseBirth === undefined) delete fields.spouseBirth;
   if (saved?.results?.length) return fields;
   const previous = recordObj.years?.[yearObj.year - 1];
-  if (fields.birthLastYear === undefined && recordedBirth(recordObj, previous)) fields.birthLastYear = 'on';
+  if (fields.birthLastYear === undefined && recordedBirth(recordObj, previous)) fields.birthLastYear = ROLL_FIELD_CHECKED;
   const previousFamily = history.find((year) => year.phase?.rolls?.marriage?.fields.status === MARRIAGE_STATUS.Married);
-  if (fields.firstChild === undefined && previousFamily?.phase.rolls.marriage.fields.firstChild === 'on' &&
-      !recordedBirth(recordObj, previousFamily)) fields.firstChild = 'on';
+  if (fields.firstChild === undefined && previousFamily?.phase.rolls.marriage.fields.firstChild === ROLL_FIELD_CHECKED &&
+      !recordedBirth(recordObj, previousFamily)) fields.firstChild = ROLL_FIELD_CHECKED;
   return fields;
 }
 
@@ -167,7 +173,7 @@ export function householdPeople(fieldsObj) {
     const id = key.slice(0, -5);
     return {
       id, name:fieldsObj[key].trim(), birth:fieldsObj[id + ':birth'], gender:fieldsObj[id + ':gender'],
-      married:fieldsObj[id + ':married'] === 'on', squire:fieldsObj[id + ':squire'] === 'on'
+      married:fieldsObj[id + ':married'] === ROLL_FIELD_CHECKED, squire:fieldsObj[id + ':squire'] === ROLL_FIELD_CHECKED
     };
   });
 }
@@ -196,10 +202,12 @@ function rollRows(recordObj, yearObj, groupStr) {
     }));
   }
   if (groupStr === PHASE_ROLL.Marriage) {
-    const values = fields.status === MARRIAGE_STATUS.Married
-      ? [fields.status, ageInYear(fields.spouseBirth, yearObj.year), fields.birthLastYear === 'on', fields.firstChild === 'on']
+    const isMarried = fields.status === MARRIAGE_STATUS.Married;
+    const values = isMarried
+      ? [fields.status, ageInYear(fields.spouseBirth, yearObj.year), fields.birthLastYear === ROLL_FIELD_CHECKED,
+        fields.firstChild === ROLL_FIELD_CHECKED]
       : [fields.status, fields.courtesy];
-    if (fields.status === MARRIAGE_STATUS.Married && (spouseGender(recordObj) === 'Male' || isSpouseDeceased(recordObj, yearObj)) &&
+    if (isMarried && spousePregnancyStatus(recordObj, yearObj) !== PREGNANCY_STATUS.Available &&
         savedResults(yearObj, groupStr).get(PHASE_ROLL.Marriage)?.signature !== JSON.stringify(values)) return [];
     return [{ id:PHASE_ROLL.Marriage, values }];
   }
@@ -271,7 +279,7 @@ export function hasPendingPhaseRoll(recordObj, yearObj, stepStr) {
 export function canRollExperience(recordObj, yearObj) {
   const saved = savedResults(yearObj, PHASE_ROLL.Experience);
   return rollRows(recordObj, yearObj, PHASE_ROLL.Experience).some(({ id, values:[value] }) =>
-    !saved.has(id) && whole(value, 0, Number.MAX_SAFE_INTEGER - 1));
+    !saved.has(id) && whole(value, 0, MAX_SCORE_BEFORE_INCREASE));
 }
 
 export function isPhaseRollPending(recordObj, yearObj, groupStr) {
@@ -336,7 +344,7 @@ function whole(value, min, max) {
 }
 
 function score(value, labelStr) {
-  if (!whole(value, 0, Number.MAX_SAFE_INTEGER - 1)) throw new Error('Enter a non-negative whole number for ' + labelStr + '.');
+  if (!whole(value, 0, MAX_SCORE_BEFORE_INCREASE)) throw new Error('Enter a non-negative whole number for ' + labelStr + '.');
   return Number(value);
 }
 
@@ -348,7 +356,7 @@ const procedures = {
       const succeeds = face === 20 || face > current;
       return {
         title:succeeds ? 'Success · Improves to ' + (current + 1) : 'No improvement',
-        detail:'d20 rolled ' + face + ' against ' + current + includeMarkupIf(face === 20, ' · Natural 20'),
+        detail:`d20 rolled ${face} against ${current}${includeMarkupIf(face === 20, ' · Natural 20')}`,
         tone:includeMarkupIf(succeeds, 'success'), score:current, increase:Number(succeeds)
       };
     };
@@ -369,7 +377,7 @@ const procedures = {
       return {
         title:losses.size ? [...losses].map(([attribute, amount]) => attribute + ' −' + amount).join(', ') : 'No attribute loss',
         detail:'2d6 rolled ' + first + ' + ' + second + ' = ' + total +
-          includeMarkupIf(faces.length, ' · Attribute dice ' + faces.join(', ')),
+          includeMarkupIf(faces.length, ` · Attribute dice ${faces.join(', ')}`),
         tone:includeMarkupIf(losses.size, 'loss'), losses:Object.fromEntries(losses)
       };
     };
@@ -388,7 +396,7 @@ const procedures = {
       const hasBirth = isWomenColumn && first >= 14;
       return {
         title:died ? 'Dies' : hasBirth ? 'Survives with a birth' : 'Survives',
-        detail:rollAgePrefix(age) + 'd20 rolled ' + first + includeMarkupIf(needsSecond, ', then ' + second) +
+        detail:rollAgePrefix(age) + 'd20 rolled ' + first + includeMarkupIf(needsSecond, `, then ${second}`) +
           includeMarkupIf(person.squire && age >= 21, ' · Tell the GM the squire is 21 or older.'),
         died, tone:died ? 'loss' : 'success'
       };
@@ -443,19 +451,19 @@ function validPerson({ name, birth, gender }, year) {
 }
 
 function rollAgePrefix(age) {
-  return includeMarkupIf(visibleAge(age) !== undefined, 'Age ' + age + ' · ');
+  return includeMarkupIf(visibleAge(age) !== undefined, `Age ${age} · `);
 }
 
 function pregnancy({ age, birthLastYear:isBirthLastYear, firstChild:isFirstChild, roll:rollDieFn }) {
   const modifier = Math.max(0, age - 30) + (isBirthLastYear ? 10 : 0);
   const first = rollDieFn(20);
   const total = first - modifier;
-  const detail = rollAgePrefix(age) + 'Pregnancy d20 rolled ' + first + includeMarkupIf(modifier, ' − ' + modifier + ' = ' + total);
+  const detail = rollAgePrefix(age) + 'Pregnancy d20 rolled ' + first + includeMarkupIf(modifier, ` − ${modifier} = ${total}`);
   if (total < 8) return { title:'No birth this year', detail };
   const second = rollDieFn(20);
   const circumstance = second + (isFirstChild ? 1 : 0);
   const report = circumstance < 3 || circumstance > 18 || circumstance <= age - 30;
-  const dice = '1d20 = ' + second + includeMarkupIf(isFirstChild, ' + 1 = ' + circumstance);
+  const dice = `1d20 = ${second}${includeMarkupIf(isFirstChild, ` + 1 = ${circumstance}`)}`;
   return {
     title:'Birth', tone:'success', hasBirth:true,
     detail:detail + ' · ' + specialCircumstanceDetail(dice, report)

@@ -1,3 +1,4 @@
+import { includeMarkupIf } from '../text.mjs';
 import { KNIGHT_STATUS } from './campaign-options.mjs';
 
 export const ROLL_MODIFIER = Object.freeze({
@@ -13,6 +14,11 @@ export const STATUS_BONUSES = Object.freeze({
 export const LOVE_BONUSES = Object.freeze({ None:0, Love:2, MutualLove:4 });
 export const PLUNDER_BONUS_PER_TRAIT = 1;
 export const TILT_SUCCESS_BONUS = 3;
+
+export function signedRollModifier(modifier) {
+  if (modifier < 0) return `−${Math.abs(modifier)}`;
+  return includeMarkupIf(modifier > 0, `+${modifier}`);
+}
 
 export function describeModifier(modifierStr) {
   const statusBonuses = STATUS_BONUSES[modifierStr];

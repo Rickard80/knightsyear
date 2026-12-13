@@ -15,6 +15,22 @@ export function disabledAttribute(isDisabled) {
   return includeMarkupIf(isDisabled, ' disabled');
 }
 
+export function checkedAttribute(isChecked) {
+  return includeMarkupIf(isChecked, ' checked');
+}
+
+export function openAttribute(isOpen) {
+  return includeMarkupIf(isOpen, ' open');
+}
+
+export function requiredAttribute(isRequired) {
+  return includeMarkupIf(isRequired, ' required');
+}
+
+export function birthYearAttributes({ year, isRequired = false }) {
+  return `min="1"${includeMarkupIf(year, ` max="${escape(year)}"`)} step="1"${requiredAttribute(isRequired)}`;
+}
+
 export function tableMarkup(tableObj) {
   const captionMarkup = `<caption>${escape(tableObj.title)}</caption>`;
   const headingsMarkup = tableObj.headings.map((heading) => `<th scope="col">${escape(heading)}</th>`).join('');
@@ -45,18 +61,17 @@ export const numberField = ({ label:labelStr, name:nameStr, value, attributes:at
 
 export function selectField({ label:labelStr, name:nameStr, options:optionsArr, selected:selectedStr, isRequired = false }) {
   const choices = optionsArr.map(([valueStr, textStr]) => option(valueStr, selectedStr, textStr)).join('');
-  const required = includeMarkupIf(isRequired, ' required');
   return `
     <label class="field">
       <span>${escape(labelStr)}</span>
-      <select name="${escape(nameStr)}"${required}>${choices}</select>
+      <select name="${escape(nameStr)}"${requiredAttribute(isRequired)}>${choices}</select>
     </label>`;
 }
 
 export function checkbox(labelStr, nameStr, checked) {
   return `
     <label class="tick">
-      <input type="checkbox" name="${escape(nameStr)}"${includeMarkupIf(checked, ' checked')}>
+      <input type="checkbox" name="${escape(nameStr)}"${checkedAttribute(checked)}>
       <span>${escape(labelStr)}</span>
     </label>`;
 }
@@ -98,7 +113,8 @@ export function folioOrnament(idStr, variantStr = '') {
 }
 
 export function ornamentMarkup(motifStr, variantStr = '', accentStr = '') {
-  return `<span class="folio-ornament${includeMarkupIf(variantStr === 'mini', ' mini')}" data-motif="${escape(motifStr)}" aria-hidden="true">${includeMarkupIf(accentStr, `<span class="folio-seal" data-motif="${escape(accentStr)}"></span>`)}</span>`;
+  const sealMarkup = includeMarkupIf(accentStr, `<span class="folio-seal" data-motif="${escape(accentStr)}"></span>`);
+  return `<span class="folio-ornament${includeMarkupIf(variantStr === 'mini', ' mini')}" data-motif="${escape(motifStr)}" aria-hidden="true">${sealMarkup}</span>`;
 }
 
 const pageMotifs = Object.freeze({
@@ -114,9 +130,10 @@ export const yearCoverMarkup = (optionsObj) => coverMarkup({ ...optionsObj, year
 export function coverMarkup({ title: titleStr, page: pageStr, motif: motifStr, table: tableStr,
   label: labelStr = '', kickerMarkup: kickerStr, headingId: idStr = '', year, yearOnly = false }) {
   const artwork = tableStr ? tableArtwork(tableStr) : motifStr || pageMotifs[pageStr];
-  const label = yearOnly ? includeMarkupIf(year != null, switchYearLink(year)) : escape(labelStr);
+  const yearLinkMarkup = includeMarkupIf(yearOnly && year != null, () => switchYearLink(year));
+  const label = yearOnly ? yearLinkMarkup : escape(labelStr);
   const kicker = kickerStr ?? includeMarkupIf(label, `<p class="kicker">${label}</p>`);
-  const heading = `<h1${includeMarkupIf(idStr, ' id="' + escape(idStr) + '"')} tabindex="-1">${escape(titleStr)}</h1>`;
+  const heading = `<h1${includeMarkupIf(idStr, ` id="${escape(idStr)}"`)} tabindex="-1">${escape(titleStr)}</h1>`;
   const cover = `<page-cover data-ornaments="${escape(artwork)}">${kicker}${includeMarkupIf(!yearOnly, heading)}</page-cover>`;
   return yearOnly ? `<header class="year-cover-heading">${cover}${heading}</header>` : cover;
 }

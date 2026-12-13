@@ -1,7 +1,7 @@
 import { includeMarkupIf } from '../text.mjs';
 import { yearIsFinished } from '../domain/playbook.mjs';
 import { EVENT_STEP, stepById } from '../domain/winter-phase.mjs';
-import { button, yearCoverMarkup, escape as h, folioOrnament } from './markup.mjs';
+import { button, yearCoverMarkup, escape as h, folioOrnament, openAttribute } from './markup.mjs';
 import { discordMessages } from './discord-messages.mjs';
 import { eventResultMarkup, eventTitle } from './event-result.mjs';
 import { phaseEntryForm } from './phase-views.mjs';
@@ -10,7 +10,7 @@ export function chapterHistory(yearObj) {
   const [currentGroup, currentChapter] = yearObj.cursor;
   const links = yearObj.groups.flatMap((group, groupIndex) => group.chapters.map((chapter, chapterIndex) => {
     if (!chapter.resolved || (groupIndex === currentGroup && chapterIndex === currentChapter)) return '';
-    const stage = includeMarkupIf(chapter.step, () => ' · ' + h(chapter.step.replaceAll('-', ' ')));
+    const stage = includeMarkupIf(chapter.step, () => ` · ${h(chapter.step.replaceAll('-', ' '))}`);
     return `
       <li>
         <button class="text-button" type="button" data-group="${groupIndex}" data-chapter="${chapterIndex}">${h(eventTitle(chapter))}${stage}</button>
@@ -71,7 +71,7 @@ export function yearRecap(recordObj, yearObj) {
     if (messages.length === 1) return discordMessage(message, index, 'Discord Recap');
     const label = 'Message ' + (index + 1) + ' of ' + messages.length;
     return `
-      <details class="phase-accordion" name="discord-messages"${includeMarkupIf(index === 0, ' open')}>
+      <details class="phase-accordion" name="discord-messages"${openAttribute(index === 0)}>
         <summary>${label}</summary>
         ${discordMessage(message, index, label)}
       </details>`;

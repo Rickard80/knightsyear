@@ -1,11 +1,12 @@
 import { includeMarkupIf } from '../text.mjs';
 import { KNIGHT_STATUS } from '../domain/campaign-options.mjs';
 import { CHAPTER_ACTION } from '../controllers/chapter-action-names.mjs';
-import { LOVE_BONUSES, PLUNDER_BONUS_PER_TRAIT, ROLL_MODIFIER, STATUS_BONUSES } from '../domain/roll-modifiers.mjs';
+import { LOVE_BONUSES, PLUNDER_BONUS_PER_TRAIT, ROLL_MODIFIER, signedRollModifier, STATUS_BONUSES } from '../domain/roll-modifiers.mjs';
 import { ability, abilityKind, tables } from '../domain/tables.mjs';
 import { abilityRoll, appearanceModifier, describeEffect, outcomeRolls, outcomeText, preview, rollChallenge, statusModifier, stepFor, withOutcomeDice } from '../domain/playbook.mjs';
-import { eventResultMarkup, eventRollText, eventTitle, outcomeRollText, rollNotice } from '../views/event-result.mjs';
-import { button, coverMarkup, disabledAttribute, escape as h, hiddenAttribute, numberField, option, selectField, switchYearLink, tableLabel, tableLink } from '../views/markup.mjs';
+import { eventResultMarkup, eventRollText, eventTitle, outcomeRollText, resultListMarkup, rollNotice } from '../views/event-result.mjs';
+import { button, checkedAttribute, coverMarkup, disabledAttribute, escape as h, numberField, openAttribute, option,
+  requiredAttribute, selectField, switchYearLink, tableLabel, tableLink } from '../views/markup.mjs';
 import { trace } from '../platform/trace.mjs';
 import { diceControlsMarkup, diceFields, rollText, tableDiceMarkup } from './dice-entry.mjs';
 
@@ -62,7 +63,7 @@ export class BookChapter extends HTMLElement {
     const { chapter, year } = this.model;
     const table = tables[chapter.id];
     const tableId = table.sourceId || chapter.id;
-    const yearLink = includeMarkupIf(year != null, switchYearLink(year, 'Year ' + year));
+    const yearLink = includeMarkupIf(year != null, () => switchYearLink(year, 'Year ' + year));
     const reference = includeMarkupIf(!table.retired || table.sourceId, () => tableLink(tableId, tableLabel(tableId)));
     const kickerMarkup = `<p class="kicker">${[reference, yearLink].filter(Boolean).join(' · ')}</p>`;
     return coverMarkup({ title:titleStr, table:chapter.id, kickerMarkup });
@@ -77,8 +78,7 @@ export class BookChapter extends HTMLElement {
     const isAlternative = this.alternative || (!this.editing && chapter.resolved?.submission.alternative);
     const original = stepFor(chapter, undefined, isAlternative);
     const savedVariant = snapshot?.variant || chapter.resolved?.submission.variant || knight[original.field];
-    const variant = includeMarkupIf(original.type === 'context', () =>
-      Object.hasOwn(original.variants, savedVariant) ? savedVariant : Object.keys(original.variants)[0]);
+    const variant = includeMarkupIf(original.type === 'context', () => savedOptionOrFirst(Object.keys(original.variants), savedVariant));
     const step = stepFor(chapter, variant, isAlternative);
     return this.entryMarkup({ original, step, variant, snapshot });
   }
@@ -104,10 +104,10 @@ export class BookChapter extends HTMLElement {
     }));
     const cancelChange = includeMarkupIf(this.editing, `<div class="actions">${button('Cancel change', CHAPTER_ACTION.Cancel, secondary)}</div>`);
     const notes = includeMarkupIf(table.note, `
-      <details>
-        <summary>Table notes</summary>
-        <div class="details-body">${h(table.note)}</div>
-      </details>`);
+        <details>
+          <summary>Table notes</summary>
+          <div class="details-body">${h(table.note)}</div>
+        </details>`);
     const controlsMarkup = this.controls(stepObj, snapshotObj);
     return `
       <form class="stack" data-form="action" data-variant="${h(variantStr)}">
@@ -128,7 +128,7 @@ export class BookChapter extends HTMLElement {
     if (usesAbilityDice) return instructions + this.abilityFields(stepObj, snapshotObj, submit);
     if (stepObj.type === 'opposed') return instructions + this.challengeFields(snapshotObj?.challenge);
     const choiceMarkup = this.choiceFields(stepObj, snapshotObj);
-    const useDiceMarkup = includeMarkupIf(this.alternative, button('Use dice instead', CHAPTER_ACTION.Normal, secondary));
+    const useDiceMarkup = includeMarkupIf(this.alternative, () => button('Use dice instead', CHAPTER_ACTION.Normal, secondary));
     return `
       ${instructions}
       ${choiceMarkup}
@@ -141,10 +141,10 @@ export class BookChapter extends HTMLElement {
   challengeFields(previousObj) {
     const { terms, wager, modifier = 0 } = this.model.challenge || {};
     const name = previousObj?.name || '';
-    const signedModifier = modifier < 0 ? '−' + Math.abs(modifier) : '+' + modifier;
+    const signedModifier = signedRollModifier(modifier);
     const termsMarkup = includeMarkupIf(terms, `<p><strong>Terms</strong> ${h(terms)}</p>`);
     const wagerMarkup = includeMarkupIf(wager, `<p><strong>Wager</strong> ${h(wager)}</p>`);
-    const modifierMarkup = includeMarkupIf(modifier, `<p class="muted text-small no-margin">Opponent’s skill modifier ${h(signedModifier)}</p>`);
+    const modifierMarkup = includeMarkupIf(signedModifier, `<p class="muted text-small no-margin">Opponent’s skill modifier ${h(signedModifier)}</p>`);
     const weaponMarkup = `
       <label class="field">
         <span>Knight’s weapon skill</span>
@@ -203,17 +203,18 @@ export class BookChapter extends HTMLElement {
     const diceMarkup = tableDiceMarkup({
       die:stepObj.die, count:stepObj.count, prefix:'face', values:snapshotObj?.faces, bonus, submit:submitMarkup, isDebugMode
     });
-    const alternativeMarkup = includeMarkupIf(stepObj.alternative,
-      `<div class="actions">${button(gmChoiceLabel, CHAPTER_ACTION.Alternative, secondary)}</div>`);
+    const alternativeMarkup = includeMarkupIf(stepObj.alternative, `<div class="actions">${button(gmChoiceLabel, CHAPTER_ACTION.Alternative, secondary)}</div>`);
     return setupMarkup + diceMarkup + alternativeMarkup;
   }
 
   choiceFields(stepObj, snapshotObj) {
     const { rows } = stepObj;
-    const saved = snapshotObj?.key;
-    const selected = rows.some(([key]) => key === saved) ? saved : rows[0][0];
+    const keys = rows.map(([keyStr]) => keyStr);
+    const selected = savedOptionOrFirst(keys, snapshotObj?.key);
     const showTable = stepObj.type === 'choice' && rows.length > 1;
-    const control = rows.length === 1 ? `<input type="hidden" name="choice" value="${h(selected)}">` : choiceControl(rows, selected, 'Choice');
+    const control = rows.length === 1
+      ? `<input type="hidden" name="choice" value="${h(selected)}">`
+      : selectField({ label:'Choice', name:'choice', options:keys.map((keyStr) => [keyStr]), selected, isRequired:true });
     return control + includeMarkupIf(showTable, () => choicePreview(rows));
   }
 
@@ -357,8 +358,7 @@ export class BookChapter extends HTMLElement {
     const value = card.querySelector('[data-score]')?.valueAsNumber;
     const field = card.form.querySelector('[data-roll-hint="' + index + '"]');
     const canPreview = name && Number.isInteger(die) && die >= 1 && die <= 20 && Number.isInteger(value) && Number.isInteger(modifier);
-    field.textContent = includeMarkupIf(canPreview,
-      () => 'Target ' + (value + modifier) + ' · ' + abilityRoll(value, modifier, die).outcome);
+    field.textContent = includeMarkupIf(canPreview, () => `Target ${value + modifier} · ${abilityRoll(value, modifier, die).outcome}`);
   }
 
   onClick(eventObj) {
@@ -560,10 +560,7 @@ export class BookChapter extends HTMLElement {
     const preview = includeMarkupIf(text !== 'Gamemaster ruling recorded.', `<p class="notice event-outcome">${h(text)}</p>`);
     const criticalAwards = this.model.chapter.context.noGlory ? [] :
       resultObj.entry.effects.filter(({ criticalAbility }) => criticalAbility);
-    const awardsMarkup = includeMarkupIf(criticalAwards.length, () => {
-      const itemsMarkup = criticalAwards.map((effect) => `<li>${h(describeEffect(effect))}</li>`).join('');
-      return `<ul class="result-list">${itemsMarkup}</ul>`;
-    });
+    const awardsMarkup = resultListMarkup(criticalAwards.map(describeEffect));
     const needsRuling = resultObj.entry.ruling || stepObj.type === 'manual';
     this.candidate = resultObj;
     const consequenceRegion = this.querySelector('[data-consequence]');
@@ -602,7 +599,8 @@ export class BookChapter extends HTMLElement {
   affectedScoreFields(entryObj, previousObj) {
     const fixed = this.missingAffectedScores(entryObj).map((name) =>
       numberField({ label:name + ' before this result', name:'affected:' + name, value:'', attributes:'min="0" max="9007199254740991"' })).join('');
-    const named = includeMarkupIf(entryObj.currentScoreMax !== undefined, () => `<div data-named-effect-score>${this.namedEffectScore(entryObj, previousObj?.effectName)}</div>`);
+    const named = includeMarkupIf(entryObj.currentScoreMax !== undefined,
+      () => `<div data-named-effect-score>${this.namedEffectScore(entryObj, previousObj?.effectName)}</div>`);
     return includeMarkupIf(fixed, `<fieldset class="stack"><legend>Current ability scores</legend>${fixed}</fieldset>`) + named;
   }
 
@@ -630,19 +628,7 @@ export class BookChapter extends HTMLElement {
         <span>Gamemaster ruling</span>
         <textarea name="note" required maxlength="3000" placeholder="Record what happens and any changes.">${h(previousObj?.note)}</textarea>
       </label>`;
-    const followupMarkup = includeMarkupIf(entryObj.outsideRows, () => {
-      const endBranchMarkup = option('', previousObj?.followup || '', 'End this branch');
-      const optionsMarkup = Object.values(tables).filter((table) => !table.helper)
-        .map((table) => option(table.id, previousObj?.followup, table.title)).join('');
-      return `
-        <label class="field">
-          <span>GM follow-up table</span>
-          <select name="followup">
-            ${endBranchMarkup}
-            ${optionsMarkup}
-          </select>
-        </label>`;
-    });
+    const followupMarkup = includeMarkupIf(entryObj.outsideRows, () => gmFollowupField(previousObj?.followup));
     const kindOptionsMarkup = kinds.map((kind) => option(kind, previousObj?.extra?.kind || '', kind || 'No extra change')).join('');
     const amountMarkup = numberField({ label:'Amount or score change', name:'extraAmount', value:previousObj?.extra?.amount ?? '' });
     const extraScoreMarkup = this.extraScoreField(previousObj?.extra?.kind, previousObj?.extra?.label);
@@ -695,6 +681,17 @@ export class BookChapter extends HTMLElement {
 }
 customElements.define('book-chapter', BookChapter);
 
+function savedOptionOrFirst(valuesArr, savedValueStr) {
+  return valuesArr.includes(savedValueStr) ? savedValueStr : valuesArr[0];
+}
+
+function gmFollowupField(selectedStr = '') {
+  const tableOptions = Object.values(tables).filter((table) => !table.helper).map(({ id, title }) => [id, title]);
+  return selectField({
+    label:'GM follow-up table', name:'followup', options:[['', 'End this branch'], ...tableOptions], selected:selectedStr || ''
+  });
+}
+
 function rollOptions(sourceObj) {
   if (!(sourceObj instanceof FormData)) return sourceObj || {};
   return { beneficiaryStatus:sourceObj.get('beneficiaryStatus'), bliss:Number(sourceObj.get('bliss')), plunder:sourceObj.getAll('plunder') };
@@ -739,27 +736,12 @@ function entrySubmit(stepObj, isDebugMode) {
   return `<button class="button${includeMarkupIf(!isChoice, ' secondary')}" data-submit-roll type="submit"${disabledAttribute(!isChoice && !isDebugMode)}>${h(actionLabel(stepObj))}</button>`;
 }
 
-function choiceControl(rowsArr, selectedStr, headingStr) {
-  const optionsMarkup = rowsArr.map(([label]) => option(label, selectedStr)).join('');
-  return `
-    <label class="field">
-      <span>${h(headingStr)}</span>
-      <select name="choice" required>${optionsMarkup}</select>
-    </label>`;
-}
-
 function modifierFields({ step:stepObj, chapter:chapterObj, knight:knightObj, snapshot:snapshotObj, bonus }) {
   const statusBonuses = STATUS_BONUSES[stepObj.modifier];
   if (chapterObj.context.beneficiary && statusBonuses) {
     const choices = Object.entries(statusBonuses).map(([statusStr, bonus]) => [statusStr, `${statusStr} +${bonus}`]);
-    const saved = snapshotObj?.beneficiaryStatus;
-    const selected = choices.some(([value]) => value === saved) ? saved : choices[0][0];
-    const optionsMarkup = choices.map(([value, label]) => option(value, selected, label)).join('');
-    return `
-      <label class="field">
-        <span>Heir’s status</span>
-        <select name="beneficiaryStatus" required>${optionsMarkup}</select>
-      </label>`;
+    const selected = savedOptionOrFirst(Object.keys(statusBonuses), snapshotObj?.beneficiaryStatus);
+    return selectField({ label:'Heir’s status', name:'beneficiaryStatus', options:choices, selected, isRequired:true });
   }
   if (statusBonuses) {
     const source = stepObj.modifier === ROLL_MODIFIER.Questing ? (knightObj.roundTable ? KNIGHT_STATUS.RoundTable : 'Quest bonus') : knightObj.status;
@@ -770,26 +752,21 @@ function modifierFields({ step:stepObj, chapter:chapterObj, knight:knightObj, sn
       [LOVE_BONUSES.None, 'No Love bonus'],
       [LOVE_BONUSES.Love, `Love +${LOVE_BONUSES.Love}`],
       [LOVE_BONUSES.MutualLove, `Mutual Love +${LOVE_BONUSES.MutualLove}`]
-    ];
+    ].map(([value, labelStr]) => [String(value), labelStr]);
     const selected = String(snapshotObj?.bliss || 0);
-    const optionsMarkup = choices.map(([value, label]) => option(String(value), selected, label)).join('');
-    return `
-      <label class="field">
-        <span>Love modifier</span>
-        <select name="bliss">${optionsMarkup}</select>
-      </label>`;
+    return selectField({ label:'Love modifier', name:'bliss', options:choices, selected });
   }
   if (stepObj.modifier === ROLL_MODIFIER.Plunder) {
     const isOpen = snapshotObj?.plunder?.length || chapterObj.context.instruction?.includes('Plunder');
     const optionsMarkup = stepObj.plunder.map((name) =>
       `
         <label class="tick">
-          <input type="checkbox" name="plunder" value="${h(name)}"${includeMarkupIf(snapshotObj?.plunder?.includes(name), ' checked')}>
+          <input type="checkbox" name="plunder" value="${h(name)}"${checkedAttribute(snapshotObj?.plunder?.includes(name))}>
           <span>+${PLUNDER_BONUS_PER_TRAIT} and an experience check in ${h(name)}</span>
         </label>`
     ).join('');
     return `
-      <details${includeMarkupIf(isOpen, ' open')}>
+      <details${openAttribute(isOpen)}>
         <summary>Plunder modifiers</summary>
         <div class="details-body">${optionsMarkup}</div>
       </details>`;
@@ -801,7 +778,7 @@ function awardFields(checksArr, previousObj) {
   if (!checksArr.length) return '';
   const slots = checksArr.flatMap(({ name, count, kind, condition, options }) => Array.from({ length:count }, (_, index) => ({
     name, condition, options,
-    label:(name || kind || (options ? 'Ability to check' : 'Affected ability')) + includeMarkupIf(count > 1, ' ' + (index + 1) + ' of ' + count)
+    label:(name || kind || (options ? 'Ability to check' : 'Affected ability')) + includeMarkupIf(count > 1, ` ${index + 1} of ${count}`)
   })));
   const fieldsMarkup = slots.map(({ name, condition, label, options }, index) => {
     const saved = previousObj?.awardFields?.[index];
@@ -817,14 +794,14 @@ function awardFields(checksArr, previousObj) {
       const isChecked = (saved ?? includeMarkupIf(!condition, name)) === name;
       return `
         <label class="tick check-row">
-          <span><input type="checkbox" name="award${index}" value="${h(name)}" ${includeMarkupIf(isChecked, 'checked')}> ${h(label)}</span>
+          <span><input type="checkbox" name="award${index}" value="${h(name)}"${checkedAttribute(isChecked)}> ${h(label)}</span>
           ${conditionMarkup}
         </label>`;
     }
     return `
       <label class="field check-row">
         <span>${h(label)}</span>
-        <input name="award${index}" list="known-abilities" maxlength="90" value="${h(saved || '')}" placeholder="Ability name"${includeMarkupIf(!condition, ' required')}>
+        <input name="award${index}" list="known-abilities" maxlength="90" value="${h(saved || '')}" placeholder="Ability name"${requiredAttribute(!condition)}>
         ${conditionMarkup}
       </label>`;
   }).join('');
@@ -834,7 +811,7 @@ function awardFields(checksArr, previousObj) {
 function candidateSelect(choicesArr, current, isSample) {
   if (!choicesArr || choicesArr.length < 2) return '';
   const optionsMarkup = choicesArr.map(({ key, entry, index }, choice) => {
-    const rollLabel = includeMarkupIf(isSample, 'Roll ' + (index + 1) + ' · ');
+    const rollLabel = includeMarkupIf(isSample, `Roll ${index + 1} · `);
     return option(String(choice), String(current), rollLabel + key + ' · ' + outcomeText(entry));
   }).join('');
   return `
@@ -846,10 +823,10 @@ function candidateSelect(choicesArr, current, isSample) {
 
 function effectFields(entryObj, previousObj, scoreFieldsStr) {
   const nameField = includeMarkupIf(entryObj.nameEffect, () => `
-    <label class="field">
-      <span>Affected ${h(entryObj.nameEffect.toLowerCase())}</span>
-      <input name="effectName" list="known-abilities" required maxlength="90" value="${h(previousObj?.effectName)}">
-    </label>`);
+      <label class="field">
+        <span>Affected ${h(entryObj.nameEffect.toLowerCase())}</span>
+        <input name="effectName" list="known-abilities" required maxlength="90" value="${h(previousObj?.effectName)}">
+      </label>`);
   return nameField + scoreFieldsStr;
 }
 

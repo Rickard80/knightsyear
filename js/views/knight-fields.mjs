@@ -1,13 +1,13 @@
 import { includeMarkupIf } from '../text.mjs';
-import { button, escape as h, numberField, option } from './markup.mjs';
+import { birthYearAttributes, button, checkedAttribute, escape as h, numberField, option } from './markup.mjs';
 
 export function identityFields(knightObj, birthYearMax) {
-  const birthYear = includeMarkupIf(birthYearMax, () => numberField({
-    label:'Birth year', name:'birthYear', value:knightObj.birthYear, attributes:`min="1" max="${birthYearMax}" step="1"`
+  const birthYearMarkup = includeMarkupIf(birthYearMax, () => numberField({
+    label:'Birth year', name:'birthYear', value:knightObj.birthYear, attributes:birthYearAttributes({ year:birthYearMax })
   }));
   const titleOptionsMarkup = ['Sir','Lady'].map((name) => option(name, knightObj.title)).join('');
   return `
-    <div class="form-pair${includeMarkupIf(birthYear, ' knight-identity-row')}">
+    <div class="form-pair${includeMarkupIf(birthYearMax, ' knight-identity-row')}">
       <label class="field">
         <span>Title</span>
         <select name="title">${titleOptionsMarkup}</select>
@@ -16,7 +16,7 @@ export function identityFields(knightObj, birthYearMax) {
         <span>First name</span>
         <input name="firstName" maxlength="60" pattern=".*\\S.*" required value="${h(knightObj.firstName)}" placeholder="e.g. Gawain">
       </label>
-      ${birthYear}
+      ${birthYearMarkup}
     </div>`;
 }
 
@@ -29,7 +29,7 @@ export function statusFields(statusStr, legendStr = '') {
   const optionsMarkup = statuses.map(([value, text]) =>
     `
       <label class="option">
-        <input type="radio" name="status" value="${value}"${includeMarkupIf(value === statusStr, ' checked')}>
+        <input type="radio" name="status" value="${value}"${checkedAttribute(value === statusStr)}>
         <span class="option-text">${value}<small>${text}</small></span>
       </label>`
   ).join('');

@@ -1,4 +1,5 @@
 import { includeMarkupIf } from '../text.mjs';
+import { REGULAR_AGING_AGE } from './campaign-options.mjs';
 import { extraAgingRoll, tables } from './tables.mjs';
 
 export function experienceCheckId({ label, beneficiary }) {
@@ -39,7 +40,7 @@ export function visibleAge(age) {
 export function agingRollRows(recordObj, yearObj) {
   const age = ageInYear(recordObj.knight?.birthYear, yearObj.year);
   if (age === undefined) return [];
-  const regular = age >= 35 ? [{ id:'age', values:[true] }] : [];
+  const regular = age >= REGULAR_AGING_AGE ? [{ id:'age', values:[true] }] : [];
   const extra = extraAgingRolls(yearObj).map(({ id, table }) => ({ id, name:'Extra roll · ' + table, values:[true] }));
   return [...regular, ...extra];
 }
@@ -51,8 +52,8 @@ export function extraAgingRolls(yearObj) {
 }
 
 export function agingChangeId(year, rollIdStr, labelStr) {
-  const roll = includeMarkupIf(rollIdStr !== 'age', rollIdStr + ':');
-  return 'aging:' + year + ':' + roll + labelStr;
+  const roll = includeMarkupIf(rollIdStr !== 'age', `${rollIdStr}:`);
+  return `aging:${year}:${roll}${labelStr}`;
 }
 
 export function agingChanges(recordObj, yearObj) {

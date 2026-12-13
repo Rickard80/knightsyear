@@ -1,8 +1,9 @@
 import { includeMarkupIf } from '../text.mjs';
+import { MAX_SCORE_BEFORE_INCREASE } from '../domain/campaign-options.mjs';
 import { householdSkills } from '../domain/household-skills.mjs';
 import { ageInYear, visibleAge } from '../domain/phase-changes.mjs';
 import { householdFields, householdGenders, householdPeople, spouseId } from '../domain/phase-rolls.mjs';
-import { checkbox, escape as h, numberField, selectField } from './markup.mjs';
+import { birthYearAttributes, checkbox, escape as h, numberField, openAttribute, requiredAttribute, selectField } from './markup.mjs';
 
 export const addHouseholdButton = `<button type="button" class="button secondary" data-household-add>Add household member</button>`;
 export const emptyHousehold = `<p class="muted text-small" data-household-empty>No household members entered.</p>`;
@@ -17,8 +18,10 @@ export function householdList(recordObj, yearObj, isSheet = false) {
 
 export function personSummary({ id, name, birth, gender }, year) {
   const age = visibleAge(ageInYear(birth, year));
-  const relationship = includeMarkupIf(id === spouseId, 'Spouse');
-  const shownName = relationship ? includeMarkupIf(name !== relationship, name) : name || 'New household member';
+  const isSpouse = id === spouseId;
+  const relationship = includeMarkupIf(isSpouse, 'Spouse');
+  const fallbackName = includeMarkupIf(!isSpouse, 'New household member');
+  const shownName = name === relationship ? fallbackName : name || fallbackName;
   const ageLabel = includeMarkupIf(age !== undefined, `age ${age}`);
   return [relationship, shownName, gender?.toLowerCase(), ageLabel].filter(Boolean).join(' · ');
 }
@@ -26,29 +29,29 @@ export function personSummary({ id, name, birth, gender }, year) {
 export function personMarkup({ person:personObj, year, isOpen = false, isSheet = false, skills:skillsArr = [] }) {
   const { id, name, birth, gender, married, squire } = personObj;
   const isSpouse = id === spouseId;
-  const required = includeMarkupIf(!isSpouse, ' required');
-  const birthAttributes = 'min="1" step="1"' + required + includeMarkupIf(year, ' max="' + year + '"');
-  const survivalOptions = includeMarkupIf(!isSheet, `
-    ${checkbox('Married woman (employee)', `${id}:married`, married)}
-    ${checkbox('Squire', `${id}:squire`, squire)}`);
+  const survivalOptions = includeMarkupIf(!isSheet && !isSpouse, () => `
+      ${checkbox('Married woman (employee)', `${id}:married`, married)}
+      ${checkbox('Squire', `${id}:squire`, squire)}`);
   const memberActions = includeMarkupIf(!isSpouse, `
-    <div class="household-options wrap align-center text-small">
-      ${survivalOptions}
-      <button type="button" class="text-button" data-household-remove="${h(id)}">Remove member</button>
-    </div>`);
+      <div class="household-options wrap align-center text-small">
+        ${survivalOptions}
+        <button type="button" class="text-button" data-household-remove="${h(id)}">Remove member</button>
+      </div>`);
   const genderField = selectField({
     label:'Gender', name:`${id}:gender`, options:householdGenders.map((valueStr) => [valueStr]), selected:gender, isRequired:true
   });
   const skills = includeMarkupIf(isSheet || isSpouse, () => householdSkillEditor(skillsArr));
-  const birthField = numberField({ label:'Birth year', name:`${id}:birth`, value:birth, attributes:birthAttributes });
+  const birthField = numberField({
+    label:'Birth year', name:`${id}:birth`, value:birth, attributes:birthYearAttributes({ year, isRequired:!isSpouse })
+  });
 
   return `
-    <details class="phase-accordion" name="household-people" data-person="${h(id)}"${includeMarkupIf(isOpen, ' open')}>
+    <details class="phase-accordion" name="household-people" data-person="${h(id)}"${openAttribute(isOpen)}>
       <summary>${h(personSummary(personObj, year))}</summary>
       <div class="details-body household-fields">
         <label class="field">
           <span>Name</span>
-          <input name="${h(`${id}:name`)}" value="${h(name)}" maxlength="90" pattern=".*\\S.*"${required}>
+          <input name="${h(`${id}:name`)}" value="${h(name)}" maxlength="90" pattern=".*\\S.*"${requiredAttribute(!isSpouse)}>
         </label>
         ${birthField}
         ${genderField}
@@ -69,8 +72,8 @@ export function householdSkillEditor(skillsArr, { label = 'Key skills', isRequir
 }
 
 export function householdSkillMarkup({ fieldPrefix, name, value }, isRequired = false) {
-  const required = includeMarkupIf(isRequired, ' required');
-  const maximum = Number.MAX_SAFE_INTEGER - Number(isRequired);
+  const required = requiredAttribute(isRequired);
+  const maximum = isRequired ? MAX_SCORE_BEFORE_INCREASE : Number.MAX_SAFE_INTEGER;
   const scoreField = numberField({
     label:'Value', name:`${fieldPrefix}:value`, value,
     attributes:`min="0" max="${maximum}" step="1" aria-label="Skill value"${required}`

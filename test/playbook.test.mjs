@@ -649,8 +649,8 @@ test('Play offers an unmodified Yearly Event roll before the modified Saga Event
     assert.match(solo.innerHTML,/<p class="kicker"><a href="#tables\/summer">Table Solo<\/a> · <a[^>]*>Year 485<\/a><\/p>/);
     assert.match(yearly.innerHTML,/data-action="roll" data-prefix="face">Roll 1d20<\/button>/);
     assert.match(yearly.innerHTML,/name="face0" value=""/);
-    assert.match(yearly.innerHTML,/<dice-entry>\s*<button[^>]*data-prefix="face">Roll 1d20<\/button>\s*<div class="manual-roll[^"\n]* debug-mode" hidden>.*data-submit-roll type="submit" disabled>Use entered roll/);
-    assert.match(chapter(0, true).innerHTML,/<div class="manual-roll[^"\n]* debug-mode">.*data-submit-roll type="submit">Use entered roll/);
+    assert.match(yearly.innerHTML,/<dice-entry>\s*<button[^>]*data-prefix="face">Roll 1d20<\/button>\s*<div class="manual-roll[^"]*" hidden>[\s\S]*?data-submit-roll type="submit" disabled>Use entered roll/);
+    assert.match(chapter(0, true).innerHTML,/<div class="manual-roll[^"]*">[\s\S]*?data-submit-roll type="submit">Use entered roll/);
     yearly.emit = (action, { submission, resolution }) => {
       assert.equal(action,'resolve');
       assert.equal(submission.tableBonus,0);
@@ -669,8 +669,8 @@ test('Play offers an unmodified Yearly Event roll before the modified Saga Event
     };
     yearly.rollDigitally({ form, dataset:{ action:'roll' }, closest:() => diceEntry });
     assert.match(chapter(0).innerHTML,/<p class="notice roll-notice">1d20 = 13<\/p>/);
-    assert.match(chapter(0).innerHTML,/<button[^>]*class="button secondary debug-mode" hidden data-action="edit">Change result<\/button>/);
-    assert.match(chapter(0, true).innerHTML,/<button[^>]*class="button secondary debug-mode" data-action="edit">Change result<\/button>/);
+    assert.doesNotMatch(chapter(0).innerHTML,/data-action="edit"/);
+    assert.match(chapter(0, true).innerHTML,/<button[^>]*data-action="edit">Change result<\/button>/);
     assert.match(chapter(0).innerHTML,/<button[^>]*data-action="next">Continue<\/button>/);
     const component = chapter(1);
     assert.match(component.innerHTML,/<page-cover[^>]*><p class="kicker"><a href="#tables\/37">Table 37<\/a> · <a[^>]*>Year 485<\/a><\/p>/);
@@ -692,7 +692,8 @@ test('Play offers an unmodified Yearly Event roll before the modified Saga Event
     };
     friend.submitAction({dataset:{variant:''},values:[['face0','5']]});
     assert.match(chapter(1).innerHTML,/Report to the GM that you need [1-6] order benefit\./);
-    assert.doesNotMatch(chapter(1).innerHTML,/effectDie|Consequence roll|Record a mechanical change/);
+    assert.match(chapter(1).innerHTML,/Consequence roll · 1d6 = [1-6]/);
+    assert.doesNotMatch(chapter(1).innerHTML,/effectDie|Record a mechanical change/);
   } finally {
     globalThis.HTMLElement = originalElement;
     globalThis.customElements = originalRegistry;
@@ -741,9 +742,9 @@ test('ability and heir-status dropdowns start with usable values', async () => {
     const component = new BookChapter().configure(model);
     assert.match(component.innerHTML,/<select name="ability0" required><option value="Chaste" selected>/);
     assert.match(component.innerHTML,/name="score0" value="13"/);
-    assert.match(component.innerHTML,/<div class="manual-roll[^"\n]* debug-mode" hidden>.*name="abilityDie0-0"/);
+    assert.match(component.innerHTML,/<div class="manual-roll[^"]*" hidden>[\s\S]*?name="abilityDie0-0"/);
     component.configure({ ...model, isDebugMode:true });
-    assert.match(component.innerHTML,/<div class="manual-roll[^"\n]* debug-mode">.*name="abilityDie0-0"/);
+    assert.match(component.innerHTML,/<div class="manual-roll[^"]*">[\s\S]*?name="abilityDie0-0"/);
 
     component.entrySnapshot = { rolls:[{ name:'Love (Wife)', value:17 }] };
     component.render();

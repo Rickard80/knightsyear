@@ -109,7 +109,7 @@ function referenceSteps(tableObj) {
 
 export function referenceHeader({ title, tableId, showPaging = false, sandboxYear }) {
   const indexId = tables[tableId].sourceId || tableId;
-  const label = tableLabel(indexId) + includeMarkupIf(sandboxYear, ' · Year ' + sandboxYear);
+  const label = tableLabel(indexId) + includeMarkupIf(sandboxYear, ` · Year ${sandboxYear}`);
   const kickerMarkup = showPaging ? referencePaging(indexId, label, sandboxYear ? 'sandbox' : 'tables') : undefined;
   const tableCoverMarkup = coverMarkup({ title, table:tableId, label, kickerMarkup, headingId:'reference-title' });
   const back = `<button type="button" class="reference-control reference-back" data-action="back-from-reference" aria-label="Back" title="Back">${navigationIcon('M19 12H5m7-7-7 7 7 7')}</button>`;
@@ -118,7 +118,7 @@ export function referenceHeader({ title, tableId, showPaging = false, sandboxYea
 
 function referenceStep({ name:nameStr, step:stepObj, anchor:anchorStr }) {
   const rows = [...(stepObj.rows || []), ...(stepObj.special || [])];
-  const headingAttributes = includeMarkupIf(anchorStr, ' id="' + h(anchorStr) + '" tabindex="-1"');
+  const headingAttributes = includeMarkupIf(anchorStr, ` id="${h(anchorStr)}" tabindex="-1"`);
   const headingMarkup = includeMarkupIf(nameStr, `<h3${headingAttributes}>${h(nameStr)}</h3>`);
   const notesMarkup = rollNotes(stepObj);
   const instructionsMarkup = includeMarkupIf(stepObj.instruction, `<p>${h(stepObj.instruction)}</p>`);

@@ -1,6 +1,6 @@
 import { includeMarkupIf } from '../text.mjs';
 import { MARRIAGE_STATUS } from '../domain/campaign-options.mjs';
-import { describeEffect, recordedEventEffects, recordedOutcomeRolls } from '../domain/playbook.mjs';
+import { adjustedRollText, describeEffect, recordedEventEffects, recordedOutcomeRolls } from '../domain/playbook.mjs';
 import { abilityKind, tables } from '../domain/tables.mjs';
 import { escape as h } from './markup.mjs';
 
@@ -17,12 +17,12 @@ export function eventRollText(resultObj, submissionObj = resultObj.submission) {
       prefix + '1d' + die + (modifier?.replace('-', '−') || '') + ' = ' + (total ?? face));
 }
 
-function abilityRollText({ name, value, modifier, target, die, adjusted, outcome }) {
+function abilityRollText(rollObj) {
+  const { name, value, modifier, target, die, outcome } = rollObj;
   const score = modifier
     ? value + (modifier > 0 ? ' + ' : ' − ') + Math.abs(modifier) + ' (target ' + target + ')'
     : value;
-  return name + ' ' + score + ', 1d20 = ' + die +
-    includeMarkupIf(adjusted !== die, ', adjusted roll ' + adjusted) + ' · ' + outcome;
+  return `${name} ${score}, 1d20 = ${die}${adjustedRollText(rollObj)} · ${outcome}`;
 }
 
 export function outcomeRollText(rollsArr) {
@@ -53,11 +53,14 @@ export function eventResultMarkup(chapterObj) {
   const { roll, text, entries } = eventResult(chapterObj);
   const rollMarkup = rollNotice(roll);
   const outcomeMarkup = includeMarkupIf(text, `<p class="event-outcome">${h(text)}</p>`);
-  const entriesMarkup = includeMarkupIf(entries.length, () => {
-    const itemsMarkup = entries.map((entry) => `<li>${h(entry)}</li>`).join('');
+  return rollMarkup + outcomeMarkup + resultListMarkup(entries);
+}
+
+export function resultListMarkup(entriesArr) {
+  return includeMarkupIf(entriesArr.length, () => {
+    const itemsMarkup = entriesArr.map((entryStr) => `<li>${h(entryStr)}</li>`).join('');
     return `<ul class="result-list">${itemsMarkup}</ul>`;
   });
-  return rollMarkup + outcomeMarkup + entriesMarkup;
 }
 
 export function rollNotice(rollStr) {

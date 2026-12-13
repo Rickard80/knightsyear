@@ -1,6 +1,7 @@
 import { includeMarkupIf } from '../text.mjs';
 import { CHAPTER_ACTION } from '../controllers/chapter-action-names.mjs';
 import { rollDie } from '../domain/playbook.mjs';
+import { signedRollModifier } from '../domain/roll-modifiers.mjs';
 import { hiddenAttribute, numberField } from '../views/markup.mjs';
 
 const NO_MARKUP = '';
@@ -22,11 +23,14 @@ customElements.define('dice-entry', DiceEntry);
 
 export function diceControlsMarkup({ digitalButton:digitalButtonStr, manualFields:manualFieldsStr, submit:submitStr,
   isDebugMode = false, hints:hintsStr = NO_MARKUP }) {
-  const manualControlsMarkup = includeMarkupIf(isDebugMode, `<div class="manual-roll wrap center">${manualFieldsStr}${submitStr}</div>`);
+  // Digital rolls fill these inputs before submitting the form.
   return `
     <dice-entry>
       ${digitalButtonStr}
-      ${manualControlsMarkup}
+      <div class="manual-roll wrap center"${hiddenAttribute(!isDebugMode)}>
+        ${manualFieldsStr}
+        ${submitStr}
+      </div>
       ${hintsStr}
     </dice-entry>`;
 }
@@ -49,6 +53,5 @@ export function diceFields({ die, count, prefix:prefixStr, values:valuesArr = []
 }
 
 export function rollText(die, count, bonus = 0) {
-  const signedBonus = bonus > 0 ? `+${bonus}` : includeMarkupIf(bonus < 0, `−${Math.abs(bonus)}`);
-  return `Roll ${count}d${die}${signedBonus}`;
+  return `Roll ${count}d${die}${signedRollModifier(bonus)}`;
 }

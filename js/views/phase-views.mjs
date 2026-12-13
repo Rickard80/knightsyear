@@ -1,5 +1,5 @@
 import { includeMarkupIf } from '../text.mjs';
-import { yearCoverMarkup, switchYearLink, escape as h, option, tableMarkup, hiddenAttribute } from './markup.mjs';
+import { yearCoverMarkup, switchYearLink, escape as h, option, tableMarkup, hiddenAttribute, openAttribute } from './markup.mjs';
 import { currentPhaseStep, followingPhaseStep, phaseEntry, phaseProgress, phaseSteps, phaseTables, playSteps, RECAP_STEP } from '../domain/winter-phase.mjs';
 import { hasPendingPhaseRoll } from '../domain/phase-rolls.mjs';
 import { phaseActivity } from './phase-roll-views.mjs';
@@ -33,7 +33,7 @@ function phaseContents(yearObj) {
     const complete = includeMarkupIf(phaseEntry(yearObj, step.id).complete, `<span class="rail-check" role="img" aria-label="Complete">✓</span>`);
     return `
       <li>
-        <button type="button" ${includeMarkupIf(step.id === RECAP_STEP, ' class="bold"')} data-phase-step="${step.id}"${includeMarkupIf(step.id === current, ' aria-current="step"')}>${number}<span>${h(step.short)}</span>${complete}</button>
+        <button type="button"${includeMarkupIf(step.id === RECAP_STEP, ' class="bold"')} data-phase-step="${step.id}"${includeMarkupIf(step.id === current, ' aria-current="step"')}>${number}<span>${h(step.short)}</span>${complete}</button>
       </li>`;
   }).join('');
   const jumpOptionsMarkup = playSteps.map(({ id, short }) => option(id, current, short)).join('');
@@ -71,17 +71,13 @@ export function guideStepMarkup(yearObj, stepObj, recordObj = {}) {
 }
 
 function sectionsMarkup(stepObj) {
-  return stepObj.sections.map((section) => {
-    const headingMarkup = includeMarkupIf(section.title, `<h3>${h(section.title)}</h3>`);
-    const textMarkup = includeMarkupIf(section.text, `<p>${h(section.text)}</p>`);
-    const optionsMarkup = includeMarkupIf(section.list, () => {
-      const itemsMarkup = section.list.map((item) => `<li>${h(item)}</li>`).join('');
-      return `<ol class="training-options">${itemsMarkup}</ol>`;
-    });
-    const tablesMarkup = includeMarkupIf(section.tables, () => {
-      const tableSectionsMarkup = section.tables.map((id) => tableMarkup(phaseTables[id])).join('');
-      return `<div class="phase-tables">${tableSectionsMarkup}</div>`;
-    });
+  return stepObj.sections.map(({ title, text, list, tables }) => {
+    const headingMarkup = includeMarkupIf(title, `<h3>${h(title)}</h3>`);
+    const textMarkup = includeMarkupIf(text, `<p>${h(text)}</p>`);
+    const itemsMarkup = list?.map((itemStr) => `<li>${h(itemStr)}</li>`).join('');
+    const optionsMarkup = includeMarkupIf(list, `<ol class="training-options">${itemsMarkup}</ol>`);
+    const tableSectionsMarkup = tables?.map((idStr) => tableMarkup(phaseTables[idStr])).join('');
+    const tablesMarkup = includeMarkupIf(tables, `<div class="phase-tables">${tableSectionsMarkup}</div>`);
     return headingMarkup + textMarkup + optionsMarkup + tablesMarkup;
   }).join('');
 }
@@ -91,7 +87,8 @@ export function phaseEntryForm(yearObj, stepObj, hideActions = false) {
   const isLast = followingPhaseStep(stepObj.id) === RECAP_STEP;
   const isAgingStep = stepObj.id === 'aging';
   const completeLabel = complete ? (isLast ? 'View recap' : 'Continue') : 'Complete &amp; Continue';
-  const reopenButtonMarkup = includeMarkupIf(complete, `<button class="text-button" name="operation" value="reopen" type="submit" formnovalidate>Mark incomplete</button>`);
+  const reopenButtonMarkup = includeMarkupIf(complete,
+    `<button class="text-button" name="operation" value="reopen" type="submit" formnovalidate>Mark incomplete</button>`);
   const notesMarkup = `
     <section class="prose-width phase-instructions phase-notes" data-phase-notes${hiddenAttribute(!note)}>
       <h3>Notes</h3>
@@ -149,7 +146,7 @@ function referenceStep(yearObj, stepObj, isOpen) {
   const openButtonMarkup = includeMarkupIf(yearObj, `<button type="button" class="text-button" data-phase-step="${stepObj.id}">Open step</button>`);
   return `
     <li id="phase-${stepObj.id}">
-      <details name="winter-phase-steps"${includeMarkupIf(isOpen, ' open')}>
+      <details name="winter-phase-steps"${openAttribute(isOpen)}>
         ${summaryMarkup}
         <div class="summary-step-body">
           <div class="prose-width phase-instructions">${instructionsMarkup}</div>

@@ -1,10 +1,11 @@
 import { savedRollFieldValue } from '../platform/form-controls.mjs';
-import { MARRIAGE_STATUS, PHASE_ROLL } from '../domain/campaign-options.mjs';
+import { PHASE_ROLL } from '../domain/campaign-options.mjs';
 import { canRollExperience, householdFields, isPhaseRollPending, phaseRollResults, rollFields, rollPhase, saveHouseholdFields, saveRollFields, spouseId } from '../domain/phase-rolls.mjs';
 import { agingChanges } from '../domain/phase-changes.mjs';
 import { householdSkills } from '../domain/household-skills.mjs';
 import { setScore, totals } from '../domain/playbook.mjs';
-import { agingScoreFields, householdAdvancement, marriageRollLabel, rollOutput, spouseBirthLabel } from '../views/phase-roll-views.mjs';
+import { agingScoreFields, householdAdvancement, marriageFieldsetDisabled, marriageRollLabel, marriageVisibility,
+  rollOutput, spouseBirthLabel } from '../views/phase-roll-views.mjs';
 import { householdSkillEditor } from '../views/household-markup.mjs';
 import { updateHouseholdField } from './household-actions.mjs';
 
@@ -83,12 +84,9 @@ export function updatePhaseRollField(recordObj, yearObj, field) {
   saveRollFields(yearObj, group, fields);
   if (group === PHASE_ROLL.Marriage && field.name === 'status') {
     for (const section of form.querySelectorAll('[data-marriage-fields]')) {
-      const matchesStatus = section.dataset.marriageFields === field.value;
       const isAvailable = !section.hasAttribute('data-pregnancy-unavailable');
-      section.disabled = !matchesStatus || !isAvailable;
+      section.disabled = marriageFieldsetDisabled({ status:field.value, forStatus:section.dataset.marriageFields, isAvailable });
     }
-    const notice = form.querySelector('[data-marriage-notice]');
-    if (notice) notice.hidden = field.value !== MARRIAGE_STATUS.Married;
     form.elements.namedItem('roll-marriage').textContent = marriageRollLabel(field.value);
   }
   if (group === PHASE_ROLL.Marriage && field.name === 'spouseBirth') {
@@ -124,9 +122,11 @@ export function updateRollOutput(recordObj, yearObj, form) {
   if (familyButton) {
     const isPending = isPhaseRollPending(recordObj, yearObj, group);
     familyButton.disabled = !isPending;
-    const hasResult = Boolean(markup);
-    form.querySelector('[data-marriage-controls]').hidden = hasResult;
-    form.querySelector('[data-marriage-help]').hidden = hasResult || form.elements.status.value === MARRIAGE_STATUS.Married;
+    const { hideControls, hideHelp, hideNotice } = marriageVisibility(form.elements.status.value, Boolean(markup));
+    form.querySelector('[data-marriage-controls]').hidden = hideControls;
+    form.querySelector('[data-marriage-help]').hidden = hideHelp;
+    const notice = form.querySelector('[data-marriage-notice]');
+    if (notice) notice.hidden = hideNotice;
   }
   if (group === PHASE_ROLL.Experience || group === PHASE_ROLL.Aging || group === PHASE_ROLL.Advancement) {
     const rollButton = form.querySelector('[data-roll-actions] button');
