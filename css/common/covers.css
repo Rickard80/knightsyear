@@ -68,18 +68,20 @@ year-cover {
 .folio-ornament {
   display: inline-block;
   flex: none;
-  width: clamp(5rem, 10vw, 8rem);
+  width: clamp(5.5rem, 18vw, 8.5rem);
   aspect-ratio: 1;
   border-radius: var(--radius-md);
   box-shadow: 0 0 0 var(--space-xs) var(--surface),
     0 0 0 calc(var(--space-xs) + 1px) var(--line);
   position: relative;
+  margin-bottom: var(--space-sm);
 }
 
 .folio-ornament.mini {
   width: 2rem;
   border-radius: var(--radius-sm);
   box-shadow: none;
+  margin-bottom: 0;
 }
 
 .folio-summary {

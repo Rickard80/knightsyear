@@ -24,7 +24,6 @@ book-chapter {
   }
 
   & page-cover > .folio-ornament {
-    width: clamp(5.5rem, 18vw, 8.5rem);
     margin-bottom: var(--space-sm);
   }
 

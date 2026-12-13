@@ -4,6 +4,7 @@ play-view, phase-play, phase-entry, event-play, event-recap {
 
 event-play {
   padding: clamp(var(--space-md), 3vw, var(--space-lg));
+  padding-top: 0;
 }
 
 play-view[data-phase-layout] {
