@@ -23,10 +23,6 @@ book-chapter {
     gap: var(--space-md);
   }
 
-  & page-cover > .folio-ornament {
-    margin-bottom: var(--space-sm);
-  }
-
   & .stack {
     width: min(100%, 33rem);
     margin-inline: auto;
